@@ -57,6 +57,9 @@ Open the options with `/beacon`, **Options → AddOns → SpellBeacon**, or the 
 | `/beacon lock` / `unlock` | Lock or unlock the alert and overlay anchors |
 | `/beacon add <spell>` | Add a custom proc alert |
 | `/beacon addreactive <spell>` | Add a custom "usable now" alert |
+| `/beacon addreminder <spell>` | Add a custom buff reminder |
+| `/beacon custom` | List the alerts you added |
+| `/beacon remove <name or number>` | Remove an alert you added (or use its Remove button on the Alerts tab) |
 | `/beacon buffs` | List your buffs with their IDs (out of combat) |
 | `/beacon status` | Diagnostics |
 | `/beacon reset` | Reset positions |
