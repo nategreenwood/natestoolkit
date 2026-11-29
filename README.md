@@ -9,6 +9,7 @@ Retail-style spell alerts for **WoW Forever** (and the Classic clients): proc al
 | **Proc** | Clearcasting, Shadow Trance, Hot Streak, Maelstrom Weapon, Eclipse | While the buff is on you | Spell icon, timer, stacks, golden proc ring and marching ants, name, sound, overlay art, glow on the spell to press |
 | **Reactive** | Overpower, Revenge, Riposte, Mongoose Bite, Counterattack, Victory Rush | While the game lets you use it | Icon, ring, name, sound, button glow |
 | **Execute** | Execute, Hammer of Wrath | Hostile target at or below the threshold (default 20%) | Icon, ring, name, button glow |
+| **Buff reminder** | Lightning Shield, Battle Shout, Arcane Intellect, armors, aspects, poisons, imbues | Buff missing or about to run out (and, optionally, while it's up) | Red "MISSING" icon, yellow countdown, live timer and charges, sound, glow on the button to recast |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
 Every class comes with a default set (see `SpellBeacon/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
@@ -20,6 +21,7 @@ Forever runs on the modern client, which hides buff data and enemy health from a
 - **Procs:** SpellBeacon asks the client to draw them through its native aura display (`CustomAuraContainerTemplate`), using one aura group per alert. The client decides when each alert shows and paints its icon, timer and stacks. SpellBeacon adds the name, ring, art, sound and button glow to that frame.
 - **Execute alerts:** the client fades them using a health curve (`UnitHealthPercent` with a curve, fed straight into `SetAlpha`).
 - **Reactive alerts:** these use `C_Spell.IsSpellUsable`, which the client still answers in combat.
+- **Buff reminders in combat:** each reminder draws its red "missing" icon underneath, and the native aura display paints the live buff, with its timer and charges, on top. When the buff drops (say, Lightning Shield's last charge), the client removes the native icon and the red reminder shows through. Out of combat, buffs are readable, so "only show missing buffs", expiry warnings, sounds and button glows all work there. A buff that ran out during a fight sounds its alert as soon as the fight ends.
 - **New spell IDs:** Forever's reworked procs have spell IDs that aren't published yet. SpellBeacon matches your buffs by name **out of combat** and remembers any new ID it finds. After you've seen a new proc once outside a fight, it alerts in combat too.
 
 Type `/beacon status` in the game to see what your client supports and which alerts are still waiting to learn their ID.
@@ -40,17 +42,18 @@ Or extract `dist\SpellBeacon-1.0.0.zip` into `World of Warcraft\_forever_\Interf
 
 ## Options
 
-Open the options with `/beacon`, **Options → AddOns → SpellBeacon**, or the addon-compartment button by the minimap. They have four tabs:
+Open the options with `/beacon`, **Options → AddOns → SpellBeacon**, or the addon-compartment button by the minimap. They have five tabs:
 
 - **General:** lock or unlock the anchors (drag the blue boxes), icon size, spacing, grow direction, max time on screen (or "while active"), alert opacity, spell names, timer numbers, proc ring, pop-in animation, combat-only, sound and sound choice, overlay art on/off plus size and opacity, button glow style (Blizzard proc glow or pulsing border), the execute threshold, preview, and reset.
-- **Alerts:** each class's list. Tick alerts on or off, and turn off sound, glow or art for a single alert. Here you can also add custom proc or reactive alerts and list your current buffs with their IDs.
+- **Alerts:** each class's list. Tick alerts and reminders on or off, and turn off sound, glow or art for a single one. Here you can also add custom proc, reactive or reminder alerts and list your current buffs with their IDs.
+- **Buff Reminders:** turn the HUD on or off, choose whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, when to show it (always, only in combat, or only out of combat), hiding while resting or mounted, grow direction, icon size, spacing, the expiry warning time, and a preview.
 - **Attack Indicator:** sword style (7 to choose from), lock, size, idle opacity, when to show it, pulse, Auto Shot, and sound.
 - **About:** what SpellBeacon does, plus credits.
 
 | Command | Effect |
 |---|---|
 | `/beacon` | Open the options |
-| `/beacon test` | Preview alerts and button glows |
+| `/beacon test` | Preview alerts, button glows and buff reminders |
 | `/beacon lock` / `unlock` | Lock or unlock the alert and overlay anchors |
 | `/beacon add <spell>` | Add a custom proc alert |
 | `/beacon addreactive <spell>` | Add a custom "usable now" alert |
@@ -72,6 +75,7 @@ SpellBeacon/
   Glow.lua      action-button glows
   Reactive.lua  reactive and execute alerts
   Auras.lua     proc alerts (native aura display, fallback, ID learning)
+  Reminders.lua buff-reminder HUD
   Attack.lua    auto-attack sword
   Options.lua   options window
 build.ps1       creates dist\SpellBeacon-<version>.zip

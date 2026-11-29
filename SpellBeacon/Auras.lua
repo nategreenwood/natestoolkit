@@ -269,7 +269,7 @@ function A.Learn()
     if not buffs then return end
     local changed = false
     for _, alert in ipairs(ns.alerts) do
-        if alert.kind == "aura" then
+        if alert.kind == "aura" or alert.kind == "buff" then
             local set = ns.AlertIdSet(alert)
             for _, b in ipairs(buffs) do
                 if not set[b.spellId] and tContains(alert.names, b.name) then
@@ -281,7 +281,10 @@ function A.Learn()
             end
         end
     end
-    if changed and A.native and not A.failed then A.Rebuild() end
+    if changed then
+        if A.native and not A.failed then A.Rebuild() end
+        if ns.Reminders and ns.Reminders.Rebuild then ns.Reminders.Rebuild() end
+    end
 end
 
 ---------------------------------------------------------------------------

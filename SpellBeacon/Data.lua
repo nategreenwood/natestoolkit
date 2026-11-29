@@ -107,6 +107,89 @@ ns.DEFAULT_ALERTS = {
     },
 }
 
+-- Buff reminders: the buff HUD (Reminders.lua) shows these while they are missing (and, optionally, while
+-- up with their timer and charges).
+--   buff    a buff on you; any of `names` / `ids` counts (so Prayer of Fortitude satisfies Fortitude).
+--           `cast` lists the spells you cast for it (the reminder only appears if you know one of them).
+--   weapon  a temporary weapon enchant (shaman imbues, rogue poisons) on `slot` 16 (main hand) / 17 (off hand).
+ns.DEFAULT_REMINDERS = {
+    WARRIOR = {
+        { key = "rem_battleshout", kind = "buff", name = "Battle Shout",
+          ids = { 6673, 5242, 6192, 11549, 11550, 11551, 25289 } },
+    },
+    PALADIN = {
+        { key = "rem_blessing", kind = "buff", name = "Blessing",
+          names = { "Blessing of Might", "Blessing of Wisdom", "Blessing of Kings", "Blessing of Salvation",
+              "Blessing of Light", "Blessing of Sanctuary", "Greater Blessing of Might", "Greater Blessing of Wisdom",
+              "Greater Blessing of Kings", "Greater Blessing of Salvation", "Greater Blessing of Light",
+              "Greater Blessing of Sanctuary" },
+          cast = { "Blessing of Might", "Blessing of Wisdom", "Blessing of Kings" },
+          ids = { 19740, 19834, 19835, 19836, 19837, 19838, 25291, 19742, 19850, 19852, 19853, 19854, 25290,
+              20217, 1038, 19977, 19978, 19979, 20911, 20912, 20913, 20914, 25782, 25916, 25894, 25918, 25898,
+              25895, 25890, 25899 }, note = "Any blessing counts." },
+        { key = "rem_paladinaura", kind = "buff", name = "Paladin Aura",
+          names = { "Devotion Aura", "Retribution Aura", "Concentration Aura", "Shadow Resistance Aura",
+              "Frost Resistance Aura", "Fire Resistance Aura", "Sanctity Aura" },
+          cast = { "Devotion Aura", "Retribution Aura", "Concentration Aura" },
+          ids = { 465, 10290, 643, 10291, 1032, 10292, 10293, 7294, 10298, 10299, 10300, 10301, 19746, 19876,
+              19895, 19896, 19888, 19897, 19898, 19891, 19899, 19900, 20218 }, note = "Any aura counts." },
+        { key = "rem_righteousfury", kind = "buff", name = "Righteous Fury", ids = { 25780 }, off = true,
+          note = "Protection: threat." },
+    },
+    HUNTER = {
+        { key = "rem_aspect", kind = "buff", name = "Aspect",
+          names = { "Aspect of the Hawk", "Aspect of the Monkey", "Aspect of the Cheetah", "Aspect of the Pack",
+              "Aspect of the Wild", "Aspect of the Beast", "Aspect of the Viper" },
+          cast = { "Aspect of the Hawk", "Aspect of the Monkey" },
+          ids = { 13165, 14318, 14319, 14320, 14321, 14322, 25296, 13163, 5118, 13159, 20043, 20190, 13161 },
+          note = "Any aspect counts." },
+        { key = "rem_trueshot", kind = "buff", name = "Trueshot Aura", ids = { 19506, 20905, 20906 }, off = true },
+    },
+    ROGUE = {
+        { key = "rem_poison_mh", kind = "weapon", name = "Main-hand poison", slot = 16, minLevel = 20 },
+        { key = "rem_poison_oh", kind = "weapon", name = "Off-hand poison", slot = 17, minLevel = 20 },
+    },
+    PRIEST = {
+        { key = "rem_fortitude", kind = "buff", name = "Power Word: Fortitude",
+          names = { "Power Word: Fortitude", "Prayer of Fortitude" },
+          ids = { 1243, 1244, 1245, 2791, 10937, 10938, 21562, 21564 } },
+        { key = "rem_innerfire", kind = "buff", name = "Inner Fire", ids = { 588, 7128, 602, 1006, 10951, 10952 } },
+        { key = "rem_shadowform", kind = "buff", name = "Shadowform", ids = { 15473 }, off = true },
+    },
+    SHAMAN = {
+        { key = "rem_shield", kind = "buff", name = "Lightning Shield",
+          names = { "Lightning Shield", "Water Shield" }, cast = { "Lightning Shield", "Water Shield" },
+          ids = { 324, 325, 905, 945, 8134, 10431, 10432 },
+          note = "Lightning Shield or Water Shield counts. Shows its charges while up." },
+        { key = "rem_imbue_mh", kind = "weapon", name = "Main-hand imbue", slot = 16,
+          cast = { "Windfury Weapon", "Flametongue Weapon", "Rockbiter Weapon", "Frostbrand Weapon" } },
+        { key = "rem_imbue_oh", kind = "weapon", name = "Off-hand imbue", slot = 17,
+          cast = { "Windfury Weapon", "Flametongue Weapon", "Rockbiter Weapon", "Frostbrand Weapon" } },
+    },
+    MAGE = {
+        { key = "rem_intellect", kind = "buff", name = "Arcane Intellect",
+          names = { "Arcane Intellect", "Arcane Brilliance" },
+          ids = { 1459, 1460, 1461, 10156, 10157, 23028 } },
+        { key = "rem_magearmor", kind = "buff", name = "Armor",
+          names = { "Ice Armor", "Frost Armor", "Mage Armor", "Molten Armor" },
+          cast = { "Ice Armor", "Frost Armor", "Mage Armor", "Molten Armor" },
+          ids = { 168, 7300, 7301, 7302, 7320, 10219, 10220, 6117, 22782, 22783 }, note = "Any armor counts." },
+    },
+    WARLOCK = {
+        { key = "rem_demonarmor", kind = "buff", name = "Demon Armor",
+          names = { "Demon Armor", "Demon Skin" }, cast = { "Demon Armor", "Demon Skin" },
+          ids = { 687, 696, 706, 1086, 11733, 11734, 11735 } },
+    },
+    DRUID = {
+        { key = "rem_motw", kind = "buff", name = "Mark of the Wild",
+          names = { "Mark of the Wild", "Gift of the Wild" },
+          ids = { 1126, 5232, 6756, 5234, 8907, 9884, 9885, 21849, 21850 } },
+        { key = "rem_thorns", kind = "buff", name = "Thorns", ids = { 467, 782, 1075, 8914, 9756, 9910 }, off = true },
+        { key = "rem_omen", kind = "buff", name = "Omen of Clarity", ids = { 16864 }, off = true,
+          note = "Only if Omen of Clarity is a buff you cast in your version." },
+    },
+}
+
 -- Sounds offered in the options. kit = SOUNDKIT key, id = fallback sound kit ID.
 ns.SOUNDS = {
     { key = "raidwarning", label = "Raid Warning", kit = "RAID_WARNING", id = 8959 },

@@ -169,10 +169,11 @@ local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
 local TAB_LIST = {
-    { key = "general", label = "General" },
-    { key = "alerts",  label = "Alerts" },
-    { key = "attack",  label = "Attack Indicator" },
-    { key = "about",   label = "About" },
+    { key = "general",   label = "General", width = 84 },
+    { key = "alerts",    label = "Alerts", width = 84 },
+    { key = "reminders", label = "Buff Reminders", width = 124 },
+    { key = "attack",    label = "Attack Indicator", width = 124 },
+    { key = "about",     label = "About", width = 84 },
 }
 
 local function SelectTab(key)
@@ -186,7 +187,7 @@ end
 
 local tx = 16
 for _, t in ipairs(TAB_LIST) do
-    local width = t.key == "attack" and 130 or 90
+    local width = t.width
     local b = Button(panel, tx, -40, width, t.label, function() SelectTab(t.key) end)
     tabs[t.key] = b
     tx = tx + width + 4
@@ -294,6 +295,7 @@ do
     local viewClass
     local KIND_TAG = {
         aura = "|cff66ccffproc|r", usable = "|cffffd200reactive|r", execute = "|cffff6666execute|r",
+        buff = "|cff88ff88reminder|r", weapon = "|cff88ff88reminder|r",
     }
 
     local classButtons = {}
@@ -445,7 +447,7 @@ do
     -- Custom alerts
     Text(page, "GameFontNormal", 16, -362, "Add your own alert")
     local input = CreateFrame("EditBox", "SpellBeaconCustomInput", page, "InputBoxTemplate")
-    input:SetSize(200, 22)
+    input:SetSize(150, 22)
     input:SetPoint("TOPLEFT", 22, -382)
     input:SetAutoFocus(false)
     input:SetScript("OnEscapePressed", input.ClearFocus)
@@ -460,14 +462,76 @@ do
         if name then input:SetText(""); input:ClearFocus() end
         RefreshPage("alerts")
     end
-    Button(page, 232, -382, 120, "Add as proc", function() Add("aura") end,
+    Button(page, 180, -382, 100, "Add as proc", function() Add("aura") end,
         "Alert while this buff is on you.")
-    Button(page, 358, -382, 140, "Add as reactive", function() Add("usable") end,
+    Button(page, 284, -382, 112, "Add as reactive", function() Add("usable") end,
         "Alert while this ability is usable (like Overpower).")
-    Button(page, 504, -382, 110, "List my buffs", function() ns.ListBuffs() end,
+    Button(page, 400, -382, 116, "Add as reminder", function() Add("buff") end,
+        "Remind you when this buff is missing (Buff Reminders HUD).")
+    Button(page, 520, -382, 100, "List my buffs", function() ns.ListBuffs() end,
         "Prints your current buffs and their spell IDs to chat (out of combat).")
     Text(page, "GameFontDisableSmall", 16, -410,
         "Custom alerts are added to your current class. Procs Forever reworked are learned by name the first time you see them out of combat.", 620)
+end
+
+---------------------------------------------------------------------------
+-- Buff reminders
+---------------------------------------------------------------------------
+
+do
+    local page = pages.reminders
+    local function rem() return ns.db.reminders end
+
+    Text(page, "GameFontHighlightSmall", 16, -4,
+        "A HUD of buffs to keep up (Lightning Shield, Battle Shout, Arcane Intellect, poisons, ...). Choose which ones on the Alerts tab.", 620)
+
+    Checkbox(page, 16, -24, "Show buff reminders", rem, "enabled")
+    Checkbox(page, 16, -48, "Also show buffs that are up (timer and charges)", rem, "showActive",
+        "Off: only missing or expiring buffs show out of combat. In combat the HUD always shows your reminders, " ..
+        "with the live buff drawn over each one, because Forever hides buff data during a fight.")
+    Checkbox(page, 16, -72, "Show names", rem, "showNames")
+    Checkbox(page, 16, -96, "Play a sound when a buff drops", rem, "sound",
+        "Out of combat, or as soon as a fight ends if a buff ran out during it.")
+    Checkbox(page, 16, -120, "Glow the button that recasts it", rem, "glow")
+    Checkbox(page, 16, -144, "Hide while resting (inns, cities)", rem, "hideResting")
+    Checkbox(page, 16, -168, "Hide while mounted", rem, "hideMounted")
+
+    Text(page, "GameFontNormal", 340, -24, "Show the HUD")
+    Radio(page, 344, -44, "Always", rem, "when", "always")
+    Radio(page, 344, -68, "Only in combat", rem, "when", "combat")
+    Radio(page, 344, -92, "Only out of combat", rem, "when", "nocombat")
+
+    Text(page, "GameFontNormal", 340, -124, "Grow direction")
+    Radio(page, 344, -144, "Right", rem, "grow", "RIGHT")
+    Radio(page, 424, -144, "Left", rem, "grow", "LEFT")
+    Radio(page, 504, -144, "Up", rem, "grow", "UP")
+    Radio(page, 574, -144, "Down", rem, "grow", "DOWN")
+
+    Slider(page, 20, -210, "Icon size", rem, "size", 24, 80, 2, function(v) return v .. " px" end)
+    Slider(page, 344, -210, "Spacing", rem, "spacing", 0, 30, 1, function(v) return v .. " px" end)
+    Slider(page, 20, -260, "Warn before it runs out", rem, "expireWarn", 0, 300, 5,
+        function(v) return v == 0 and "off" or (v .. " s") end, nil,
+        "Show the buff with a yellow countdown when it has this long left (out of combat).")
+
+    Button(page, 16, -316, 150, "Preview reminders", function()
+        if ns.Reminders then ns.Reminders.ShowTest(6) end
+    end)
+    Button(page, 172, -316, 130, "Reset position", function()
+        ns.db.anchors.reminders = ns.CopyDefaults(ns.ANCHOR_DEFAULTS.reminders, {})
+        Changed(true)
+    end)
+    Button(page, 308, -316, 130, "Restore defaults", function()
+        wipe(ns.db.reminders)
+        ns.CopyDefaults(ns.REMINDER_DEFAULTS, ns.db.reminders)
+        Changed(true)
+        RefreshPage("reminders")
+    end)
+
+    Text(page, "GameFontDisableSmall", 16, -352,
+        "To move the HUD, untick Lock positions on the General tab and drag the 'Buff reminders' box.\n" ..
+        "Red with MISSING = recast it. Yellow countdown = about to run out. In combat the live buff covers its reminder;\n" ..
+        "when it drops (e.g. Lightning Shield's last charge) the red reminder appears underneath.\n" ..
+        "Add your own reminder (food, flasks, other buffs) with 'Add as reminder' on the Alerts tab.", 620)
 end
 
 ---------------------------------------------------------------------------
@@ -560,6 +624,7 @@ do
         "  - reactive alerts (Overpower, Revenge, Riposte, Mongoose Bite, Counterattack, Victory Rush)",
         "  - execute-range alerts (Execute, Hammer of Wrath) that work even though enemy health is hidden",
         "  - glowing action buttons for the spell to press, and the silver/red attack sword",
+        "  - a buff-reminder HUD (Lightning Shield, shouts, armors, poisons, imbues, ...) with charges and expiry warnings",
         "  - defaults for all nine classes, your own custom alerts, and Forever's reworked procs learned by name",
         " ",
         "|cffffd200How it works in combat|r: Forever hides buff and health data from addons during a fight. SpellBeacon never",

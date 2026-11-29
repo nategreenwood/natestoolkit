@@ -27,9 +27,25 @@ ns.GENERAL_DEFAULTS = {
     executePct = 20,
 }
 
+ns.REMINDER_DEFAULTS = {
+    enabled      = true,
+    size         = 40,
+    spacing      = 8,
+    grow         = "RIGHT",
+    showActive   = true,       -- also show buffs that are up (timer, charges); always on in combat
+    showNames    = true,
+    expireWarn   = 60,         -- seconds; warn when a buff is about to run out (0 = off)
+    sound        = true,       -- sound when a buff drops (out of combat)
+    glow         = true,       -- glow the button that recasts it
+    when         = "always",   -- always | combat | nocombat
+    hideResting  = false,
+    hideMounted  = true,
+}
+
 ns.ANCHOR_DEFAULTS = {
-    alerts = { "CENTER", "UIParent", "CENTER", 0, 160 },
-    art    = { "CENTER", "UIParent", "CENTER", 0, 30 },
+    alerts    = { "CENTER", "UIParent", "CENTER", 0, 160 },
+    art       = { "CENTER", "UIParent", "CENTER", 0, 30 },
+    reminders = { "CENTER", "UIParent", "CENTER", 0, -240 },
 }
 
 local DB_VERSION = 1
@@ -90,6 +106,8 @@ local function Normalize(def, isCustom)
     a.names = a.names or { a.name }
     a.ids = a.ids or {}
     if not a.glow and (a.kind == "usable" or a.kind == "execute") then a.glow = { a.name } end
+    if not a.glow and (a.kind == "buff" or a.kind == "weapon") then a.glow = a.cast or (a.kind == "buff" and a.names) end
+    a.reminder = (a.kind == "buff" or a.kind == "weapon") or nil
     a.glow = a.glow or {}
     return a
 end
@@ -123,6 +141,7 @@ end
 function ns.AlertsForClass(class)
     local list = {}
     for _, def in ipairs(ns.DEFAULT_ALERTS[class] or {}) do list[#list + 1] = Normalize(def) end
+    for _, def in ipairs(ns.DEFAULT_REMINDERS[class] or {}) do list[#list + 1] = Normalize(def) end
     for _, def in pairs(ns.db.custom) do
         if def.class == class or def.class == "ALL" then list[#list + 1] = Normalize(def, true) end
     end
@@ -141,7 +160,7 @@ end
 function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
-    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive }) do
+    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok and ns.debug then ns.Print("reload: " .. tostring(err)) end
@@ -154,7 +173,7 @@ end
 -- Custom alerts
 ---------------------------------------------------------------------------
 
--- Adds a custom alert from a spell name or ID. kind = "aura" | "usable".
+-- Adds a custom alert from a spell name or ID. kind = "aura" | "usable" | "buff" (reminder).
 function ns.AddCustom(input, kind)
     input = strtrim(input or "")
     if input == "" then return nil, "Type a spell name or ID first." end
@@ -167,7 +186,8 @@ function ns.AddCustom(input, kind)
     ns.db.custom[key] = {
         key = key, kind = kind, name = name, ids = id and { id } or {},
         class = ns.playerClass or "ALL",
-        note = kind == "aura" and "Your custom proc." or "Your custom reactive ability.",
+        note = (kind == "aura" and "Your custom proc.") or (kind == "buff" and "Your custom buff reminder.")
+            or "Your custom reactive ability.",
     }
     ns.Reload()
     return name
@@ -215,6 +235,7 @@ ns.On("ADDON_LOADED", function(_, name)
     for k, v in pairs(ns.ANCHOR_DEFAULTS) do
         if type(db.anchors[k]) ~= "table" then db.anchors[k] = CopyDefaults(v, {}) end
     end
+    db.reminders = CopyDefaults(ns.REMINDER_DEFAULTS, db.reminders or {})
     db.alerts  = db.alerts or {}
     db.custom  = db.custom or {}
     db.learned = db.learned or {}
@@ -235,6 +256,7 @@ end)
 function ns.Test(seconds)
     if ns.Visuals and ns.Visuals.ShowTest then ns.Visuals.ShowTest(seconds or 6) end
     if ns.Glow and ns.Glow.ShowTest then ns.Glow.ShowTest(seconds or 6) end
+    if ns.Reminders and ns.Reminders.ShowTest then ns.Reminders.ShowTest(seconds or 6) end
 end
 
 function ns.Status()
@@ -249,9 +271,12 @@ function ns.Status()
         ", proc glow template: " .. yes(C.HasTemplate("ActionButtonSpellAlertTemplate")))
     for _, a in ipairs(ns.alerts) do
         local state
-        if a.kind == "aura" then
+        if a.kind == "aura" or a.kind == "buff" then
             local _, any = ns.AlertIdSet(a)
             state = any and "watching" or "|cffffaa00waiting to learn its ID (see it once out of combat)|r"
+            if a.kind == "buff" and ns.Reminders and not ns.Reminders.Known(a) then state = "|cff888888not learned|r" end
+        elseif a.kind == "weapon" then
+            state = ns.Reminders and ns.Reminders.Known(a) and "watching weapon" or "|cff888888not available|r"
         else
             state = ns.Reactive and ns.Reactive.KnownId(a) and "known" or "|cff888888not learned|r"
         end
@@ -275,7 +300,7 @@ end
 
 local function Help()
     ns.Print("/beacon - options")
-    ns.Print("/beacon test - preview alerts and button glows")
+    ns.Print("/beacon test - preview alerts, button glows and buff reminders")
     ns.Print("/beacon lock | unlock - move the alert and overlay anchors")
     ns.Print("/beacon add <spell name or ID> - add a custom proc (buff) alert")
     ns.Print("/beacon addreactive <spell> - add a custom 'usable now' alert")

@@ -56,6 +56,7 @@ local function MakeAnchor(key, label, w, h)
     return f
 end
 
+V.MakeAnchor = MakeAnchor
 V.anchor = MakeAnchor("alerts", "SpellBeacon alerts", 56, 56)
 V.artAnchor = MakeAnchor("art", "SpellBeacon overlay art", 256, 128)
 
@@ -68,6 +69,7 @@ local function PlaceAnchor(f)
     f.text:SetShown(unlocked)
     f:EnableMouse(unlocked)
 end
+V.PlaceAnchor = PlaceAnchor
 
 -- Grow direction -> (anchor point, step x/y between alerts, offset for a second row)
 function V.Geometry()
@@ -358,7 +360,7 @@ function V.ShowTest(seconds)
     local n = 0
     local now = GetTime()
     for _, alert in ipairs(ns.alerts) do
-        if ns.Pref(alert, "enabled") and n < 6 then
+        if ns.Pref(alert, "enabled") and not alert.reminder and n < 6 then
             n = n + 1
             local icon = alert.ids[1] and C.SpellIcon(alert.ids[1])
             if not icon then
