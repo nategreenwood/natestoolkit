@@ -1,0 +1,90 @@
+# SpellBeacon
+
+Retail-style spell alerts for **WoW Forever** (and the Classic clients): proc alerts, reactive and execute-range alerts, glowing action buttons, Blizzard's overlay art, and the silver/red auto-attack sword (formerly the AttackAlert addon).
+
+## What it does
+
+| Alert | Example | When it shows | Visuals |
+|---|---|---|---|
+| **Proc** | Clearcasting, Shadow Trance, Hot Streak, Maelstrom Weapon, Eclipse | While the buff is on you | Spell icon, timer, stacks, golden proc ring and marching ants, name, sound, overlay art, glow on the spell to press |
+| **Reactive** | Overpower, Revenge, Riposte, Mongoose Bite, Counterattack, Victory Rush | While the game lets you use it | Icon, ring, name, sound, button glow |
+| **Execute** | Execute, Hammer of Wrath | Hostile target at or below the threshold (default 20%) | Icon, ring, name, button glow |
+| **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
+
+Every class comes with a default set (see `SpellBeacon/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
+
+### How it works in combat on WoW Forever
+
+Forever runs on the modern client, which hides buff data and enemy health from addons during a fight. SpellBeacon never reads those hidden values:
+
+- **Procs:** SpellBeacon asks the client to draw them through its native aura display (`CustomAuraContainerTemplate`), using one aura group per alert. The client decides when each alert shows and paints its icon, timer and stacks. SpellBeacon adds the name, ring, art, sound and button glow to that frame.
+- **Execute alerts:** the client fades them using a health curve (`UnitHealthPercent` with a curve, fed straight into `SetAlpha`).
+- **Reactive alerts:** these use `C_Spell.IsSpellUsable`, which the client still answers in combat.
+- **New spell IDs:** Forever's reworked procs have spell IDs that aren't published yet. SpellBeacon matches your buffs by name **out of combat** and remembers any new ID it finds. After you've seen a new proc once outside a fight, it alerts in combat too.
+
+Type `/beacon status` in the game to see what your client supports and which alerts are still waiting to learn their ID.
+
+## Install
+
+```powershell
+.\install.ps1
+```
+
+The script finds your WoW folder from Battle.net's records and installs SpellBeacon to `_forever_`. It also removes the old AttackAlert addon from that folder, because SpellBeacon replaces it. Other options:
+
+```powershell
+.\install.ps1 -Flavor _forever_, _classic_era_ -WowPath 'G:\Games\World of Warcraft'
+```
+
+Or extract `dist\SpellBeacon-1.0.0.zip` into `World of Warcraft\_forever_\Interface\AddOns\` yourself. **Fully restart WoW** afterwards, then make sure SpellBeacon is ticked in the AddOns list.
+
+## Options
+
+Open the options with `/beacon`, **Options → AddOns → SpellBeacon**, or the addon-compartment button by the minimap. They have four tabs:
+
+- **General:** lock or unlock the anchors (drag the blue boxes), icon size, spacing, grow direction, max time on screen (or "while active"), alert opacity, spell names, timer numbers, proc ring, pop-in animation, combat-only, sound and sound choice, overlay art on/off plus size and opacity, button glow style (Blizzard proc glow or pulsing border), the execute threshold, preview, and reset.
+- **Alerts:** each class's list. Tick alerts on or off, and turn off sound, glow or art for a single alert. Here you can also add custom proc or reactive alerts and list your current buffs with their IDs.
+- **Attack Indicator:** sword style (7 to choose from), lock, size, idle opacity, when to show it, pulse, Auto Shot, and sound.
+- **About:** what SpellBeacon does, plus credits.
+
+| Command | Effect |
+|---|---|
+| `/beacon` | Open the options |
+| `/beacon test` | Preview alerts and button glows |
+| `/beacon lock` / `unlock` | Lock or unlock the alert and overlay anchors |
+| `/beacon add <spell>` | Add a custom proc alert |
+| `/beacon addreactive <spell>` | Add a custom "usable now" alert |
+| `/beacon buffs` | List your buffs with their IDs (out of combat) |
+| `/beacon status` | Diagnostics |
+| `/beacon reset` | Reset positions |
+| `/aa` | Attack Indicator options (`/aa lock`, `unlock`, `test` also work) |
+
+## Files
+
+```
+SpellBeacon/
+  SpellBeacon.toc
+  Compat.lua    safe wrappers for hidden values and client differences
+  Data.lua      default alerts per class, sounds
+  Core.lua      settings, alert lists, events, slash commands
+  Sword.lua     sword styles for the Attack Indicator
+  Visuals.lua   anchors, alert look (ring, ants, label, overlay art, animations)
+  Glow.lua      action-button glows
+  Reactive.lua  reactive and execute alerts
+  Auras.lua     proc alerts (native aura display, fallback, ID learning)
+  Attack.lua    auto-attack sword
+  Options.lua   options window
+build.ps1       creates dist\SpellBeacon-<version>.zip
+install.ps1     copies the addon into WoW
+```
+
+## Credits and inspiration
+
+- Blizzard's Spell Activation Overlay and action-button proc glow (Retail): the look SpellBeacon recreates.
+- [SpellActivationOverlay](https://www.curseforge.com/wow/addons/spellactivationoverlay) brought Blizzard's proc overlays to Classic, including overlay art per proc.
+- [ProcDoc](https://www.curseforge.com/wow/addons/procdoc) shows big pulsing proc alerts for WoW Forever. SpellBeacon adds button glows, execute alerts, class defaults, ID learning, custom alerts and the attack sword.
+- TriggerGlow (part of UsefulPlatesAndTooltips, by Ironship) showed how to fade execute-range glows with a health curve while health is hidden.
+- HealBot and DandersFrames showed the native AuraContainer technique for displaying auras in combat.
+- [Proc Alerts](https://www.curseforge.com/wow/addons/proc-alerts) by KodeMan, [ProcGlow](https://www.curseforge.com/wow/addons/procglow) and WeakAuras are part of the wider family of proc-alert addons.
+
+No code from these addons is included.

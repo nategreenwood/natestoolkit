@@ -1,0 +1,624 @@
+-- SpellBeacon options: one panel under Options > AddOns with tabs General / Alerts / Attack / About,
+-- the addon-compartment entry, and ns.OpenOptions(tab).
+
+local _, ns = ...
+local C = ns.C
+
+local panel = CreateFrame("Frame", "SpellBeaconOptionsPanel")
+panel.name = "SpellBeacon"
+panel:Hide()
+
+local pages, tabs = {}, {}
+local controls = {}       -- [page] = { control, ... } each with :Refresh()
+local currentTab = "general"
+
+local function RefreshPage(key)
+    if not ns.db then return end
+    for _, c in ipairs(controls[key] or {}) do c:Refresh() end
+end
+
+function ns.RefreshOptions()
+    if panel:IsShown() then RefreshPage(currentTab) end
+end
+
+-- Settings changes are applied after a short pause so dragging a slider doesn't rebuild on every tick.
+local applyToken = 0
+local function Changed(now)
+    applyToken = applyToken + 1
+    local token = applyToken
+    local function run()
+        if token ~= applyToken then return end
+        ns.Reload()
+        if ns.Attack then ns.Attack.Apply() end
+    end
+    if now then run() else C_Timer.After(0.25, run) end
+end
+
+---------------------------------------------------------------------------
+-- Widget helpers (parent = a page, tbl/key = where the value lives)
+---------------------------------------------------------------------------
+
+local function Register(page, c)
+    controls[page.key] = controls[page.key] or {}
+    table.insert(controls[page.key], c)
+    return c
+end
+
+local function Text(parent, template, x, y, text, width)
+    local fs = parent:CreateFontString(nil, "ARTWORK", template)
+    fs:SetPoint("TOPLEFT", x, y)
+    fs:SetJustifyH("LEFT")
+    if width then fs:SetWidth(width) end
+    fs:SetText(text)
+    return fs
+end
+
+local function Tooltip(widget, title, body)
+    widget:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(title)
+        if body then GameTooltip:AddLine(body, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+local function AddLabel(button, text, template)
+    local fs = button:CreateFontString(nil, "ARTWORK", template or "GameFontHighlight")
+    fs:SetPoint("LEFT", button, "RIGHT", 2, 1)
+    fs:SetText(text)
+    button:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0)
+    return fs
+end
+
+-- getTable: function returning the settings table (it can be swapped by "restore defaults")
+local function Checkbox(page, x, y, label, getTable, key, tip, onChange)
+    local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
+    cb:SetPoint("TOPLEFT", x, y)
+    AddLabel(cb, label)
+    if tip then Tooltip(cb, label, tip) end
+    cb:SetScript("OnClick", function(self)
+        getTable()[key] = self:GetChecked() and true or false
+        if onChange then onChange() else Changed(true) end
+    end)
+    function cb:Refresh() self:SetChecked(getTable()[key]) end
+    return Register(page, cb)
+end
+
+local function Radio(page, x, y, label, getTable, key, value, onChange)
+    local r = CreateFrame("CheckButton", nil, page, "UIRadioButtonTemplate")
+    r:SetPoint("TOPLEFT", x, y)
+    AddLabel(r, label)
+    r:SetScript("OnClick", function()
+        getTable()[key] = value
+        if onChange then onChange() else Changed(true) end
+        RefreshPage(page.key)
+    end)
+    function r:Refresh() self:SetChecked(getTable()[key] == value) end
+    return Register(page, r)
+end
+
+local function Slider(page, x, y, label, getTable, key, minV, maxV, step, fmt, onChange, tip)
+    local holder = CreateFrame("Frame", nil, page)
+    holder:SetSize(250, 40)
+    holder:SetPoint("TOPLEFT", x, y)
+    local title = holder:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    title:SetPoint("TOPLEFT")
+    title:SetText(label)
+    local valueText = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    valueText:SetPoint("TOPRIGHT")
+
+    local s = CreateFrame("Slider", nil, holder)
+    s:SetOrientation("HORIZONTAL")
+    s:SetSize(250, 18)
+    s:SetPoint("TOPLEFT", 0, -18)
+    s:SetMinMaxValues(minV, maxV)
+    s:SetValueStep(step)
+    if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
+    s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
+    s:GetThumbTexture():SetSize(32, 32)
+    s:EnableMouseWheel(true)
+    local edge = s:CreateTexture(nil, "BACKGROUND")
+    edge:SetPoint("LEFT", -1, 0); edge:SetPoint("RIGHT", 1, 0); edge:SetHeight(8)
+    edge:SetColorTexture(0.45, 0.45, 0.5, 0.6)
+    local track = s:CreateTexture(nil, "BORDER")
+    track:SetPoint("LEFT"); track:SetPoint("RIGHT"); track:SetHeight(6)
+    track:SetColorTexture(0.1, 0.1, 0.12, 0.95)
+    if tip then Tooltip(s, label, tip) end
+
+    local function Snap(v) return math.floor(v / step + 0.5) * step end
+    s:SetScript("OnValueChanged", function(_, v)
+        v = Snap(v)
+        valueText:SetText(fmt(v))
+        if not holder.updating and getTable()[key] ~= v then
+            getTable()[key] = v
+            if onChange then onChange() else Changed() end
+        end
+    end)
+    s:SetScript("OnMouseWheel", function(self, delta)
+        self:SetValue(math.max(minV, math.min(maxV, self:GetValue() + delta * step)))
+    end)
+    function holder:Refresh()
+        self.updating = true
+        s:SetValue(getTable()[key])
+        valueText:SetText(fmt(getTable()[key]))
+        self.updating = false
+    end
+    return Register(page, holder)
+end
+
+local function Button(parent, x, y, width, label, onClick, tip)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(width, 22)
+    b:SetPoint("TOPLEFT", x, y)
+    b:SetText(label)
+    b:SetScript("OnClick", onClick)
+    if tip then Tooltip(b, label, tip) end
+    return b
+end
+
+local function Pct(v) return math.floor(v * 100 + 0.5) .. "%" end
+
+---------------------------------------------------------------------------
+-- Frame, title and tabs
+---------------------------------------------------------------------------
+
+local title = Text(panel, "GameFontNormalLarge", 16, -14, "|cff40c0ffSpell|r|cffffd200Beacon|r")
+local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
+
+local TAB_LIST = {
+    { key = "general", label = "General" },
+    { key = "alerts",  label = "Alerts" },
+    { key = "attack",  label = "Attack Indicator" },
+    { key = "about",   label = "About" },
+}
+
+local function SelectTab(key)
+    currentTab = key
+    for k, page in pairs(pages) do page:SetShown(k == key) end
+    for k, tab in pairs(tabs) do
+        if k == key then tab:Disable() else tab:Enable() end
+    end
+    RefreshPage(key)
+end
+
+local tx = 16
+for _, t in ipairs(TAB_LIST) do
+    local width = t.key == "attack" and 130 or 90
+    local b = Button(panel, tx, -40, width, t.label, function() SelectTab(t.key) end)
+    tabs[t.key] = b
+    tx = tx + width + 4
+
+    local page = CreateFrame("Frame", nil, panel)
+    page:SetPoint("TOPLEFT", 0, -68)
+    page:SetPoint("BOTTOMRIGHT", 0, 0)
+    page.key = t.key
+    page:Hide()
+    pages[t.key] = page
+end
+
+local sep = panel:CreateTexture(nil, "ARTWORK")
+sep:SetPoint("TOPLEFT", 12, -66)
+sep:SetPoint("TOPRIGHT", -12, -66)
+sep:SetHeight(1)
+sep:SetColorTexture(1, 1, 1, 0.15)
+
+panel:SetScript("OnShow", function()
+    version:SetText("v" .. (ns.VERSION or ""))
+    SelectTab(currentTab)
+end)
+
+---------------------------------------------------------------------------
+-- General
+---------------------------------------------------------------------------
+
+do
+    local page = pages.general
+    local function gen() return ns.db.general end
+
+    Text(page, "GameFontNormal", 16, -6, "Alerts")
+    Checkbox(page, 16, -24, "Lock positions", gen, "locked",
+        "Untick to show the alert and overlay-art anchors as blue boxes you can drag.")
+    Checkbox(page, 16, -48, "Show spell names", gen, "showName")
+    Checkbox(page, 16, -72, "Show timer numbers", gen, "showTimer")
+    Checkbox(page, 16, -96, "Proc ring and marching ants", gen, "ring",
+        "The golden Blizzard-style glow around each alert icon.")
+    Checkbox(page, 16, -120, "Pop-in animation", gen, "pop")
+    Checkbox(page, 16, -144, "Only show alerts in combat", gen, "combatOnly")
+    Checkbox(page, 16, -168, "Play a sound when an alert appears", gen, "sound")
+
+    local soundButton = Button(page, 40, -194, 200, "", function(self)
+        local g = ns.db.general
+        local idx = 1
+        for i, s in ipairs(ns.SOUNDS) do if s.key == g.soundKey then idx = i end end
+        idx = idx % #ns.SOUNDS + 1
+        g.soundKey = ns.SOUNDS[idx].key
+        self:Refresh()
+        local s = ns.SOUNDS[idx]
+        pcall(PlaySound, (SOUNDKIT and SOUNDKIT[s.kit]) or s.id, "Master")
+    end, "Click to cycle through the sounds (plays a preview).")
+    function soundButton:Refresh() self:SetText("Sound: " .. ns.SoundById(ns.db.general.soundKey).label) end
+    Register(page, soundButton)
+
+    Text(page, "GameFontNormal", 340, -6, "Grow direction")
+    Radio(page, 344, -26, "Right", gen, "grow", "RIGHT")
+    Radio(page, 424, -26, "Left", gen, "grow", "LEFT")
+    Radio(page, 504, -26, "Up", gen, "grow", "UP")
+    Radio(page, 574, -26, "Down", gen, "grow", "DOWN")
+
+    Text(page, "GameFontNormal", 340, -56, "Overlay art (Retail style)")
+    Checkbox(page, 340, -74, "Show overlay art around the screen centre", gen, "art",
+        "Blizzard's spell-activation artwork beside your character, for procs that have it.")
+
+    Text(page, "GameFontNormal", 340, -106, "Action button glow")
+    Checkbox(page, 340, -124, "Glow the buttons of spells to press", gen, "glow")
+    Radio(page, 344, -150, "Blizzard proc glow", gen, "glowStyle", "blizzard")
+    Radio(page, 494, -150, "Pulsing border", gen, "glowStyle", "border")
+
+    Slider(page, 20, -236, "Icon size", gen, "size", 32, 128, 2, function(v) return v .. " px" end)
+    Slider(page, 344, -236, "Spacing", gen, "spacing", 0, 40, 1, function(v) return v .. " px" end)
+    Slider(page, 20, -286, "Max time on screen", gen, "duration", 0, 30, 1,
+        function(v) return v == 0 and "while active" or (v .. " s") end, nil,
+        "How long an alert stays visible. 'While active' keeps it until the proc is used or expires.")
+    Slider(page, 344, -286, "Alert opacity", gen, "alpha", 0.2, 1, 0.05, Pct)
+    Slider(page, 20, -336, "Overlay art size", gen, "artScale", 0.5, 2, 0.05, Pct)
+    Slider(page, 344, -336, "Overlay art opacity", gen, "artAlpha", 0.1, 1, 0.05, Pct)
+    Slider(page, 20, -386, "Execute threshold", gen, "executePct", 10, 35, 1,
+        function(v) return v .. "% health" end, nil, "When Execute / Hammer of Wrath alerts light up.")
+
+    Button(page, 16, -440, 150, "Preview alerts", function() ns.Test(6) end,
+        "Shows your class's enabled alerts and glows for 6 seconds.")
+    Button(page, 172, -440, 130, "Reset positions", function()
+        for k, v in pairs(ns.ANCHOR_DEFAULTS) do ns.db.anchors[k] = ns.CopyDefaults(v, {}) end
+        Changed(true)
+    end)
+    Button(page, 308, -440, 130, "Restore defaults", function()
+        wipe(ns.db.general)
+        ns.CopyDefaults(ns.GENERAL_DEFAULTS, ns.db.general)
+        Changed(true)
+        RefreshPage("general")
+    end, "Resets the General tab (alert choices are kept).")
+
+    Text(page, "GameFontDisableSmall", 16, -472,
+        "Right-click an anchor box while unlocked to come back here.  /beacon for this window, /beacon status for diagnostics.", 620)
+end
+
+---------------------------------------------------------------------------
+-- Alerts
+---------------------------------------------------------------------------
+
+do
+    local page = pages.alerts
+    local viewClass
+    local KIND_TAG = {
+        aura = "|cff66ccffproc|r", usable = "|cffffd200reactive|r", execute = "|cffff6666execute|r",
+    }
+
+    local classButtons = {}
+    local x = 16
+    for _, class in ipairs(ns.CLASS_ORDER) do
+        local b = CreateFrame("Button", nil, page)
+        b:SetSize(66, 20)
+        b:SetPoint("TOPLEFT", x, -4)
+        x = x + 68
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(1, 1, 1, 0.06)
+        b.bg = bg
+        local hl = b:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.1)
+        local fs = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        fs:SetPoint("CENTER")
+        local color = (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) or { r = 1, g = 1, b = 1 }
+        local label = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class
+        fs:SetText(label)
+        fs:SetTextColor(color.r, color.g, color.b)
+        b.class = class
+        b:SetScript("OnClick", function() viewClass = class; RefreshPage("alerts") end)
+        classButtons[#classButtons + 1] = b
+    end
+
+    local hint = Text(page, "GameFontDisableSmall", 16, -30,
+        "Tick the alerts you want. Sound / Glow / Art switch those parts off for one alert. Other classes' lists are kept for your alts.", 620)
+
+    local scroll = CreateFrame("ScrollFrame", "SpellBeaconAlertScroll", page, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 12, -50)
+    scroll:SetSize(610, 300)
+    local child = CreateFrame("Frame", nil, scroll)
+    child:SetSize(610, 300)
+    scroll:SetScrollChild(child)
+    local scrollBg = page:CreateTexture(nil, "BACKGROUND")
+    scrollBg:SetPoint("TOPLEFT", scroll, -4, 4)
+    scrollBg:SetPoint("BOTTOMRIGHT", scroll, 26, -4)
+    scrollBg:SetColorTexture(0, 0, 0, 0.25)
+
+    local ROW_H = 34
+    local rows = {}
+
+    local function SmallCheck(row, x, label, field)
+        local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+        cb:SetSize(20, 20)
+        cb:SetPoint("LEFT", x, 0)
+        AddLabel(cb, label, "GameFontHighlightSmall")
+        cb:SetScript("OnClick", function(self)
+            ns.SetPref(row.alert, field, self:GetChecked() and true or false)
+            Changed(true)
+        end)
+        return cb
+    end
+
+    local function NewRow(i)
+        local row = CreateFrame("Frame", nil, child)
+        row:SetSize(600, ROW_H)
+        row:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+        if i % 2 == 0 then
+            local stripe = row:CreateTexture(nil, "BACKGROUND")
+            stripe:SetAllPoints()
+            stripe:SetColorTexture(1, 1, 1, 0.03)
+        end
+        row.enabled = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
+        row.enabled:SetSize(24, 24)
+        row.enabled:SetPoint("LEFT", 4, 0)
+        row.enabled:SetScript("OnClick", function(self)
+            ns.SetPref(row.alert, "enabled", self:GetChecked() and true or false)
+            Changed(true)
+        end)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(26, 26)
+        row.icon:SetPoint("LEFT", 32, 0)
+        row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        row.name:SetPoint("TOPLEFT", 64, -3)
+        row.name:SetWidth(300)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.note:SetPoint("BOTTOMLEFT", 64, 4)
+        row.note:SetWidth(300)
+        row.note:SetJustifyH("LEFT")
+        row.note:SetWordWrap(false)
+        row.note:SetTextColor(0.7, 0.7, 0.7)
+        row.sound = SmallCheck(row, 372, "Sound", "sound")
+        row.glow = SmallCheck(row, 440, "Glow", "glow")
+        row.art = SmallCheck(row, 502, "Art", "art")
+        row.remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
+        row.remove:SetSize(24, 24)
+        row.remove:SetPoint("RIGHT", -2, 0)
+        row.remove:SetScript("OnClick", function()
+            ns.RemoveCustom(row.alert.key)
+            RefreshPage("alerts")
+        end)
+        Tooltip(row.remove, "Remove", "Delete this custom alert.")
+        row.enabled:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:AddLine(row.alert.name)
+            if row.alert.note then GameTooltip:AddLine(row.alert.note, 1, 1, 1, true) end
+            local ids = {}
+            for id in pairs((ns.AlertIdSet(row.alert))) do ids[#ids + 1] = id end
+            table.sort(ids)
+            GameTooltip:AddLine("Spell IDs: " .. (#ids > 0 and table.concat(ids, ", ") or "learned by name"), 0.6, 0.6, 0.6, true)
+            GameTooltip:Show()
+        end)
+        row.enabled:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        return row
+    end
+
+    local function AlertIcon(alert)
+        for _, id in ipairs(alert.ids) do
+            local icon = C.SpellIcon(id)
+            if icon then return icon end
+        end
+        local _, icon = C.SpellInfo(alert.name)
+        return icon or "Interface\\Icons\\INV_Misc_QuestionMark"
+    end
+
+    local list = { Refresh = function()
+        viewClass = viewClass or ns.playerClass or "WARRIOR"
+        for _, b in ipairs(classButtons) do
+            b.bg:SetColorTexture(1, 1, 1, b.class == viewClass and 0.22 or 0.06)
+        end
+        local alerts = ns.AlertsForClass(viewClass)
+        for i, alert in ipairs(alerts) do
+            local row = rows[i] or NewRow(i)
+            rows[i] = row
+            row.alert = alert
+            row.icon:SetTexture(AlertIcon(alert))
+            row.name:SetText(alert.name .. "  " .. (KIND_TAG[alert.kind] or "") .. (alert.custom and "  |cff88ff88custom|r" or ""))
+            row.note:SetText(alert.note or "")
+            row.enabled:SetChecked(ns.Pref(alert, "enabled"))
+            row.sound:SetChecked(ns.Pref(alert, "sound"))
+            row.glow:SetChecked(ns.Pref(alert, "glow"))
+            row.glow:SetEnabled(#alert.glow > 0)
+            row.art:SetChecked(ns.Pref(alert, "art"))
+            row.art:SetEnabled(alert.art ~= nil)
+            row.remove:SetShown(alert.custom and true or false)
+            row:Show()
+        end
+        for i = #alerts + 1, #rows do rows[i]:Hide() end
+        child:SetHeight(math.max(300, #alerts * ROW_H))
+    end }
+    Register(page, list)
+
+    -- Custom alerts
+    Text(page, "GameFontNormal", 16, -362, "Add your own alert")
+    local input = CreateFrame("EditBox", "SpellBeaconCustomInput", page, "InputBoxTemplate")
+    input:SetSize(200, 22)
+    input:SetPoint("TOPLEFT", 22, -382)
+    input:SetAutoFocus(false)
+    input:SetScript("OnEscapePressed", input.ClearFocus)
+    Tooltip(input, "Spell name or ID",
+        "A buff that procs on you (e.g. a trinket or enchant proc), or an ability that becomes usable. " ..
+        "Use /beacon buffs out of combat to see your buffs' IDs.")
+    local status = Text(page, "GameFontHighlightSmall", 16, -440, "", 620)
+
+    local function Add(kind)
+        local name, err = ns.AddCustom(input:GetText(), kind)
+        status:SetText(name and ("|cff88ff88Added " .. name .. ".|r") or ("|cffff8080" .. err .. "|r"))
+        if name then input:SetText(""); input:ClearFocus() end
+        RefreshPage("alerts")
+    end
+    Button(page, 232, -382, 120, "Add as proc", function() Add("aura") end,
+        "Alert while this buff is on you.")
+    Button(page, 358, -382, 140, "Add as reactive", function() Add("usable") end,
+        "Alert while this ability is usable (like Overpower).")
+    Button(page, 504, -382, 110, "List my buffs", function() ns.ListBuffs() end,
+        "Prints your current buffs and their spell IDs to chat (out of combat).")
+    Text(page, "GameFontDisableSmall", 16, -410,
+        "Custom alerts are added to your current class. Procs Forever reworked are learned by name the first time you see them out of combat.", 620)
+end
+
+---------------------------------------------------------------------------
+-- Attack indicator
+---------------------------------------------------------------------------
+
+do
+    local page = pages.attack
+    local function atk() return ns.Attack.db end
+    local function Apply() ns.Attack.Apply(); RefreshPage("attack") end
+
+    Text(page, "GameFontHighlightSmall", 16, -4,
+        "A sword that stays silver while idle and lights up red while you're auto-attacking (melee, Auto Shot or wand).", 620)
+    Checkbox(page, 16, -22, "Show the attack indicator", atk, "enabled", nil, Apply)
+
+    Text(page, "GameFontNormal", 16, -52, "Sword style")
+    local TILE_W, TILE_H, GAP = 76, 84, 6
+    for i, style in ipairs(ns.STYLES) do
+        local tile = CreateFrame("Button", nil, page)
+        tile:SetSize(TILE_W, TILE_H)
+        tile:SetPoint("TOPLEFT", 16 + (i - 1) * (TILE_W + GAP), -70)
+        local bg = tile:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(0, 0, 0, 0.35)
+        local sel = tile:CreateTexture(nil, "BORDER")
+        sel:SetAllPoints()
+        sel:SetColorTexture(1, 0.15, 0.1, 0.18)
+        local hl = tile:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.08)
+        local preview = ns.CreateSword(tile)
+        preview:SetStyle(style.key)
+        preview:SetSize(44)
+        preview.frame:SetPoint("TOP", 0, -9)
+        local label = tile:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        label:SetPoint("BOTTOM", 0, 6)
+        label:SetWidth(TILE_W - 4)
+        label:SetText(style.name)
+        tile:SetScript("OnClick", function() atk().style = style.key; Apply() end)
+        tile:SetScript("OnEnter", function(self)
+            preview:SetAttacking(true)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(style.name)
+            GameTooltip:AddLine("Click to use this sword", 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        tile:SetScript("OnLeave", function(self) GameTooltip:Hide(); self:Refresh() end)
+        function tile:Refresh()
+            local on = atk().style == style.key
+            sel:SetShown(on)
+            preview:SetAttacking(on)
+        end
+        Register(page, tile)
+    end
+
+    Text(page, "GameFontNormal", 16, -170, "Behavior")
+    Checkbox(page, 16, -188, "Lock position", atk, "locked",
+        "When unlocked the sword gets a blue box: drag it, then lock it again.", Apply)
+    Checkbox(page, 16, -212, "Pulse the red glow while attacking", atk, "pulse", nil, Apply)
+    Checkbox(page, 16, -236, "Count Auto Shot / wand Shoot as attacking", atk, "includeRanged", nil, Apply)
+    Checkbox(page, 16, -260, "Play a sound when attacking starts", atk, "sound", nil, Apply)
+
+    Text(page, "GameFontNormal", 340, -170, "Show the sword")
+    Radio(page, 344, -190, "Always (silver when idle)", atk, "visibility", "always", Apply)
+    Radio(page, 344, -214, "Only while in combat", atk, "visibility", "combat", Apply)
+    Radio(page, 344, -238, "Only while attacking", atk, "visibility", "attacking", Apply)
+
+    Slider(page, 20, -300, "Size", atk, "size", 24, 160, 2, function(v) return v .. " px" end, Apply)
+    Slider(page, 344, -300, "Idle opacity", atk, "idleAlpha", 0.1, 1, 0.05, Pct, Apply)
+
+    Button(page, 16, -356, 160, "Preview attack (5s)", function() ns.Attack.StartTest(5) end)
+    Button(page, 182, -356, 130, "Reset position", function() ns.Attack.ResetPosition() end)
+    Button(page, 318, -356, 130, "Restore defaults", function()
+        ns.Attack.RestoreDefaults()
+        RefreshPage("attack")
+    end)
+    Text(page, "GameFontDisableSmall", 16, -390, "/aa opens this tab. /aa lock, /aa unlock, /aa test also work.", 620)
+end
+
+---------------------------------------------------------------------------
+-- About
+---------------------------------------------------------------------------
+
+do
+    local page = pages.about
+    local body = {
+        "|cffffd200SpellBeacon|r shows Retail-style spell alerts on Classic-style clients, built first for |cffffffffWoW Forever|r:",
+        "  - proc alerts with the spell icon, timer, stacks, a golden proc ring, its name, a sound and Retail's overlay art",
+        "    (overlay art appears for procs whose Blizzard artwork exists in your client)",
+        "  - reactive alerts (Overpower, Revenge, Riposte, Mongoose Bite, Counterattack, Victory Rush)",
+        "  - execute-range alerts (Execute, Hammer of Wrath) that work even though enemy health is hidden",
+        "  - glowing action buttons for the spell to press, and the silver/red attack sword",
+        "  - defaults for all nine classes, your own custom alerts, and Forever's reworked procs learned by name",
+        " ",
+        "|cffffd200How it works in combat|r: Forever hides buff and health data from addons during a fight. SpellBeacon never",
+        "reads those values - it asks the client to draw your procs itself (native aura display) and to fade the",
+        "execute alerts by a health curve, so alerts keep working in combat. Type /beacon status to see what your client allows.",
+        " ",
+        "|cffffd200Credits and inspiration|r",
+        "  - Blizzard's Spell Activation Overlay and action-button proc glow (Retail) - the look this addon recreates.",
+        "  - SpellActivationOverlay (CurseForge) - brought Blizzard's proc overlays to Classic; the idea of overlay art per proc.",
+        "  - ProcDoc (CurseForge) - big pulsing proc alerts for WoW Forever; SpellBeacon adds glows, execute alerts, class",
+        "    defaults, ID learning, custom alerts and the attack sword.",
+        "  - TriggerGlow in UsefulPlatesAndTooltips by Ironship - health-curve alpha for execute-range glows under hidden health.",
+        "  - HealBot and DandersFrames - the native AuraContainer technique for showing auras in combat.",
+        "  - Proc Alerts by KodeMan, ProcGlow and WeakAuras - the wider family of proc-alert addons.",
+        "  No code from these addons is included; the ideas are credited here.",
+        " ",
+        "Slash commands: /beacon  /beacon test  /beacon lock|unlock  /beacon add <spell>  /beacon buffs  /beacon status  /aa",
+    }
+    Text(page, "GameFontHighlight", 16, -6, table.concat(body, "\n"), 630)
+    local ver = Text(page, "GameFontDisableSmall", 16, -470, "")
+    Register(page, { Refresh = function() ver:SetText("Version " .. (ns.VERSION or "")) end })
+end
+
+---------------------------------------------------------------------------
+-- Registration and opening
+---------------------------------------------------------------------------
+
+if Settings and Settings.RegisterCanvasLayoutCategory then
+    local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
+    Settings.RegisterAddOnCategory(category)
+    ns.settingsCategory = category
+elseif InterfaceOptions_AddCategory then
+    InterfaceOptions_AddCategory(panel)
+end
+
+function ns.OpenOptions(tab)
+    if tab and pages[tab] then currentTab = tab end
+    if panel:IsShown() then SelectTab(currentTab) end
+    local category = ns.settingsCategory
+    if category and Settings and Settings.OpenToCategory then
+        local id = (category.GetID and category:GetID()) or category.ID
+        Settings.OpenToCategory(id)
+    elseif InterfaceOptionsFrame_OpenToCategory then
+        InterfaceOptionsFrame_OpenToCategory(panel)
+        InterfaceOptionsFrame_OpenToCategory(panel)
+    end
+end
+
+function SpellBeacon_OnAddonCompartmentClick()
+    ns.OpenOptions()
+end
+
+function SpellBeacon_OnAddonCompartmentEnter(_, owner)
+    GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
+    GameTooltip:AddLine("|cff40c0ffSpell|r|cffffd200Beacon|r")
+    GameTooltip:AddLine("Click to open options", 1, 1, 1)
+    GameTooltip:Show()
+end
+
+function SpellBeacon_OnAddonCompartmentLeave()
+    GameTooltip:Hide()
+end
