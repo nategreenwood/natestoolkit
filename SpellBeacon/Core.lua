@@ -32,7 +32,7 @@ ns.REMINDER_DEFAULTS = {
     size         = 40,
     spacing      = 8,
     grow         = "RIGHT",
-    showActive   = true,       -- also show buffs that are up (timer, charges); always on in combat
+    showActive   = false,      -- also show buffs that are up (timer, charges)
     showNames    = true,
     expireWarn   = 60,         -- seconds; warn when a buff is about to run out (0 = off)
     sound        = true,       -- sound when a buff drops (out of combat)
@@ -48,7 +48,7 @@ ns.ANCHOR_DEFAULTS = {
     reminders = { "CENTER", "UIParent", "CENTER", 0, -240 },
 }
 
-local DB_VERSION = 1
+local DB_VERSION = 2
 
 local function CopyDefaults(src, dst)
     for k, v in pairs(src) do
@@ -62,6 +62,15 @@ ns.CopyDefaults = CopyDefaults
 
 function ns.Print(msg)
     DEFAULT_CHAT_FRAME:AddMessage("|cff40c0ffSpell|r|cffffd200Beacon|r: " .. tostring(msg))
+end
+
+-- Errors are caught so one problem can't break the rest, but each distinct one is reported once in chat.
+local reported = {}
+function ns.Report(where, err)
+    local msg = tostring(err)
+    if reported[msg] then return end
+    reported[msg] = true
+    ns.Print("|cffff5555error (" .. tostring(where) .. "): " .. msg .. "|r")
 end
 
 ---------------------------------------------------------------------------
@@ -84,7 +93,7 @@ hub:SetScript("OnEvent", function(_, event, ...)
     if not list then return end
     for i = 1, #list do
         local ok, err = pcall(list[i], event, ...)
-        if not ok and ns.debug then ns.Print("|cffff5555" .. event .. ": " .. tostring(err) .. "|r") end
+        if not ok then ns.Report(event, err) end
     end
 end)
 
@@ -163,7 +172,7 @@ function ns.Reload()
     for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
-            if not ok and ns.debug then ns.Print("reload: " .. tostring(err)) end
+            if not ok then ns.Report("reload", err) end
         end
     end
     if ns.RefreshOptions then ns.RefreshOptions() end
@@ -191,6 +200,16 @@ function ns.AddCustom(input, kind)
     }
     ns.Reload()
     return name
+end
+
+-- Custom alerts for a class, sorted by name: { {key, name, kind}, ... }
+function ns.CustomList(class)
+    local list = {}
+    for key, def in pairs(ns.db.custom) do
+        if not class or def.class == class or def.class == "ALL" then list[#list + 1] = def end
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return list
 end
 
 function ns.RemoveCustom(key)
@@ -236,6 +255,11 @@ ns.On("ADDON_LOADED", function(_, name)
         if type(db.anchors[k]) ~= "table" then db.anchors[k] = CopyDefaults(v, {}) end
     end
     db.reminders = CopyDefaults(ns.REMINDER_DEFAULTS, db.reminders or {})
+    if db.version < 2 then
+        -- 1.1.0 showed buffs that are up by default, which made reminders look stuck on screen
+        db.reminders.showActive = false
+        db.version = 2
+    end
     db.alerts  = db.alerts or {}
     db.custom  = db.custom or {}
     db.learned = db.learned or {}
@@ -269,18 +293,22 @@ function ns.Status()
         ", health curves: " .. yes(C_CurveUtil and C_CurveUtil.CreateCurve) ..
         ", IsSpellUsable: " .. yes((C_Spell and C_Spell.IsSpellUsable) or IsUsableSpell) ..
         ", proc glow template: " .. yes(C.HasTemplate("ActionButtonSpellAlertTemplate")))
+    ns.Print("alerts:")
     for _, a in ipairs(ns.alerts) do
-        local state
-        if a.kind == "aura" or a.kind == "buff" then
-            local _, any = ns.AlertIdSet(a)
-            state = any and "watching" or "|cffffaa00waiting to learn its ID (see it once out of combat)|r"
-            if a.kind == "buff" and ns.Reminders and not ns.Reminders.Known(a) then state = "|cff888888not learned|r" end
-        elseif a.kind == "weapon" then
-            state = ns.Reminders and ns.Reminders.Known(a) and "watching weapon" or "|cff888888not available|r"
-        else
-            state = ns.Reactive and ns.Reactive.KnownId(a) and "known" or "|cff888888not learned|r"
+        if not a.reminder then
+            local state
+            if a.kind == "aura" then
+                local _, any = ns.AlertIdSet(a)
+                state = any and "watching" or "|cffffaa00waiting to learn its ID (see it once out of combat)|r"
+            else
+                state = ns.Reactive and ns.Reactive.KnownId(a) and "known" or "|cff888888not learned|r"
+            end
+            ns.Print(string.format("  %s %s [%s%s] %s", ns.Pref(a, "enabled") and "+" or "-", a.name, a.kind,
+                a.custom and ", custom" or "", state))
         end
-        ns.Print(string.format("  %s %s [%s] %s", ns.Pref(a, "enabled") and "+" or "-", a.name, a.kind, state))
+    end
+    if ns.Reminders and ns.Reminders.StatusLines then
+        for _, line in ipairs(ns.Reminders.StatusLines()) do ns.Print(line) end
     end
 end
 
@@ -304,6 +332,9 @@ local function Help()
     ns.Print("/beacon lock | unlock - move the alert and overlay anchors")
     ns.Print("/beacon add <spell name or ID> - add a custom proc (buff) alert")
     ns.Print("/beacon addreactive <spell> - add a custom 'usable now' alert")
+    ns.Print("/beacon addreminder <spell> - add a custom buff reminder")
+    ns.Print("/beacon custom - list the alerts you added")
+    ns.Print("/beacon remove <name or number> - remove an alert you added")
     ns.Print("/beacon buffs - list your current buffs with IDs")
     ns.Print("/beacon status - what SpellBeacon can see on this client")
     ns.Print("/beacon reset - reset positions")
@@ -325,9 +356,36 @@ SlashCmdList.SPELLBEACON = function(input)
         ns.db.general.locked = (cmd == "lock")
         ns.Reload()
         ns.Print(cmd == "lock" and "anchors locked" or "anchors unlocked - drag the boxes, then /beacon lock")
-    elseif cmd == "add" or cmd == "addreactive" then
-        local name, err = ns.AddCustom(arg, cmd == "add" and "aura" or "usable")
+    elseif cmd == "add" or cmd == "addproc" or cmd == "addreactive" then
+        local name, err = ns.AddCustom(arg, cmd == "addreactive" and "usable" or "aura")
         ns.Print(name and ("added " .. name) or err)
+    elseif cmd == "addreminder" then
+        local name, err = ns.AddCustom(arg, "buff")
+        ns.Print(name and ("added reminder " .. name) or err)
+    elseif cmd == "custom" or cmd == "remove" then
+        local list = ns.CustomList()
+        if cmd == "remove" and arg ~= "" then
+            local n = tonumber(arg)
+            local target = n and list[n]
+            if not target then
+                for _, def in ipairs(list) do
+                    if def.name:lower() == arg:lower() then target = def; break end
+                end
+            end
+            if target then
+                ns.RemoveCustom(target.key)
+                ns.Print("removed " .. target.name)
+            else
+                ns.Print("no added alert called '" .. arg .. "' - see /beacon custom")
+            end
+            return
+        end
+        if #list == 0 then ns.Print("you haven't added any alerts") return end
+        ns.Print("alerts you added (remove with /beacon remove <number>):")
+        for i, def in ipairs(list) do
+            ns.Print(string.format("  %d. %s [%s, %s]", i, def.name,
+                def.kind == "buff" and "reminder" or def.kind == "usable" and "reactive" or "proc", def.class))
+        end
     elseif cmd == "buffs" then
         ns.ListBuffs()
     elseif cmd == "status" then

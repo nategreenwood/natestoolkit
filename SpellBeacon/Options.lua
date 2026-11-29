@@ -324,7 +324,7 @@ do
     end
 
     local hint = Text(page, "GameFontDisableSmall", 16, -30,
-        "Tick the alerts you want. Sound / Glow / Art switch those parts off for one alert. Other classes' lists are kept for your alts.", 620)
+        "Tick the alerts you want; untick to turn one off. Alerts you added (|cff88ff88custom|r) have a Remove button. Other classes' lists are kept for alts.", 620)
 
     local scroll = CreateFrame("ScrollFrame", "SpellBeaconAlertScroll", page, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -50)
@@ -374,26 +374,29 @@ do
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
         row.name:SetPoint("TOPLEFT", 64, -3)
-        row.name:SetWidth(300)
+        row.name:SetWidth(270)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
         row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
         row.note:SetPoint("BOTTOMLEFT", 64, 4)
-        row.note:SetWidth(300)
+        row.note:SetWidth(270)
         row.note:SetJustifyH("LEFT")
         row.note:SetWordWrap(false)
         row.note:SetTextColor(0.7, 0.7, 0.7)
-        row.sound = SmallCheck(row, 372, "Sound", "sound")
-        row.glow = SmallCheck(row, 440, "Glow", "glow")
-        row.art = SmallCheck(row, 502, "Art", "art")
-        row.remove = CreateFrame("Button", nil, row, "UIPanelCloseButton")
-        row.remove:SetSize(24, 24)
-        row.remove:SetPoint("RIGHT", -2, 0)
+        row.sound = SmallCheck(row, 340, "Sound", "sound")
+        row.glow = SmallCheck(row, 404, "Glow", "glow")
+        row.art = SmallCheck(row, 462, "Art", "art")
+        row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
+        row.remove:SetSize(70, 22)
+        row.remove:SetPoint("RIGHT", -4, 0)
+        row.remove:SetText("Remove")
         row.remove:SetScript("OnClick", function()
+            local name = row.alert.name
             ns.RemoveCustom(row.alert.key)
             RefreshPage("alerts")
+            ns.Print("removed " .. name)
         end)
-        Tooltip(row.remove, "Remove", "Delete this custom alert.")
+        Tooltip(row.remove, "Remove", "Delete this alert you added. (Built-in alerts can't be deleted - untick them instead.)")
         row.enabled:SetScript("OnEnter", function(self)
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:AddLine(row.alert.name)
@@ -487,8 +490,8 @@ do
 
     Checkbox(page, 16, -24, "Show buff reminders", rem, "enabled")
     Checkbox(page, 16, -48, "Also show buffs that are up (timer and charges)", rem, "showActive",
-        "Off: only missing or expiring buffs show out of combat. In combat the HUD always shows your reminders, " ..
-        "with the live buff drawn over each one, because Forever hides buff data during a fight.")
+        "Off (default): a reminder only appears when the buff is missing or about to run out. " ..
+        "On: buffs that are up show too, with their timer and charges (e.g. Lightning Shield's 3 charges).")
     Checkbox(page, 16, -72, "Show names", rem, "showNames")
     Checkbox(page, 16, -96, "Play a sound when a buff drops", rem, "sound",
         "Out of combat, or as soon as a fight ends if a buff ran out during it.")
@@ -529,8 +532,9 @@ do
 
     Text(page, "GameFontDisableSmall", 16, -352,
         "To move the HUD, untick Lock positions on the General tab and drag the 'Buff reminders' box.\n" ..
-        "Red with MISSING = recast it. Yellow countdown = about to run out. In combat the live buff covers its reminder;\n" ..
-        "when it drops (e.g. Lightning Shield's last charge) the red reminder appears underneath.\n" ..
+        "Red with MISSING = recast it. Yellow countdown = about to run out. In combat SpellBeacon watches the game's own\n" ..
+        "buff display, so a buff that drops mid-fight (e.g. Lightning Shield's last charge) still shows. /beacon status explains\n" ..
+        "why a reminder isn't showing.\n" ..
         "Add your own reminder (food, flasks, other buffs) with 'Add as reminder' on the Alerts tab.", 620)
 end
 
