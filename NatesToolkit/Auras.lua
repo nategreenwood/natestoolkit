@@ -1,12 +1,12 @@
--- SpellBeacon proc (aura) alerts.
+-- Nate's Toolkit proc (aura) alerts.
 --
 -- Native mode (WoW Forever and other modern clients):
 --   Aura data is hidden from addons in combat, but the client will *display* auras for us through a
---   CustomAuraContainerTemplate "AuraContainer". SpellBeacon builds one container on the player with one
+--   CustomAuraContainerTemplate "AuraContainer". Nate's Toolkit builds one container on the player with one
 --   aura group per alert (filter: that alert's spell IDs, at most one frame). The client decides when each
 --   group's frame is shown and paints the icon, timer and stack count into it. Because every group belongs
 --   to exactly one alert, the frame can carry that alert's name, overlay art, sound and button glows
---   without SpellBeacon ever reading the hidden data.
+--   without Nate's Toolkit ever reading the hidden data.
 --   Rules (learned from HealBot's and DandersFrames' use of the same widget):
 --     * never create, change or enable a container in combat - all rebuilds wait for the end of the fight;
 --     * build order: CreateFrame -> anchor -> SetUnit -> AddAuraGroup -> SetEnabled last;
@@ -14,7 +14,7 @@
 --
 -- Fallback mode (no AuraContainer): buffs are scanned on UNIT_AURA and drawn as ordinary beacons.
 --
--- Learning: auras are readable out of combat, so SpellBeacon matches buffs by name there and remembers new
+-- Learning: auras are readable out of combat, so Nate's Toolkit matches buffs by name there and remembers new
 -- spell IDs (Forever's reworked procs), then rebuilds the container.
 
 local _, ns = ...

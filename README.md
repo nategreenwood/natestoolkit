@@ -1,6 +1,13 @@
-# SpellBeacon
+# Nate's Toolkit
 
-Retail-style spell alerts for **WoW Forever** (and the Classic clients): proc alerts, reactive and execute-range alerts, glowing action buttons, Blizzard's overlay art, and the silver/red auto-attack sword (formerly the AttackAlert addon).
+A combat HUD toolkit for **WoW Forever** (and the Classic clients). It includes:
+
+- Retail-style spell alerts: procs, reactive and execute-range abilities, glowing action buttons and Blizzard's overlay art
+- buff reminders
+- modern player and target unit frames with a click-and-drag editor
+- a silver/red auto-attack sword
+
+Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
 
 ## What it does
 
@@ -13,19 +20,19 @@ Retail-style spell alerts for **WoW Forever** (and the Classic clients): proc al
 | **Unit frames** | Your player and target frames | Always (target frame while you have a target) | Health and power bars, texts, portrait, cast bar, target debuffs, status icons and combo points, all laid out in a click-and-drag editor |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
-Every class comes with a default set (see `SpellBeacon/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
+Every class comes with a default set (see `NatesToolkit/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
 
 ### How it works in combat on WoW Forever
 
-Forever runs on the modern client, which hides buff data and enemy health from addons during a fight. SpellBeacon never reads those hidden values:
+Forever runs on the modern client, which hides buff data and enemy health from addons during a fight. Nate's Toolkit never reads those hidden values:
 
-- **Procs:** SpellBeacon asks the client to draw them through its native aura display (`CustomAuraContainerTemplate`), using one aura group per alert. The client decides when each alert shows and paints its icon, timer and stacks. SpellBeacon adds the name, ring, art, sound and button glow to that frame.
+- **Procs:** Nate's Toolkit asks the client to draw them through its native aura display (`CustomAuraContainerTemplate`), using one aura group per alert. The client decides when each alert shows and paints its icon, timer and stacks. Nate's Toolkit adds the name, ring, art, sound and button glow to that frame.
 - **Execute alerts:** the client fades them using a health curve (`UnitHealthPercent` with a curve, fed straight into `SetAlpha`).
 - **Reactive alerts:** these use `C_Spell.IsSpellUsable`, which the client still answers in combat.
 - **Buff reminders in combat:** each reminder draws its red "missing" icon underneath, and the native aura display paints the live buff, with its timer and charges, on top. When the buff drops (say, Lightning Shield's last charge), the client removes the native icon and the red reminder shows through. Out of combat, buffs are readable, so "only show missing buffs", expiry warnings, sounds and button glows all work there. A buff that ran out during a fight sounds its alert as soon as the fight ends.
-- **New spell IDs:** Forever's reworked procs have spell IDs that aren't published yet. SpellBeacon matches your buffs by name **out of combat** and remembers any new ID it finds. After you've seen a new proc once outside a fight, it alerts in combat too.
+- **New spell IDs:** Forever's reworked procs have spell IDs that aren't published yet. Nate's Toolkit matches your buffs by name **out of combat** and remembers any new ID it finds. After you've seen a new proc once outside a fight, it alerts in combat too.
 
-Type `/beacon status` in the game to see what your client supports and which alerts are still waiting to learn their ID.
+Type `/ntk status` in the game to see what your client supports and which alerts are still waiting to learn their ID.
 
 ## Install
 
@@ -33,44 +40,49 @@ Type `/beacon status` in the game to see what your client supports and which ale
 .\install.ps1
 ```
 
-The script finds your WoW folder from Battle.net's records and installs SpellBeacon to `_forever_`. It also removes the old AttackAlert addon from that folder, because SpellBeacon replaces it. Other options:
+The script finds your WoW folder from Battle.net's records and installs Nate's Toolkit to `_forever_`. It also:
+
+- removes the old **SpellBeacon** and **AttackAlert** addons from that folder, since Nate's Toolkit replaces both;
+- the first time, copies your SpellBeacon settings over to Nate's Toolkit. Exit WoW before installing.
+
+Other options:
 
 ```powershell
 .\install.ps1 -Flavor _forever_, _classic_era_ -WowPath 'G:\Games\World of Warcraft'
 ```
 
-Or extract `dist\SpellBeacon-1.0.0.zip` into `World of Warcraft\_forever_\Interface\AddOns\` yourself. **Fully restart WoW** afterwards, then make sure SpellBeacon is ticked in the AddOns list.
+Or extract `dist\NatesToolkit-<version>.zip` into `World of Warcraft\_forever_\Interface\AddOns\` yourself. **Fully restart WoW** afterwards, then make sure Nate's Toolkit is ticked in the AddOns list.
 
 ## Options
 
-Open the options with `/beacon`, **Options → AddOns → SpellBeacon**, or the addon-compartment button by the minimap. They have five tabs:
+Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the addon-compartment button by the minimap. They have five tabs:
 
 - **General:** lock or unlock the anchors (drag the blue boxes), icon size, spacing, grow direction, max time on screen (or "while active"), alert opacity, spell names, timer numbers, proc ring, pop-in animation, combat-only, sound and sound choice, overlay art on/off plus size and opacity, button glow style (Blizzard proc glow or pulsing border), the execute threshold, preview, and reset.
 - **Alerts:** each class's list. Tick alerts and reminders on or off, and turn off sound, glow or art for a single one. Here you can also add custom proc, reactive or reminder alerts and list your current buffs with their IDs.
 - **Buff Reminders:** turn the HUD on or off, choose whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, when to show it (always, only in combat, or only out of combat), hiding while resting or mounted, grow direction, icon size, spacing, the expiry warning time, and a preview.
 - **Attack Indicator:** sword style (7 to choose from), lock, size, idle opacity, when to show it, pulse, Auto Shot, and sound.
-- **About:** what SpellBeacon does, plus credits.
+- **About:** what Nate's Toolkit does, plus credits.
 
 | Command | Effect |
 |---|---|
-| `/beacon` | Open the options |
-| `/beacon test` | Preview alerts, button glows and buff reminders |
-| `/beacon lock` / `unlock` | Lock or unlock the alert and overlay anchors |
-| `/beacon add <spell>` | Add a custom proc alert |
-| `/beacon addreactive <spell>` | Add a custom "usable now" alert |
-| `/beacon addreminder <spell>` | Add a custom buff reminder |
-| `/beacon custom` | List the alerts you added |
-| `/beacon remove <name or number>` | Remove an alert you added (or use its Remove button on the Alerts tab) |
-| `/beacon buffs` | List your buffs with their IDs (out of combat) |
-| `/beacon status` | Diagnostics |
-| `/beacon reset` | Reset positions |
+| `/ntk` | Open the options |
+| `/ntk test` | Preview alerts, button glows and buff reminders |
+| `/ntk lock` / `unlock` | Lock or unlock the alert and overlay anchors |
+| `/ntk add <spell>` | Add a custom proc alert |
+| `/ntk addreactive <spell>` | Add a custom "usable now" alert |
+| `/ntk addreminder <spell>` | Add a custom buff reminder |
+| `/ntk custom` | List the alerts you added |
+| `/ntk remove <name or number>` | Remove an alert you added (or use its Remove button on the Alerts tab) |
+| `/ntk buffs` | List your buffs with their IDs (out of combat) |
+| `/ntk status` | Diagnostics |
+| `/ntk reset` | Reset positions |
 | `/aa` | Attack Indicator options (`/aa lock`, `unlock`, `test` also work) |
 
 ## Files
 
 ```
-SpellBeacon/
-  SpellBeacon.toc
+NatesToolkit/
+  NatesToolkit.toc
   Compat.lua    safe wrappers for hidden values and client differences
   Data.lua      default alerts per class, sounds
   Core.lua      settings, alert lists, events, slash commands
@@ -82,13 +94,13 @@ SpellBeacon/
   Reminders.lua buff-reminder HUD
   Attack.lua    auto-attack sword
   Options.lua   options window
-build.ps1       creates dist\SpellBeacon-<version>.zip
+build.ps1       creates dist\NatesToolkit-<version>.zip
 install.ps1     copies the addon into WoW
 ```
 
 ## Unit frames
 
-Turn them on under **Options → AddOns → SpellBeacon → Unit Frames**, or type `/beacon frames` to open the editor straight away. The editor works like this:
+Turn them on under **Options → AddOns → Nate's Toolkit → Unit Frames**, or type `/ntk frames` to open the editor straight away. The editor works like this:
 
 - Every part of both frames gets an outline. **Click** a part to edit it in the editor panel; changes show immediately.
 - **Drag** texts and icons to move them. Dragging the portrait, health bar or power bar moves the whole frame.
@@ -115,8 +127,8 @@ The frames work in combat even though WoW Forever hides health and power from ad
 
 ## Publishing
 
-- **Zip:** `.\build.ps1` creates `dist\SpellBeacon-<version>.zip`.
-- **GitHub release:** `gh release create v<version> .\dist\SpellBeacon-<version>.zip`
+- **Zip:** `.\build.ps1` creates `dist\NatesToolkit-<version>.zip`.
+- **GitHub release:** `gh release create v<version> .\dist\NatesToolkit-<version>.zip`
 - **CurseForge:** `.\curseforge\publish.ps1` uploads the zip to the CurseForge project. The one-time setup (API token and project ID) is described at the top of the script. `curseforge\listing.md` holds the project page text, and `curseforge\logo.png` is the avatar (`make-logo.ps1` redraws it).
 
 ## License
@@ -125,9 +137,9 @@ The frames work in combat even though WoW Forever hides health and power from ad
 
 ## Credits and inspiration
 
-- Blizzard's Spell Activation Overlay and action-button proc glow (Retail): the look SpellBeacon recreates.
+- Blizzard's Spell Activation Overlay and action-button proc glow (Retail): the look Nate's Toolkit recreates.
 - [SpellActivationOverlay](https://www.curseforge.com/wow/addons/spellactivationoverlay) brought Blizzard's proc overlays to Classic, including overlay art per proc.
-- [ProcDoc](https://www.curseforge.com/wow/addons/procdoc) shows big pulsing proc alerts for WoW Forever. SpellBeacon adds button glows, execute alerts, class defaults, ID learning, custom alerts and the attack sword.
+- [ProcDoc](https://www.curseforge.com/wow/addons/procdoc) shows big pulsing proc alerts for WoW Forever. Nate's Toolkit adds button glows, execute alerts, class defaults, ID learning, custom alerts and the attack sword.
 - TriggerGlow (part of UsefulPlatesAndTooltips, by Ironship) showed how to fade execute-range glows with a health curve while health is hidden.
 - HealBot and DandersFrames showed the native AuraContainer technique for displaying auras in combat.
 - [Proc Alerts](https://www.curseforge.com/wow/addons/proc-alerts) by KodeMan, [ProcGlow](https://www.curseforge.com/wow/addons/procglow) and WeakAuras are part of the wider family of proc-alert addons.

@@ -1,12 +1,12 @@
 #Requires -Version 7
-# Uploads dist\SpellBeacon-<version>.zip to the SpellBeacon project on CurseForge.
+# Uploads dist\NatesToolkit-<version>.zip to the Nate's Toolkit project on CurseForge.
 #
 # One-time setup (after your CurseForge project exists):
 #   1. Create an API token at https://wow.curseforge.com/account/api-tokens
 #      and save it for your Windows user (never commit it):
 #        [Environment]::SetEnvironmentVariable('CF_API_TOKEN', '<token>', 'User')
 #      then open a new PowerShell window.
-#   2. Put the project ID (shown on the project page, "About Project") in SpellBeacon\SpellBeacon.toc:
+#   2. Put the project ID (shown on the project page, "About Project") in NatesToolkit\NatesToolkit.toc:
 #        ## X-Curse-Project-ID: 123456
 #
 # Usage:
@@ -25,7 +25,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $api = 'https://wow.curseforge.com/api'
 $root = Split-Path $PSScriptRoot -Parent
-$toc = Join-Path $root 'SpellBeacon\SpellBeacon.toc'
+$toc = Join-Path $root 'NatesToolkit\NatesToolkit.toc'
 
 if (-not $Token) { throw "No API token. Set the CF_API_TOKEN environment variable (see the top of this script)." }
 $headers = @{ 'X-Api-Token' = $Token }
@@ -44,9 +44,9 @@ if ($ListVersions) {
 $tocText = Get-Content $toc -Raw
 $version = [regex]::Match($tocText, '(?m)^## Version:\s*(.+?)\s*$').Groups[1].Value
 if (-not $ProjectId) { $ProjectId = [regex]::Match($tocText, '(?m)^## X-Curse-Project-ID:\s*(\d+)').Groups[1].Value }
-if (-not $ProjectId) { throw "No project ID. Add '## X-Curse-Project-ID: <id>' to SpellBeacon.toc or pass -ProjectId." }
+if (-not $ProjectId) { throw "No project ID. Add '## X-Curse-Project-ID: <id>' to NatesToolkit.toc or pass -ProjectId." }
 
-$zip = Join-Path $root "dist\SpellBeacon-$version.zip"
+$zip = Join-Path $root "dist\NatesToolkit-$version.zip"
 if (-not (Test-Path $zip)) { & (Join-Path $root 'build.ps1') }
 
 $matchTypes = $types | Where-Object { $_.slug -match $VersionMatch -or $_.name -match $VersionMatch }
@@ -60,20 +60,20 @@ if ($Changelog) {
     $gh = 'C:\Program Files\GitHub CLI\gh.exe'
     $notes = $null
     if (Test-Path $gh) {
-        try { $notes = & $gh release view "v$version" --repo nategreenwood/spellbeacon --json body --jq .body 2>$null } catch {}
+        try { $notes = & $gh release view "v$version" --repo nategreenwood/natestoolkit --json body --jq .body 2>$null } catch {}
     }
-    if (-not $notes) { $notes = "SpellBeacon $version" }
+    if (-not $notes) { $notes = "Nate's Toolkit $version" }
 }
 
 $metadata = @{
     changelog     = ($notes -join "`n")
     changelogType = 'markdown'
-    displayName   = "SpellBeacon $version"
+    displayName   = "Nate's Toolkit $version"
     gameVersions  = @($gameVersion.id)
     releaseType   = $ReleaseType
 } | ConvertTo-Json -Compress
 
-Write-Host "Uploading SpellBeacon $version ($ReleaseType) for $($gameVersion.name) to project $ProjectId..."
+Write-Host "Uploading Nate's Toolkit $version ($ReleaseType) for $($gameVersion.name) to project $ProjectId..."
 $result = Invoke-RestMethod "$api/projects/$ProjectId/upload-file" -Method Post -Headers $headers `
     -Form @{ metadata = $metadata; file = Get-Item $zip }
 Write-Host "Done - CurseForge file id $($result.id). It appears on the project page once CurseForge has processed it."

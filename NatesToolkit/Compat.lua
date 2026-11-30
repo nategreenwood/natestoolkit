@@ -1,4 +1,4 @@
--- SpellBeacon compatibility layer.
+-- Nate's Toolkit compatibility layer.
 --
 -- WoW Forever runs on the modern (Midnight-era) client: in a fight many values handed to addons are
 -- "secret" (unit health, aura data). Secret values may be passed on to widgets (SetAlpha, SetText, ...) but

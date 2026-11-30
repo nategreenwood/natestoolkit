@@ -1,4 +1,4 @@
--- SpellBeacon default alerts for every class.
+-- Nate's Toolkit default alerts for every class.
 --
 -- Kinds:
 --   aura     a buff on you (a proc). Drawn by the client's native aura display, so it works in combat.
@@ -6,7 +6,7 @@
 --   execute  an ability for an enemy at or below a share of its health (Execute, Hammer of Wrath).
 --
 -- ids are WoW Classic / Forever spell IDs. Forever reworked some classes and its new auras have IDs that
--- aren't published yet, so every alert also lists its English name(s): out of combat SpellBeacon looks
+-- aren't published yet, so every alert also lists its English name(s): out of combat Nate's Toolkit looks
 -- buffs up by name and remembers any new ID it finds (see Auras.lua).
 --
 -- glow:  spell names whose action buttons glow while the alert is up.

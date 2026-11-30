@@ -1,11 +1,11 @@
--- SpellBeacon options: one panel under Options > AddOns with tabs General / Alerts / Attack / About,
+-- Nate's Toolkit options: one panel under Options > AddOns with tabs General / Alerts / Attack / About,
 -- the addon-compartment entry, and ns.OpenOptions(tab).
 
 local _, ns = ...
 local C = ns.C
 
-local panel = CreateFrame("Frame", "SpellBeaconOptionsPanel")
-panel.name = "SpellBeacon"
+local panel = CreateFrame("Frame", "NatesToolkitOptionsPanel")
+panel.name = "Nate's Toolkit"
 panel:Hide()
 
 local pages, tabs = {}, {}
@@ -164,7 +164,7 @@ local function Pct(v) return math.floor(v * 100 + 0.5) .. "%" end
 -- Frame, title and tabs
 ---------------------------------------------------------------------------
 
-local title = Text(panel, "GameFontNormalLarge", 16, -14, "|cff40c0ffSpell|r|cffffd200Beacon|r")
+local title = Text(panel, "GameFontNormalLarge", 16, -14, "|cff40c0ffNate's|r |cffffd200Toolkit|r")
 local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
@@ -284,7 +284,7 @@ do
     end, "Resets the General tab (alert choices are kept).")
 
     Text(page, "GameFontDisableSmall", 16, -472,
-        "Right-click an anchor box while unlocked to come back here.  /beacon for this window, /beacon status for diagnostics.", 620)
+        "Right-click an anchor box while unlocked to come back here.  /ntk for this window, /ntk status for diagnostics.", 620)
 end
 
 ---------------------------------------------------------------------------
@@ -327,7 +327,7 @@ do
     local hint = Text(page, "GameFontDisableSmall", 16, -30,
         "Tick the alerts you want; untick to turn one off. Alerts you added (|cff88ff88custom|r) have a Remove button. Other classes' lists are kept for alts.", 620)
 
-    local scroll = CreateFrame("ScrollFrame", "SpellBeaconAlertScroll", page, "UIPanelScrollFrameTemplate")
+    local scroll = CreateFrame("ScrollFrame", "NatesToolkitAlertScroll", page, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -50)
     scroll:SetSize(610, 300)
     local child = CreateFrame("Frame", nil, scroll)
@@ -450,14 +450,14 @@ do
 
     -- Custom alerts
     Text(page, "GameFontNormal", 16, -362, "Add your own alert")
-    local input = CreateFrame("EditBox", "SpellBeaconCustomInput", page, "InputBoxTemplate")
+    local input = CreateFrame("EditBox", "NatesToolkitCustomInput", page, "InputBoxTemplate")
     input:SetSize(150, 22)
     input:SetPoint("TOPLEFT", 22, -382)
     input:SetAutoFocus(false)
     input:SetScript("OnEscapePressed", input.ClearFocus)
     Tooltip(input, "Spell name or ID",
         "A buff that procs on you (e.g. a trinket or enchant proc), or an ability that becomes usable. " ..
-        "Use /beacon buffs out of combat to see your buffs' IDs.")
+        "Use /ntk buffs out of combat to see your buffs' IDs.")
     local status = Text(page, "GameFontHighlightSmall", 16, -440, "", 620)
 
     local function Add(kind)
@@ -533,8 +533,8 @@ do
 
     Text(page, "GameFontDisableSmall", 16, -352,
         "To move the HUD, untick Lock positions on the General tab and drag the 'Buff reminders' box.\n" ..
-        "Red with MISSING = recast it. Yellow countdown = about to run out. In combat SpellBeacon watches the game's own\n" ..
-        "buff display, so a buff that drops mid-fight (e.g. Lightning Shield's last charge) still shows. /beacon status explains\n" ..
+        "Red with MISSING = recast it. Yellow countdown = about to run out. In combat Nate's Toolkit watches the game's own\n" ..
+        "buff display, so a buff that drops mid-fight (e.g. Lightning Shield's last charge) still shows. /ntk status explains\n" ..
         "why a reminder isn't showing.\n" ..
         "Add your own reminder (food, flasks, other buffs) with 'Add as reminder' on the Alerts tab.", 620)
 end
@@ -552,14 +552,14 @@ do
         "Modern player and target frames you design yourself: portrait (3D, picture, class icon or none), health and power " ..
         "bars, texts, cast bar, target debuffs, combat/rest/leader/raid-marker icons and combo points.", 620)
 
-    Checkbox(page, 16, -34, "Use SpellBeacon unit frames", uf, "enabled",
-        "Replaces the player and target frames with SpellBeacon's.", ApplyUF)
+    Checkbox(page, 16, -34, "Use Nate's Toolkit unit frames", uf, "enabled",
+        "Replaces the player and target frames with its own.", ApplyUF)
     Checkbox(page, 16, -58, "Hide Blizzard's player and target frames", uf, "hideBlizzard",
         "Turning this back off brings Blizzard's frames back after a /reload.", ApplyUF)
 
     local open = Button(page, 16, -96, 220, "Open the frame editor", function()
         if ns.UFEditor then ns.UFEditor.Open() end
-    end, "Click any part of a frame to change it; drag parts and frames to move them. /beacon frames opens it too.")
+    end, "Click any part of a frame to change it; drag parts and frames to move them. /ntk frames opens it too.")
     open:SetHeight(28)
 
     Text(page, "GameFontNormal", 16, -140, "Quick styles")
@@ -667,7 +667,7 @@ end
 do
     local page = pages.about
     local body = {
-        "|cffffd200SpellBeacon|r shows Retail-style spell alerts on Classic-style clients, built first for |cffffffffWoW Forever|r:",
+        "|cffffd200Nate's Toolkit|r (formerly SpellBeacon) is a combat HUD toolkit for Classic-style clients, built first for |cffffffffWoW Forever|r:",
         "  - proc alerts with the spell icon, timer, stacks, a golden proc ring, its name, a sound and Retail's overlay art",
         "    (overlay art appears for procs whose Blizzard artwork exists in your client)",
         "  - reactive alerts (Overpower, Revenge, Riposte, Mongoose Bite, Counterattack, Victory Rush)",
@@ -677,14 +677,14 @@ do
         "  - modern player and target unit frames with a click-and-drag (WYSIWYG) editor",
         "  - defaults for all nine classes, your own custom alerts, and Forever's reworked procs learned by name",
         " ",
-        "|cffffd200How it works in combat|r: Forever hides buff and health data from addons during a fight. SpellBeacon never",
+        "|cffffd200How it works in combat|r: Forever hides buff and health data from addons during a fight. Nate's Toolkit never",
         "reads those values - it asks the client to draw your procs itself (native aura display) and to fade the",
-        "execute alerts by a health curve, so alerts keep working in combat. Type /beacon status to see what your client allows.",
+        "execute alerts by a health curve, so alerts keep working in combat. Type /ntk status to see what your client allows.",
         " ",
         "|cffffd200Credits and inspiration|r",
         "  - Blizzard's Spell Activation Overlay and action-button proc glow (Retail) - the look this addon recreates.",
         "  - SpellActivationOverlay (CurseForge) - brought Blizzard's proc overlays to Classic; the idea of overlay art per proc.",
-        "  - ProcDoc (CurseForge) - big pulsing proc alerts for WoW Forever; SpellBeacon adds glows, execute alerts, class",
+        "  - ProcDoc (CurseForge) - big pulsing proc alerts for WoW Forever; Nate's Toolkit adds glows, execute alerts, class",
         "    defaults, ID learning, custom alerts and the attack sword.",
         "  - TriggerGlow in UsefulPlatesAndTooltips by Ironship - health-curve alpha for execute-range glows under hidden health.",
         "  - HealBot and DandersFrames - the native AuraContainer technique for showing auras in combat.",
@@ -692,7 +692,7 @@ do
         "  - Unit frames: ShadowedUnitFrames, ElvUI and EnhanceQoL's unit frames (layout and edit-mode ideas).",
         "  No code from these addons is included; the ideas are credited here.",
         " ",
-        "Slash commands: /beacon  /beacon test  /beacon lock|unlock  /beacon add <spell>  /beacon buffs  /beacon status  /aa",
+        "Slash commands: /ntk  /ntk test  /ntk lock|unlock  /ntk add <spell>  /ntk buffs  /ntk status  /aa",
     }
     Text(page, "GameFontHighlight", 16, -6, table.concat(body, "\n"), 630)
     local ver = Text(page, "GameFontDisableSmall", 16, -470, "")
@@ -724,17 +724,17 @@ function ns.OpenOptions(tab)
     end
 end
 
-function SpellBeacon_OnAddonCompartmentClick()
+function NatesToolkit_OnAddonCompartmentClick()
     ns.OpenOptions()
 end
 
-function SpellBeacon_OnAddonCompartmentEnter(_, owner)
+function NatesToolkit_OnAddonCompartmentEnter(_, owner)
     GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
-    GameTooltip:AddLine("|cff40c0ffSpell|r|cffffd200Beacon|r")
+    GameTooltip:AddLine("|cff40c0ffNate's|r |cffffd200Toolkit|r")
     GameTooltip:AddLine("Click to open options", 1, 1, 1)
     GameTooltip:Show()
 end
 
-function SpellBeacon_OnAddonCompartmentLeave()
+function NatesToolkit_OnAddonCompartmentLeave()
     GameTooltip:Hide()
 end

@@ -1,12 +1,12 @@
--- SpellBeacon buff reminders: a HUD of buffs you should keep up (Lightning Shield, Battle Shout, Arcane
+-- Nate's Toolkit buff reminders: a HUD of buffs you should keep up (Lightning Shield, Battle Shout, Arcane
 -- Intellect, poisons, ...).
 --
 -- Out of combat buffs are readable, so a reminder shows when the buff is missing (red, "MISSING", sound,
 -- button glow), when it is about to run out (yellow countdown) and - if wanted - while it is up.
 --
--- In combat Forever hides buff data. For every buff reminder SpellBeacon keeps a native aura container
+-- In combat Forever hides buff data. For every buff reminder Nate's Toolkit keeps a native aura container
 -- (the widget Auras.lua uses) that watches just that buff. The client shows its one frame while the buff
--- is up and hides it when the buff is gone. SpellBeacon never reads the hidden data; it only notices the
+-- is up and hides it when the buff is gone. Nate's Toolkit never reads the hidden data; it only notices the
 -- frame appearing and disappearing (OnShow / OnHide of a frame of its own inside it) and uses that to
 -- know "up" or "gone". The same frame also paints the live buff (timer, charges) when "show buffs that are
 -- up" is on. If a client doesn't report those show/hide events, the reminder falls back to drawing its red
@@ -585,7 +585,7 @@ function R.ShowTest(seconds)
 end
 
 ---------------------------------------------------------------------------
--- Diagnostics (/beacon status)
+-- Diagnostics (/ntk status)
 ---------------------------------------------------------------------------
 
 function R.StatusLines()

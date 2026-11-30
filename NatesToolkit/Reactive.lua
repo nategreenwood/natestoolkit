@@ -1,4 +1,4 @@
--- SpellBeacon reactive and execute alerts.
+-- Nate's Toolkit reactive and execute alerts.
 --   usable:  the game unlocks the ability (Overpower, Revenge, Riposte, ...). C_Spell.IsSpellUsable is still
 --            answered in combat, so these are plain show/hide with sound, timer-less icon and button glow.
 --   execute: the enemy is at or below a share of its health. Health is hidden from addons in a fight, so the

@@ -1,4 +1,4 @@
-# Draws the SpellBeacon project logo (512x512 PNG) used as the CurseForge avatar.
+# Draws the Nate's Toolkit project logo (512x512 PNG) used as the CurseForge avatar.
 # A beam of light inside a golden proc-style ring, on a deep blue background.
 Add-Type -AssemblyName System.Drawing
 

@@ -1,4 +1,4 @@
--- SpellBeacon unit frame editor (WYSIWYG).
+-- Nate's Toolkit unit frame editor (WYSIWYG).
 --
 -- While editing, every part of the player and target frames gets an outline. Hover to highlight, click to
 -- select it, and the editor panel shows that part's settings; changes show on the frames immediately.
@@ -620,8 +620,8 @@ end
 
 local function Build()
     if panel then return end
-    local ok, f = pcall(CreateFrame, "Frame", "SpellBeaconUFEditor", UIParent, "BackdropTemplate")
-    if not ok then f = CreateFrame("Frame", "SpellBeaconUFEditor", UIParent) end
+    local ok, f = pcall(CreateFrame, "Frame", "NatesToolkitUFEditor", UIParent, "BackdropTemplate")
+    if not ok then f = CreateFrame("Frame", "NatesToolkitUFEditor", UIParent) end
     panel = f
     f:SetSize(470, 600)
     f:SetPoint("RIGHT", UIParent, "RIGHT", -60, 40)
@@ -642,12 +642,12 @@ local function Build()
         bg:SetAllPoints()
         bg:SetColorTexture(0.05, 0.05, 0.07, 0.96)
     end
-    tinsert(UISpecialFrames, "SpellBeaconUFEditor") -- Esc closes it
+    tinsert(UISpecialFrames, "NatesToolkitUFEditor") -- Esc closes it
     f:SetScript("OnHide", function() E.Close() end)
 
     local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff40c0ffSpell|r|cffffd200Beacon|r  Unit Frame Editor")
+    title:SetText("|cff40c0ffNate's|r |cffffd200Toolkit|r  Unit Frame Editor")
     local sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     sub:SetPoint("TOPLEFT", 12, -30)
     sub:SetText("Click a part of a frame to edit it. Drag parts and frames to move them.")
@@ -760,7 +760,7 @@ function E.Open()
     local cfg = ns.db.unitframes
     if not cfg.enabled then
         cfg.enabled = true
-        ns.Print("SpellBeacon unit frames turned on (Blizzard's player/target frames are hidden). Turn them off on the Unit Frames tab.")
+        ns.Print("Nate's Toolkit unit frames turned on (Blizzard's player/target frames are hidden). Turn them off on the Unit Frames tab.")
     end
     ns.UF.Apply()
     ns.UF.SetPreview(true)

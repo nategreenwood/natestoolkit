@@ -1,4 +1,4 @@
--- SpellBeacon attack indicator (formerly the AttackAlert addon): a sword that stays silver while idle and
+-- Nate's Toolkit attack indicator (formerly the AttackAlert addon): a sword that stays silver while idle and
 -- lights up red while you auto-attack.
 --
 --   PLAYER_ENTER_COMBAT / PLAYER_LEAVE_COMBAT     -> melee auto-attack on/off
@@ -29,7 +29,7 @@ local wasAttacking = false
 local testToken = 0
 local db
 
-local sword = ns.CreateSword(UIParent, "SpellBeaconAttackIndicator")
+local sword = ns.CreateSword(UIParent, "NatesToolkitAttackIndicator")
 local frame = sword.frame
 Attack.sword = sword
 
@@ -64,7 +64,7 @@ end)
 frame:SetScript("OnEnter", function(self)
     if db.locked then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("SpellBeacon attack indicator")
+    GameTooltip:AddLine("Nate's Toolkit attack indicator")
     GameTooltip:AddLine("Left-drag to move, right-click for options", 1, 1, 1)
     GameTooltip:Show()
 end)

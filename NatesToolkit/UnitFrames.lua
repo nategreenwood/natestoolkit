@@ -1,4 +1,4 @@
--- SpellBeacon unit frames: modern player and target frames, configured in the WYSIWYG editor (UFEditor.lua).
+-- Nate's Toolkit unit frames: modern player and target frames, configured in the WYSIWYG editor (UFEditor.lua).
 --
 -- WoW Forever hides unit health and power from addons (secret values). These frames never read them:
 --   * bars fill natively from UnitHealth / UnitHealthMax (StatusBar accepts secret values);
@@ -260,7 +260,7 @@ end
 
 local function Create(key)
     local unit = key
-    local fr = CreateFrame("Button", "SpellBeacon" .. (key == "player" and "Player" or "Target") .. "Frame", UIParent,
+    local fr = CreateFrame("Button", "NatesToolkit" .. (key == "player" and "Player" or "Target") .. "Frame", UIParent,
         "SecureUnitButtonTemplate")
     fr.key, fr.unit = key, unit
     fr:SetAttribute("unit", unit)

@@ -1,9 +1,9 @@
--- SpellBeacon action-button glows.
+-- Nate's Toolkit action-button glows.
 --
 -- Two kinds:
---   * owned glows, switched on and off by SpellBeacon (reactive and execute alerts);
+--   * owned glows, switched on and off by Nate's Toolkit (reactive and execute alerts);
 --   * attached glows, hung on a native aura button (Auras.lua). They show and hide together with the aura,
---     so they work in combat without SpellBeacon ever reading the hidden aura data.
+--     so they work in combat without Nate's Toolkit ever reading the hidden aura data.
 -- Blizzard's own proc-glow manager is never called (it is secure code); these are frames of our own.
 
 local _, ns = ...

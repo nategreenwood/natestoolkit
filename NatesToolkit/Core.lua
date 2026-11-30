@@ -1,4 +1,4 @@
--- SpellBeacon core: saved settings, the alert list for this character, the event hub and slash commands.
+-- Nate's Toolkit core: saved settings, the alert list for this character, the event hub and slash commands.
 
 local ADDON_NAME, ns = ...
 local C = ns.C
@@ -61,7 +61,7 @@ end
 ns.CopyDefaults = CopyDefaults
 
 function ns.Print(msg)
-    DEFAULT_CHAT_FRAME:AddMessage("|cff40c0ffSpell|r|cffffd200Beacon|r: " .. tostring(msg))
+    DEFAULT_CHAT_FRAME:AddMessage("|cff40c0ffNate's|r |cffffd200Toolkit|r: " .. tostring(msg))
 end
 
 -- Errors are caught so one problem can't break the rest, but each distinct one is reported once in chat.
@@ -246,8 +246,8 @@ end
 
 ns.On("ADDON_LOADED", function(_, name)
     if name ~= ADDON_NAME then return end
-    SpellBeaconDB = SpellBeaconDB or {}
-    local db = SpellBeaconDB
+    NatesToolkitDB = NatesToolkitDB or {}
+    local db = NatesToolkitDB
     db.version = db.version or DB_VERSION
     db.general = CopyDefaults(ns.GENERAL_DEFAULTS, db.general or {})
     db.anchors = db.anchors or {}
@@ -271,7 +271,7 @@ end)
 
 ns.On("PLAYER_LOGIN", function()
     ns.Reload()
-    ns.Print("v" .. ns.VERSION .. " loaded - |cffffd200/beacon|r for options.")
+    ns.Print("v" .. ns.VERSION .. " loaded - |cffffd200/ntk|r for options.")
 end)
 
 ---------------------------------------------------------------------------
@@ -319,7 +319,7 @@ function ns.ListBuffs()
         ns.Print("Buffs can't be read right now (in combat). Try again out of combat.")
         return
     end
-    ns.Print("Your buffs (add one with /beacon add <ID>):")
+    ns.Print("Your buffs (add one with /ntk add <ID>):")
     for _, b in ipairs(buffs) do ns.Print(string.format("  %s  |cffffd200%d|r", b.name, b.spellId)) end
 end
 
@@ -328,25 +328,28 @@ end
 ---------------------------------------------------------------------------
 
 local function Help()
-    ns.Print("/beacon - options")
-    ns.Print("/beacon test - preview alerts, button glows and buff reminders")
-    ns.Print("/beacon frames - edit your player and target unit frames")
-    ns.Print("/beacon lock | unlock - move the alert and overlay anchors")
-    ns.Print("/beacon add <spell name or ID> - add a custom proc (buff) alert")
-    ns.Print("/beacon addreactive <spell> - add a custom 'usable now' alert")
-    ns.Print("/beacon addreminder <spell> - add a custom buff reminder")
-    ns.Print("/beacon custom - list the alerts you added")
-    ns.Print("/beacon remove <name or number> - remove an alert you added")
-    ns.Print("/beacon buffs - list your current buffs with IDs")
-    ns.Print("/beacon status - what SpellBeacon can see on this client")
-    ns.Print("/beacon reset - reset positions")
+    ns.Print("/ntk - options")
+    ns.Print("/ntk test - preview alerts, button glows and buff reminders")
+    ns.Print("/ntk frames - edit your player and target unit frames")
+    ns.Print("/ntk lock | unlock - move the alert and overlay anchors")
+    ns.Print("/ntk add <spell name or ID> - add a custom proc (buff) alert")
+    ns.Print("/ntk addreactive <spell> - add a custom 'usable now' alert")
+    ns.Print("/ntk addreminder <spell> - add a custom buff reminder")
+    ns.Print("/ntk custom - list the alerts you added")
+    ns.Print("/ntk remove <name or number> - remove an alert you added")
+    ns.Print("/ntk buffs - list your current buffs with IDs")
+    ns.Print("/ntk status - what Nate's Toolkit can see on this client")
+    ns.Print("/ntk reset - reset positions")
     ns.Print("/aa - attack indicator options")
 end
 
-SLASH_SPELLBEACON1 = "/beacon"
-SLASH_SPELLBEACON2 = "/spellbeacon"
-SLASH_SPELLBEACON3 = "/sbeacon"
-SlashCmdList.SPELLBEACON = function(input)
+SLASH_NATESTOOLKIT1 = "/ntk"
+SLASH_NATESTOOLKIT2 = "/natestoolkit"
+-- the addon's old name (SpellBeacon) keeps working
+SLASH_NATESTOOLKIT3 = "/beacon"
+SLASH_NATESTOOLKIT4 = "/sbeacon"
+SLASH_NATESTOOLKIT5 = "/spellbeacon"
+SlashCmdList.NATESTOOLKIT = function(input)
     if not ns.db then return end
     local cmd, arg = (input or ""):match("^%s*(%S*)%s*(.-)%s*$")
     cmd = cmd:lower()
@@ -359,7 +362,7 @@ SlashCmdList.SPELLBEACON = function(input)
     elseif cmd == "lock" or cmd == "unlock" then
         ns.db.general.locked = (cmd == "lock")
         ns.Reload()
-        ns.Print(cmd == "lock" and "anchors locked" or "anchors unlocked - drag the boxes, then /beacon lock")
+        ns.Print(cmd == "lock" and "anchors locked" or "anchors unlocked - drag the boxes, then /ntk lock")
     elseif cmd == "add" or cmd == "addproc" or cmd == "addreactive" then
         local name, err = ns.AddCustom(arg, cmd == "addreactive" and "usable" or "aura")
         ns.Print(name and ("added " .. name) or err)
@@ -380,12 +383,12 @@ SlashCmdList.SPELLBEACON = function(input)
                 ns.RemoveCustom(target.key)
                 ns.Print("removed " .. target.name)
             else
-                ns.Print("no added alert called '" .. arg .. "' - see /beacon custom")
+                ns.Print("no added alert called '" .. arg .. "' - see /ntk custom")
             end
             return
         end
         if #list == 0 then ns.Print("you haven't added any alerts") return end
-        ns.Print("alerts you added (remove with /beacon remove <number>):")
+        ns.Print("alerts you added (remove with /ntk remove <number>):")
         for i, def in ipairs(list) do
             ns.Print(string.format("  %d. %s [%s, %s]", i, def.name,
                 def.kind == "buff" and "reminder" or def.kind == "usable" and "reactive" or "proc", def.class))

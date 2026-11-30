@@ -1,5 +1,5 @@
--- SpellBeacon visuals: the movable anchors, the alert "beacon" look (proc ring, marching ants, label,
--- Retail-style overlay art, pop-in, fade-out) and the row of alerts SpellBeacon draws itself.
+-- Nate's Toolkit visuals: the movable anchors, the alert "beacon" look (proc ring, marching ants, label,
+-- Retail-style overlay art, pop-in, fade-out) and the row of alerts Nate's Toolkit draws itself.
 --
 -- The same decoration is put on two kinds of host:
 --   * aura buttons the client creates for the native aura display (Auras.lua) - the client paints the
@@ -28,7 +28,7 @@ local function G() return ns.db.general end
 ---------------------------------------------------------------------------
 
 local function MakeAnchor(key, label, w, h)
-    local f = CreateFrame("Frame", "SpellBeacon" .. key .. "Anchor", UIParent)
+    local f = CreateFrame("Frame", "NatesToolkit" .. key .. "Anchor", UIParent)
     f:SetSize(w, h)
     f:SetFrameStrata("MEDIUM")
     f:SetClampedToScreen(true)
@@ -57,8 +57,8 @@ local function MakeAnchor(key, label, w, h)
 end
 
 V.MakeAnchor = MakeAnchor
-V.anchor = MakeAnchor("alerts", "SpellBeacon alerts", 56, 56)
-V.artAnchor = MakeAnchor("art", "SpellBeacon overlay art", 256, 128)
+V.anchor = MakeAnchor("alerts", "Nate's Toolkit alerts", 56, 56)
+V.artAnchor = MakeAnchor("art", "Nate's Toolkit overlay art", 256, 128)
 
 local function PlaceAnchor(f)
     local p = ns.db.anchors[f.key]
@@ -232,10 +232,10 @@ function V.OnAppear(deco)
 end
 
 ---------------------------------------------------------------------------
--- Beacons drawn by SpellBeacon
+-- Beacons drawn by Nate's Toolkit
 ---------------------------------------------------------------------------
 
-V.row = CreateFrame("Frame", "SpellBeaconRow", V.anchor)
+V.row = CreateFrame("Frame", "NatesToolkitRow", V.anchor)
 V.row:SetSize(1, 1)
 
 local function NewBeacon(alert)
