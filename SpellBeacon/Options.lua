@@ -576,6 +576,8 @@ do
     end)
 
     Text(page, "GameFontDisableSmall", 16, -240,
+        "Move a frame any time out of combat with |cffffd200Alt + drag|r. In the editor, drag a frame to move it and use the " ..
+        "mouse wheel or the corner grip to resize it.\n" ..
         "The frames are Blizzard-secure: click to target, right-click for the unit menu. They can only be moved or " ..
         "edited out of combat.\nHealth and power numbers are formatted by the game itself, so they keep working in " ..
         "combat even though WoW Forever hides those values from addons.", 620)

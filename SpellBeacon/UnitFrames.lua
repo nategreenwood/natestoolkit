@@ -265,6 +265,21 @@ local function Create(key)
     fr:SetMovable(true)
     fr:SetClampedToScreen(true)
     fr:SetFrameStrata("LOW")
+    -- Alt + drag moves the frame any time out of combat (normal clicks still target)
+    fr:RegisterForDrag("LeftButton")
+    fr:SetScript("OnDragStart", function(self)
+        if IsAltKeyDown() and not ns.InCombat() then
+            self:StartMoving()
+            self.sbMoving = true
+        end
+    end)
+    fr:SetScript("OnDragStop", function(self)
+        if self.sbMoving then
+            self:StopMovingOrSizing()
+            self.sbMoving = nil
+            UF.SavePosition(self)
+        end
+    end)
     fr:SetScript("OnEnter", function(self)
         if UnitFrame_OnEnter then pcall(UnitFrame_OnEnter, self) else
             GameTooltip_SetDefaultAnchor(GameTooltip, self)
@@ -964,6 +979,25 @@ end
 function UF.SavePosition(fr)
     local point, _, rel, x, y = fr:GetPoint()
     fr.cfg.point = { point, "UIParent", rel, x, y }
+end
+
+-- Change a frame's scale without it jumping: position offsets are in the frame's own scale, so convert
+-- them to keep the frame's anchor point where it is on screen.
+function UF.SetScale(key, scale)
+    if ns.InCombat() then return end
+    scale = math.max(0.5, math.min(2.5, math.floor(scale * 100 + 0.5) / 100))
+    local s = Cfg().frames[key]
+    local old = s.scale or 1
+    if old == scale then return end
+    local p = s.point
+    p[4], p[5] = p[4] * old / scale, p[5] * old / scale
+    s.scale = scale
+    local fr = UF.frames[key]
+    if fr then
+        fr:SetScale(scale)
+        fr:ClearAllPoints()
+        fr:SetPoint(p[1], UIParent, p[3], p[4], p[5])
+    end
 end
 
 function UF.Reset(key, element)

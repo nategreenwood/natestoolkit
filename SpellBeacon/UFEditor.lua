@@ -244,7 +244,8 @@ local function Schema(frameKey, element)
             add(CheckControl(parent, "Show this frame", get("enabled"), set("enabled")))
             add(SliderControl(parent, "Width", get("width"), set("width"), 80, 420, 1, Px))
             add(SliderControl(parent, "Height", get("height"), set("height"), 20, 120, 1, Px))
-            add(SliderControl(parent, "Scale", get("scale"), set("scale"), 0.5, 2, 0.05, Pct))
+            add(SliderControl(parent, "Scale (or mouse wheel / corner grip)", get("scale"),
+                function(v) UF().SetScale(frameKey, v); E.RefreshOverlays() end, 0.5, 2.5, 0.05, Pct))
             add(SliderControl(parent, "Background opacity", get("bgAlpha"), set("bgAlpha"), 0, 1, 0.05, Pct))
             add(ChoiceControl(parent, "Border", get("border"), set("border"),
                 { { "none", "None" }, { "thin", "Thin" }, { "thick", "Thick" }, { "shadow", "Shadow" } }))
@@ -255,7 +256,7 @@ local function Schema(frameKey, element)
             add(CheckControl(parent, "Show portrait", get("enabled"), set("enabled")))
             add(ChoiceControl(parent, "Style", get("style"), set("style"),
                 { { "3d", "3D model" }, { "2d", "Picture" }, { "class", "Class icon" } }))
-            add(ChoiceControl(parent, "Side (or drag it across)", get("side"), set("side"),
+            add(ChoiceControl(parent, "Side", get("side"), set("side"),
                 { { "LEFT", "Left" }, { "RIGHT", "Right" } }))
             add(ChoiceControl(parent, "Shape", get("shape"), set("shape"),
                 { { "square", "Square" }, { "round", "Round" } }), showIfNot("style", "3d"))
@@ -401,6 +402,15 @@ end
 
 local DRAG_OFFSET = { name = true, healthText = true, powerText = true, level = true, combat = true,
     resting = true, leader = true, raidmark = true, combo = true }
+-- dragging these big parts moves the whole frame (they cover it, so the frame itself is hard to grab)
+local DRAG_FRAME = { frame = true, health = true, power = true, portrait = true }
+
+local function WheelScale(fr, delta)
+    if ns.InCombat() then return end
+    UF().SetScale(fr.key, (fr.cfg.scale or 1) + delta * 0.05)
+    E.RefreshOverlays()
+    E.RefreshControls()
+end
 
 local function MakeOverlay(fr, key)
     local o = CreateFrame("Button", nil, UIParent)
@@ -425,9 +435,10 @@ local function MakeOverlay(fr, key)
         local def = ElementDef(key)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:AddLine((fr.key == "player" and "Player" or "Target") .. ": " .. def.label)
-        if key == "frame" then GameTooltip:AddLine("Click to edit, drag to move the frame", 1, 1, 1)
+        if DRAG_FRAME[key] then
+            GameTooltip:AddLine("Click to edit, drag to move the frame", 1, 1, 1)
+            GameTooltip:AddLine("Mouse wheel or the corner grip to resize", 0.7, 0.7, 0.7)
         elseif DRAG_OFFSET[key] then GameTooltip:AddLine("Click to edit, drag to move", 1, 1, 1)
-        elseif key == "portrait" then GameTooltip:AddLine("Click to edit, drag across to switch sides", 1, 1, 1)
         elseif key == "castbar" or key == "auras" then GameTooltip:AddLine("Click to edit, drag above/below the frame", 1, 1, 1)
         else GameTooltip:AddLine("Click to edit", 1, 1, 1) end
         GameTooltip:Show()
@@ -439,10 +450,15 @@ local function MakeOverlay(fr, key)
     end)
     o:SetScript("OnClick", function() E.Select(fr.key, key) end)
 
+    if DRAG_FRAME[key] then
+        o:EnableMouseWheel(true)
+        o:SetScript("OnMouseWheel", function(_, delta) WheelScale(fr, delta) end)
+    end
+
     o:SetScript("OnDragStart", function(self)
         if ns.InCombat() then return end
         E.Select(fr.key, key)
-        if key == "frame" then
+        if DRAG_FRAME[key] then
             fr:StartMoving()
             self.moving = true
         elseif DRAG_OFFSET[key] then
@@ -468,10 +484,8 @@ local function MakeOverlay(fr, key)
             self:SetScript("OnUpdate", nil)
             local s = fr.cfg[key]
             local cx, cy = CursorInFrameUnits(fr)
-            local left, bottom, width, height = fr:GetRect()
-            if key == "portrait" and left then
-                s.side = (cx > left + width / 2) and "RIGHT" or "LEFT"
-            elseif (key == "castbar" or key == "auras") and bottom then
+            local _, bottom, _, height = fr:GetRect()
+            if (key == "castbar" or key == "auras") and bottom then
                 s.position = (cy > bottom + height / 2) and "above" or "below"
             end
             self.drag = nil
@@ -499,6 +513,52 @@ local function PlaceOverlay(o)
     end
 end
 
+-- Resize grip on a frame's bottom-right corner: drag away from the frame's centre to grow it.
+local grips = {}
+local function CursorDistance(cx, cy)
+    local mx, my = GetCursorPosition()
+    local dx, dy = mx - cx, my - cy
+    return math.max(1, math.sqrt(dx * dx + dy * dy))
+end
+
+local function MakeGrip(fr)
+    local g = CreateFrame("Button", nil, UIParent)
+    g.fr = fr
+    g:SetSize(18, 18)
+    g:SetFrameStrata("DIALOG")
+    g:SetFrameLevel(150)
+    g:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    g:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    g:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    g:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:AddLine("Drag to resize the " .. (fr.key == "player" and "player" or "target") .. " frame")
+        GameTooltip:Show()
+    end)
+    g:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    g:SetScript("OnMouseDown", function(self)
+        if ns.InCombat() then return end
+        E.Select(fr.key, "frame")
+        local cx, cy = fr:GetCenter()
+        if not cx then return end
+        -- the frame's centre in screen pixels, fixed for the whole drag
+        local es = fr:GetEffectiveScale()
+        self.cx, self.cy = cx * es, cy * es
+        self.startScale = fr.cfg.scale or 1
+        self.startDist = CursorDistance(self.cx, self.cy)
+        self:SetScript("OnUpdate", function()
+            UF().SetScale(fr.key, self.startScale * CursorDistance(self.cx, self.cy) / self.startDist)
+        end)
+    end)
+    g:SetScript("OnMouseUp", function(self)
+        self:SetScript("OnUpdate", nil)
+        E.RefreshOverlays()
+        E.RefreshControls()
+    end)
+    g:Hide()
+    grips[#grips + 1] = g
+end
+
 local overlaysFor = {}
 local function EnsureOverlays()
     for _, key in ipairs({ "player", "target" }) do
@@ -508,6 +568,7 @@ local function EnsureOverlays()
             for _, def in ipairs(UF().ELEMENTS) do
                 if not def.only or def.only == key then MakeOverlay(fr, def.key) end
             end
+            MakeGrip(fr)
         end
     end
 end
@@ -520,6 +581,14 @@ function E.RefreshOverlays()
         if show then PlaceOverlay(o) end
         o:SetShown(show)
         StyleOverlay(o)
+    end
+    for _, g in ipairs(grips) do
+        local show = g.fr:IsShown()
+        if show then
+            g:ClearAllPoints()
+            g:SetPoint("BOTTOMRIGHT", g.fr, "BOTTOMRIGHT", 0, 0)
+        end
+        g:SetShown(show)
     end
 end
 
@@ -693,6 +762,7 @@ function E.Close()
     if not E.active then return end
     E.active = false
     for _, o in ipairs(overlays) do o:Hide() end
+    for _, g in ipairs(grips) do g:SetScript("OnUpdate", nil); g:Hide() end
     if panel and panel:IsShown() then panel:Hide() end
     if ColorPickerFrame and ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
     if not ns.InCombat() then

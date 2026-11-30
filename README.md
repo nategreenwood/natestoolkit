@@ -91,8 +91,10 @@ install.ps1     copies the addon into WoW
 Turn them on under **Options → AddOns → SpellBeacon → Unit Frames**, or type `/beacon frames` to open the editor straight away. The editor works like this:
 
 - Every part of both frames gets an outline. **Click** a part to edit it in the editor panel; changes show immediately.
-- **Drag** texts and icons to move them, and drag a frame to move the whole frame.
-- Drag the **portrait** across the frame to switch sides, and drag the **cast bar** or **auras** above or below the frame.
+- **Drag** texts and icons to move them. Dragging the portrait, health bar or power bar moves the whole frame.
+- **Resize** a frame with the mouse wheel over it, the grip on its bottom-right corner, or the Scale slider.
+- Drag the **cast bar** or **auras** above or below the frame.
+- **Outside the editor**, **Alt + drag** moves a frame (out of combat).
 - With no target, the **target frame shows a preview** of your own character.
 - **Esc** or **Done** closes the editor. It also closes automatically when combat starts, because the frames are secure.
 
