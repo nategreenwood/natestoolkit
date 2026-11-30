@@ -102,7 +102,8 @@ Turn them on under **Options → AddOns → SpellBeacon → Unit Frames**, or ty
 |---|---|
 | Frame | Size, scale, background, border (none, thin, thick or shadow), font |
 | Portrait | 3D model, picture, class icon, or off; left or right side; square or round; border |
-| Health and power bars | Texture (flat, gradient, smooth or Blizzard); color by class, reaction, health or custom; share of the frame height; fill direction |
+| Health and power bars | Texture (flat, gradient, smooth or Blizzard); color by class, reaction, health or custom; share of the frame height; fill direction; **incoming heals** and **absorb shields**, each with its own color |
+| Damage and heal numbers | Floating numbers when the unit takes damage (red, or yellow for spell damage), is healed (green), or dodges, parries, misses or blocks. Crits show larger. Size and position can be set |
 | Texts (name, health, power, level) | Format (%, value, value/max, value \| %, or missing), size, outline, color, which part it's attached to, position, offset |
 | Cast bar | Size, above or below, gap, icon, spell name, color |
 | Auras | Debuffs, your debuffs or buffs; icon size, how many, above or below |

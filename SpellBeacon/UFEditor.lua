@@ -271,6 +271,10 @@ local function Schema(frameKey, element)
             add(ColorControl(parent, "Custom color", getColor("color"), setColor("color")), showIf("colorMode", "custom"))
             add(SliderControl(parent, "Background opacity", get("bgAlpha"), set("bgAlpha"), 0, 1, 0.05, Pct))
             add(CheckControl(parent, "Fill right to left", get("reverse"), set("reverse")))
+            add(CheckControl(parent, "Show incoming heals", get("incoming"), set("incoming")))
+            add(ColorControl(parent, "Incoming heal color", getColor("incColor"), setColor("incColor")), showIf("incoming", true))
+            add(CheckControl(parent, "Show absorb shields", get("absorbs"), set("absorbs")))
+            add(ColorControl(parent, "Absorb color", getColor("absorbColor"), setColor("absorbColor")), showIf("absorbs", true))
         elseif t == "power" then
             add(CheckControl(parent, "Show power bar", get("enabled"), set("enabled")))
             add(ChoiceControl(parent, "Texture", get("texture"), set("texture"),
@@ -301,6 +305,16 @@ local function Schema(frameKey, element)
             if element == "name" then
                 add(SliderControl(parent, "Shorten to (letters, 0 = never)", get("maxLen"), set("maxLen"), 0, 30, 1))
             end
+        elseif t == "feedback" then
+            add(CheckControl(parent, "Show damage and healing numbers", get("enabled"), set("enabled")))
+            add(CheckControl(parent, "Damage taken", get("damage"), set("damage")))
+            add(CheckControl(parent, "Healing (and mana gains)", get("heals"), set("heals")))
+            add(CheckControl(parent, "Dodge, parry, miss, block...", get("misses"), set("misses")))
+            add(SliderControl(parent, "Font size (crits show larger)", get("size"), set("size"), 10, 40, 1))
+            add(ChoiceControl(parent, "Attached to", get("attach"), set("attach"), ATTACH))
+            add(AnchorControl(parent, "Position", get("anchor"), set("anchor")))
+            add(SliderControl(parent, "Horizontal offset (or drag it)", get("x"), set("x"), -200, 200, 1))
+            add(SliderControl(parent, "Vertical offset", get("y"), set("y"), -100, 100, 1))
         elseif t == "castbar" then
             add(CheckControl(parent, "Show cast bar", get("enabled"), set("enabled")))
             add(SliderControl(parent, "Height", get("height"), set("height"), 6, 30, 1, Px))
@@ -401,7 +415,7 @@ local function CursorInFrameUnits(fr)
 end
 
 local DRAG_OFFSET = { name = true, healthText = true, powerText = true, level = true, combat = true,
-    resting = true, leader = true, raidmark = true, combo = true }
+    resting = true, leader = true, raidmark = true, combo = true, feedback = true }
 -- dragging these big parts moves the whole frame (they cover it, so the frame itself is hard to grab)
 local DRAG_FRAME = { frame = true, health = true, power = true, portrait = true }
 

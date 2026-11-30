@@ -43,7 +43,11 @@ local function FrameDefaults(unit)
         bgAlpha = 0.6, border = "thin",
         portrait = { enabled = true, style = "3d", side = isPlayer and "LEFT" or "RIGHT", shape = "square", border = true },
         health = { pct = 70, texture = "gradient", colorMode = "class", color = { r = 0.2, g = 0.8, b = 0.3 },
-            bgAlpha = 0.35, reverse = false },
+            bgAlpha = 0.35, reverse = false,
+            incoming = true, incColor = { r = 0.35, g = 1, b = 0.45 },
+            absorbs = true, absorbColor = { r = 0.6, g = 0.9, b = 1 } },
+        feedback = { enabled = true, attach = isPlayer and "portrait" or "health", anchor = "CENTER", x = 0, y = 0,
+            size = 22, damage = true, heals = true, misses = true },
         power = { enabled = true, texture = "gradient", colorMode = "power", color = { r = 0.3, g = 0.5, b = 1 } },
         name = Text("health", "TOPLEFT", 5, -3, 12, isPlayer and "white" or "reaction", { maxLen = 0 }),
         healthText = Text("health", "BOTTOMRIGHT", -5, 3, 11, "white", { format = "curpct" }),
@@ -78,6 +82,7 @@ UF.ELEMENTS = {
     { key = "healthText", label = "Health text",    type = "text", format = "health" },
     { key = "powerText",  label = "Power text",     type = "text", format = "power" },
     { key = "level",      label = "Level",          type = "text", level = true },
+    { key = "feedback",   label = "Damage/heal numbers", type = "feedback" },
     { key = "castbar",    label = "Cast bar",       type = "castbar" },
     { key = "auras",      label = "Auras",          type = "auras" },
     { key = "combat",     label = "Combat icon",    type = "icon" },
@@ -318,6 +323,19 @@ local function Create(key)
     fr.health = NewBar(c)
     fr.power = NewBar(c)
 
+    -- heal prediction: bars that start where the health fill ends, clipped to the health bar
+    fr.healClip = CreateFrame("Frame", nil, fr.health)
+    fr.healClip:SetAllPoints(fr.health)
+    fr.healClip:SetClipsChildren(true)
+    fr.incHeal = CreateFrame("StatusBar", nil, fr.healClip)
+    fr.incHeal:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    fr.incHeal:SetMinMaxValues(0, 1)
+    fr.incHeal:SetValue(0)
+    fr.absorb = CreateFrame("StatusBar", nil, fr.healClip)
+    fr.absorb:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    fr.absorb:SetMinMaxValues(0, 1)
+    fr.absorb:SetValue(0)
+
     -- text layer above the bars
     fr.textLayer = CreateFrame("Frame", nil, c)
     fr.textLayer:SetAllPoints()
@@ -326,6 +344,12 @@ local function Create(key)
     fr.healthText = NewText(fr.textLayer)
     fr.powerText = NewText(fr.textLayer)
     fr.level = NewText(fr.textLayer)
+
+    -- floating damage / heal numbers
+    fr.feedback = fr.textLayer:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    fr.feedback:SetWordWrap(false)
+    fr.feedback:Hide()
+    fr.feedbackAnim = CreateFrame("Frame", nil, fr.textLayer)
 
     fr.combat = NewIcon(fr.textLayer)
     fr.combat:SetTexture("Interface\\CharacterFrame\\UI-StateIcon")
@@ -411,6 +435,12 @@ function UF.LayoutElement(fr, key)
         LayoutText(fr, key)
     elseif key == "combat" or key == "resting" or key == "leader" or key == "raidmark" then
         LayoutIcon(fr, key)
+    elseif key == "feedback" then
+        local fs = s.feedback
+        fr.feedback:ClearAllPoints()
+        fr.feedback:SetPoint(fs.anchor, AttachRegion(fr, fs.attach), fs.anchor, fs.x, fs.y)
+        fr.feedback:SetJustifyH(JUSTIFY[fs.anchor] or "CENTER")
+        fr.feedbackBase = { fs.anchor, fs.attach, fs.x, fs.y }
     elseif key == "combo" then
         local cs = s.combo
         local w = cs.size * 5 + 3 * 4
@@ -476,6 +506,27 @@ function UF.Layout(fr)
     fr.health:SetReverseFill(s.health.reverse and true or false)
     fr.health.bg:SetColorTexture(0, 0, 0, s.health.bgAlpha)
 
+    -- incoming heals start at the end of the health fill; absorbs start at the end of the incoming heals
+    local hs = s.health
+    local function After(bar, anchorTex)
+        bar:ClearAllPoints()
+        if hs.reverse then
+            bar:SetPoint("TOPRIGHT", anchorTex, "TOPLEFT")
+            bar:SetPoint("BOTTOMRIGHT", anchorTex, "BOTTOMLEFT")
+        else
+            bar:SetPoint("TOPLEFT", anchorTex, "TOPRIGHT")
+            bar:SetPoint("BOTTOMLEFT", anchorTex, "BOTTOMRIGHT")
+        end
+        bar:SetWidth(barW)
+        bar:SetReverseFill(hs.reverse and true or false)
+    end
+    After(fr.incHeal, fr.health:GetStatusBarTexture())
+    After(fr.absorb, hs.incoming and fr.incHeal:GetStatusBarTexture() or fr.health:GetStatusBarTexture())
+    fr.incHeal:SetStatusBarColor(hs.incColor.r, hs.incColor.g, hs.incColor.b, 0.6)
+    fr.absorb:SetStatusBarColor(hs.absorbColor.r, hs.absorbColor.g, hs.absorbColor.b, 0.65)
+    fr.incHeal:SetShown(hs.incoming)
+    fr.absorb:SetShown(hs.absorbs)
+
     fr.power:SetShown(power)
     if power then
         fr.power:ClearAllPoints()
@@ -486,7 +537,8 @@ function UF.Layout(fr)
         fr.power.bg:SetColorTexture(0, 0, 0, 0.5)
     end
 
-    for _, key in ipairs({ "name", "healthText", "powerText", "level", "combat", "resting", "leader", "raidmark", "combo" }) do
+    for _, key in ipairs({ "name", "healthText", "powerText", "level", "combat", "resting", "leader", "raidmark", "combo",
+        "feedback" }) do
         UF.LayoutElement(fr, key)
     end
 
@@ -558,8 +610,127 @@ local function TextColor(fs, s, unit)
     else fs:SetTextColor(1, 1, 1) end
 end
 
+-- Incoming heals and absorb shields. The client's heal-prediction calculator works out the (hidden) amounts,
+-- clamped to the missing health so they never run past the end of the bar; the bars fill from them natively.
+local function UpdatePrediction(fr, u)
+    local hs = fr.cfg.health
+    if not (hs.incoming or hs.absorbs) then return end
+    if fr.calc == nil then
+        fr.calc = false
+        if CreateUnitHealPredictionCalculator and UnitGetDetailedHealPrediction then
+            local ok, calc = pcall(function()
+                local c = CreateUnitHealPredictionCalculator()
+                if Enum.UnitIncomingHealClampMode then
+                    c:SetIncomingHealClampMode(Enum.UnitIncomingHealClampMode.MissingHealth)
+                end
+                if c.SetIncomingHealOverflowPercent then c:SetIncomingHealOverflowPercent(1) end
+                return c
+            end)
+            if ok then fr.calc = calc end
+        end
+    end
+    fr.incHeal:SetValue(0)
+    fr.absorb:SetValue(0)
+    if fr.calc then
+        pcall(function()
+            local calc = fr.calc
+            UnitGetDetailedHealPrediction(u, "player", calc)
+            if calc.SetDamageAbsorbClampMode and Enum.UnitDamageAbsorbClampMode then
+                calc:SetDamageAbsorbClampMode(hs.incoming and Enum.UnitDamageAbsorbClampMode.MissingHealth
+                    or Enum.UnitDamageAbsorbClampMode.MissingHealthWithoutIncomingHeals)
+            end
+            local maxH = calc:GetMaximumHealth()
+            local heals = calc:GetIncomingHeals()
+            fr.incHeal:SetMinMaxValues(0, maxH)
+            fr.incHeal:SetValue(heals)
+            if calc.GetDamageAbsorbs then
+                local absorbs = calc:GetDamageAbsorbs()
+                fr.absorb:SetMinMaxValues(0, maxH)
+                fr.absorb:SetValue(absorbs)
+            end
+        end)
+    else
+        -- older clients: plain totals (the clip frame keeps any overflow inside the bar)
+        pcall(function()
+            local maxH = UnitHealthMax(u)
+            fr.incHeal:SetMinMaxValues(0, maxH)
+            if UnitGetIncomingHeals then fr.incHeal:SetValue(UnitGetIncomingHeals(u)) end
+            fr.absorb:SetMinMaxValues(0, maxH)
+            if UnitGetTotalAbsorbs then fr.absorb:SetValue(UnitGetTotalAbsorbs(u)) end
+        end)
+    end
+end
+
+-- Floating damage / heal numbers (UNIT_COMBAT). The amount may be hidden: it is only formatted by the
+-- client (AbbreviateNumbers) and handed to SetText, never compared.
+local FEEDBACK_HOLD, FEEDBACK_FADE, FEEDBACK_RISE = 0.7, 0.6, 14
+
+local function FeedbackOnUpdate(anim)
+    local fr = anim.fr
+    local t = GetTime() - (anim.start or 0)
+    local base = fr.feedbackBase
+    if t >= FEEDBACK_HOLD + FEEDBACK_FADE then
+        fr.feedback:Hide()
+        anim:SetScript("OnUpdate", nil)
+        return
+    end
+    if base then
+        fr.feedback:ClearAllPoints()
+        fr.feedback:SetPoint(base[1], AttachRegion(fr, base[2]), base[1], base[3],
+            base[4] + FEEDBACK_RISE * math.min(1, t / (FEEDBACK_HOLD + FEEDBACK_FADE)))
+    end
+    fr.feedback:SetAlpha(t <= FEEDBACK_HOLD and 1 or (1 - (t - FEEDBACK_HOLD) / FEEDBACK_FADE))
+end
+
+local function ShowFeedback(fr, text, size, r, g, b, persistent)
+    local fs = fr.feedback
+    SetFont(fs, size, "OUTLINE")
+    fs:SetText(text)
+    fs:SetTextColor(r, g, b)
+    fs:SetAlpha(1)
+    fs:Show()
+    UF.LayoutElement(fr, "feedback")
+    local anim = fr.feedbackAnim
+    anim.fr = fr
+    if persistent then
+        anim:SetScript("OnUpdate", nil)
+    else
+        anim.start = GetTime()
+        anim:SetScript("OnUpdate", FeedbackOnUpdate)
+    end
+end
+
+function UF.CombatFeedback(fr, event, flags, amount, school)
+    local s = fr.cfg.feedback
+    if not s.enabled or C.IsSecret(event) then return end
+    if C.IsSecret(flags) then flags = nil end
+    local size = s.size
+    if event == "WOUND" or event == "HEAL" or event == "ENERGIZE" then
+        if event == "WOUND" and not s.damage then return end
+        if (event == "HEAL" or event == "ENERGIZE") and not s.heals then return end
+        if not C.IsSecret(amount) and amount == nil then return end -- test for hidden before comparing
+        if flags == "CRITICAL" or flags == "CRUSHING" then size = size * 1.4
+        elseif flags == "GLANCING" then size = size * 0.8 end
+        local r, g, b
+        if event == "HEAL" then r, g, b = 0.25, 1, 0.3
+        elseif event == "ENERGIZE" then r, g, b = 0.4, 0.75, 1
+        elseif not C.IsSecret(school) and school and school ~= 1 then r, g, b = 1, 0.85, 0.2 -- spell damage
+        else r, g, b = 1, 0.25, 0.25 end
+        local ok, text = pcall(function()
+            return string.format(event == "WOUND" and "-%s" or "+%s", AbbreviateNumbers(amount))
+        end)
+        if ok then ShowFeedback(fr, text, math.floor(size), r, g, b) end
+    else
+        if not s.misses then return end
+        local label = CombatFeedbackText and CombatFeedbackText[event]
+        if not label then return end
+        ShowFeedback(fr, label, math.floor(size * 0.8), 1, 1, 1)
+    end
+end
+
 function UF.UpdateHealth(fr)
     local s, u = fr.cfg, DataUnit(fr)
+    UpdatePrediction(fr, u)
     pcall(function()
         fr.health:SetMinMaxValues(0, UnitHealthMax(u))
         fr.health:SetValue(UnitHealth(u))
@@ -873,6 +1044,12 @@ function UF.UpdateAll(fr)
         if not ok and ns.Report then ns.Report("unit frame " .. fr.key, err) end
     end
     if fr.auras then pcall(fr.auras.UpdateAllAuras, fr.auras) end
+    -- the editor shows a sample number so it can be placed
+    if fr.preview and fr.cfg.feedback.enabled then
+        ShowFeedback(fr, "-1,234", fr.cfg.feedback.size, 1, 0.25, 0.25, true)
+    elseif fr.feedbackAnim:GetScript("OnUpdate") == nil then
+        fr.feedback:Hide()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -1049,6 +1226,8 @@ end
 local ev = CreateFrame("Frame")
 local UNIT_EVENTS = {
     UNIT_HEALTH = "health", UNIT_MAXHEALTH = "health", UNIT_HEAL_PREDICTION = "health",
+    UNIT_ABSORB_AMOUNT_CHANGED = "health", UNIT_HEAL_ABSORB_AMOUNT_CHANGED = "health",
+    UNIT_COMBAT = "combat",
     UNIT_POWER_FREQUENT = "power", UNIT_MAXPOWER = "power", UNIT_DISPLAYPOWER = "power", UNIT_POWER_UPDATE = "power",
     UNIT_NAME_UPDATE = "name", UNIT_LEVEL = "name", UNIT_CLASSIFICATION_CHANGED = "name",
     UNIT_PORTRAIT_UPDATE = "portrait", UNIT_MODEL_CHANGED = "portrait",
@@ -1073,9 +1252,17 @@ local UPDATERS = {
     all = function(fr) UF.UpdateAll(fr) end,
 }
 
-ev:SetScript("OnEvent", function(_, event, unit)
+ev:SetScript("OnEvent", function(_, event, unit, ...)
     if not ns.db or not Cfg().enabled then return end
     local kind = UNIT_EVENTS[event]
+    if kind == "combat" then
+        local fr = UF.frames[unit]
+        if fr and fr.cfg and fr:IsVisible() then
+            local ok, err = pcall(UF.CombatFeedback, fr, ...)
+            if not ok and ns.Report then ns.Report("unit frame numbers", err) end
+        end
+        return
+    end
     if kind then
         local fr = UF.frames[unit]
         if fr and fr.cfg then
