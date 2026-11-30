@@ -85,6 +85,12 @@ build.ps1       creates dist\SpellBeacon-<version>.zip
 install.ps1     copies the addon into WoW
 ```
 
+## Publishing
+
+- **Zip:** `.\build.ps1` creates `dist\SpellBeacon-<version>.zip`.
+- **GitHub release:** `gh release create v<version> .\dist\SpellBeacon-<version>.zip`
+- **CurseForge:** `.\curseforge\publish.ps1` uploads the zip to the CurseForge project. The one-time setup (API token and project ID) is described at the top of the script. `curseforge\listing.md` holds the project page text, and `curseforge\logo.png` is the avatar (`make-logo.ps1` redraws it).
+
 ## Credits and inspiration
 
 - Blizzard's Spell Activation Overlay and action-button proc glow (Retail): the look SpellBeacon recreates.
