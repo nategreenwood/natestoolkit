@@ -169,12 +169,13 @@ local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
 local TAB_LIST = {
-    { key = "general",   label = "General", width = 74 },
-    { key = "alerts",    label = "Alerts", width = 66 },
-    { key = "reminders", label = "Buff Reminders", width = 118 },
-    { key = "frames",    label = "Unit Frames", width = 98 },
-    { key = "attack",    label = "Attack Indicator", width = 120 },
-    { key = "about",     label = "About", width = 66 },
+    { key = "general",    label = "General", width = 74 },
+    { key = "alerts",     label = "Alerts", width = 64 },
+    { key = "reminders",  label = "Reminders", width = 86 },
+    { key = "frames",     label = "Unit Frames", width = 92 },
+    { key = "nameplates", label = "Nameplates", width = 90 },
+    { key = "attack",     label = "Attack", width = 66 },
+    { key = "about",      label = "About", width = 62 },
 }
 
 local function SelectTab(key)
@@ -584,6 +585,59 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Nameplates
+---------------------------------------------------------------------------
+
+do
+    local page = pages.nameplates
+    local function np() return ns.db.nameplates end
+    local function deb() return ns.db.nameplates.debuffs end
+    local function tot() return ns.db.nameplates.totems end
+    local function ex() return ns.db.nameplates.execute end
+    local function int() return ns.db.nameplates.interrupt end
+    local function cmb() return ns.db.nameplates.combo end
+
+    Text(page, "GameFontHighlightSmall", 16, -4,
+        "Class tracking on enemy nameplates (turn nameplates on with V). Works alongside nameplate addons.", 620)
+    Checkbox(page, 16, -24, "Use Nate's Toolkit nameplate tracking", np, "enabled")
+
+    Text(page, "GameFontNormal", 16, -56, "Your debuffs on enemy plates")
+    Checkbox(page, 16, -74, "Show your debuffs with timers", deb, "enabled")
+    Radio(page, 20, -100, "All of my debuffs", deb, "mode", "mine")
+    Radio(page, 20, -124, "Only my class's key debuffs", deb, "mode", "class")
+    local keyList = Text(page, "GameFontDisableSmall", 40, -144, "", 280)
+    Register(page, { Refresh = function()
+        local _, class = UnitClass("player")
+        keyList:SetText(table.concat(ns.PLATE_DEBUFFS[class] or {}, ", "))
+    end })
+    Slider(page, 20, -190, "Icon size", deb, "size", 12, 36, 1, function(v) return v .. " px" end)
+    Slider(page, 20, -240, "How many", deb, "max", 1, 12, 1)
+
+    Text(page, "GameFontNormal", 340, -56, "Highlights")
+    Checkbox(page, 340, -74, "Execute range (red skull)", ex, "enabled",
+        "Beside enemies at or below the execute threshold (General tab). Only if you know Execute or Hammer of Wrath.")
+    Checkbox(page, 340, -98, "Interruptible casts (cast icon)", int, "enabled",
+        "Beside enemies casting something you can interrupt. Only if your class has an interrupt.")
+    Checkbox(page, 340, -122, "Combo points under your target", cmb, "enabled", "Rogues and druids.")
+    Slider(page, 344, -190, "Marker size", function() return ns.db.nameplates.badges end, "size", 10, 36, 1,
+        function(v) return v .. " px" end)
+
+    Text(page, "GameFontNormal", 340, -244, "Totem timers (shaman)")
+    Checkbox(page, 340, -262, "Show your totems with countdowns", tot, "enabled")
+    Radio(page, 344, -288, "In a movable bar", tot, "where", "frame")
+    Radio(page, 344, -312, "Above my target's nameplate", tot, "where", "plate")
+    Slider(page, 344, -340, "Totem icon size", tot, "size", 16, 48, 1, function(v) return v .. " px" end)
+
+    Text(page, "GameFontNormal", 16, -300, "Position on the plate")
+    Slider(page, 20, -320, "Horizontal offset", np, "offsetX", -60, 60, 1)
+    Slider(page, 20, -370, "Vertical offset", np, "offsetY", -40, 60, 1)
+
+    Text(page, "GameFontDisableSmall", 16, -420,
+        "To move the totem bar, untick Lock positions on the General tab and drag the 'Totem timers' box.\n" ..
+        "Debuffs, execute range and interruptible casts are drawn by the game from data it hides from addons, so they work in combat.", 620)
+end
+
+---------------------------------------------------------------------------
 -- Attack indicator
 ---------------------------------------------------------------------------
 
@@ -675,6 +729,7 @@ do
         "  - glowing action buttons for the spell to press, and the silver/red attack sword",
         "  - a buff-reminder HUD (Lightning Shield, shouts, armors, poisons, imbues, ...) with charges and expiry warnings",
         "  - modern player and target unit frames with a click-and-drag (WYSIWYG) editor",
+        "  - nameplate tracking: your debuffs, execute range, interruptible casts, combo points, and totem timers",
         "  - defaults for all nine classes, your own custom alerts, and Forever's reworked procs learned by name",
         " ",
         "|cffffd200How it works in combat|r: Forever hides buff and health data from addons during a fight. Nate's Toolkit never",

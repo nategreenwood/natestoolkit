@@ -37,6 +37,10 @@ local function G() return ns.db.general end
 function A.Probe()
     if A.native ~= nil then return A.native end
     if ns.InCombat() then return nil end
+    -- the native aura widgets live in a load-on-demand Blizzard addon; don't rely on another addon loading it
+    if C_AddOns and C_AddOns.IsAddOnLoaded and not C_AddOns.IsAddOnLoaded("Blizzard_AuraContainer") then
+        pcall(C_AddOns.LoadAddOn, "Blizzard_AuraContainer")
+    end
     local ok, f = pcall(CreateFrame, "AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
     A.native = (ok and type(f) == "table" and type(f.AddAuraGroup) == "function") or false
     if ok and type(f) == "table" then

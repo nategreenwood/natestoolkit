@@ -1,0 +1,554 @@
+-- Nate's Toolkit nameplates: class tracking on enemy nameplates, plus totem timers.
+--
+--   * Your debuffs on each enemy plate: a native aura container per plate (filter HARMFUL|PLAYER, optionally
+--     only your class's key debuffs), so they show with timers in combat while aura data is hidden.
+--   * Execute marker: a red skull beside plates in execute range. Health is hidden, so the client evaluates
+--     a curve against it and the result goes straight into SetAlpha.
+--   * Interrupt marker: beside plates that are casting something you can interrupt. Whether a cast can be
+--     interrupted may be hidden too; SetAlphaFromBoolean lets the client decide visibility.
+--   * Combo points under your target's plate (rogues, druids).
+--   * Totem timers: your four totems with countdowns, in a movable bar or above your target's plate.
+-- Works alongside nameplate addons: everything hangs on Blizzard's nameplate frame with adjustable offsets.
+
+local _, ns = ...
+local C = ns.C
+
+local NP = {}
+ns.Nameplates = NP
+
+NP.DEFAULTS = {
+    enabled = true,
+    offsetX = 0, offsetY = 4,
+    debuffs = { enabled = true, mode = "mine", size = 20, max = 6 },
+    badges = { size = 18 },
+    execute = { enabled = true },
+    interrupt = { enabled = true },
+    combo = { enabled = true },
+    totems = { enabled = true, where = "frame", size = 28 },
+}
+
+local plates = {}      -- unit token -> decor
+local function Cfg() return ns.db.nameplates end
+local function Report(where, err) if ns.Report then ns.Report(where, err) end end
+
+local function KnowsAny(names)
+    for _, name in ipairs(names or {}) do
+        if C.SpellIdByName(name) then return true end
+    end
+    return false
+end
+
+local function PlayerClass()
+    local _, class = UnitClass("player")
+    return class
+end
+
+---------------------------------------------------------------------------
+-- Debuff container per plate
+---------------------------------------------------------------------------
+
+local function DebuffIds()
+    local set, any = {}, false
+    for _, name in ipairs(ns.PLATE_DEBUFFS[PlayerClass()] or {}) do
+        local id = C.SpellIdByName(name)
+        if type(id) == "number" then set[id] = true; any = true end
+    end
+    return set, any
+end
+
+local function DebuffInit(size)
+    return function(btn)
+        pcall(function()
+            if btn.ntkDone then return end
+            btn:SetSize(size, size)
+            if btn.SetMouseClickEnabled then pcall(btn.SetMouseClickEnabled, btn, false) end
+            if btn.SetMouseMotionEnabled then pcall(btn.SetMouseMotionEnabled, btn, false) end
+            local bg = btn:CreateTexture(nil, "BACKGROUND")
+            bg:SetAllPoints(btn)
+            bg:SetColorTexture(0, 0, 0, 1)
+            local icon = btn:CreateTexture(nil, "ARTWORK")
+            icon:SetPoint("TOPLEFT", 1, -1)
+            icon:SetPoint("BOTTOMRIGHT", -1, 1)
+            icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            btn:SetIcon(icon)
+            if btn.SetDurationCooldown then
+                local cd = CreateFrame("Cooldown", nil, btn, "CooldownFrameTemplate")
+                cd:SetAllPoints(icon)
+                cd:SetReverse(true)
+                cd:SetDrawEdge(false)
+                btn:SetDurationCooldown(cd)
+            end
+            if btn.SetApplicationCount then
+                local count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+                count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, 0)
+                pcall(btn.SetApplicationCount, btn, count, {})
+            end
+            btn.ntkDone = true
+        end)
+    end
+end
+
+local function DebuffSignature()
+    local s = Cfg().debuffs
+    local ids = {}
+    if s.mode == "class" then
+        for id in pairs((DebuffIds())) do ids[#ids + 1] = id end
+        table.sort(ids)
+    end
+    return table.concat({ s.mode, s.size, s.max, table.concat(ids, ",") }, ":")
+end
+
+local function BuildDebuffs(d)
+    local s = Cfg().debuffs
+    local sig = DebuffSignature()
+    if d.debuffs and d.debuffSig == sig then return true end
+    if d.debuffs then pcall(d.debuffs.SetEnabled, d.debuffs, false); pcall(d.debuffs.Hide, d.debuffs); d.debuffs = nil end
+    if not (ns.Auras and ns.Auras.Probe() == true) then return false end
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, d, "CustomAuraContainerTemplate")
+    if not ok or type(c) ~= "table" then return false end
+    local candidate
+    if s.mode == "class" then
+        local set, any = DebuffIds()
+        if any then candidate = { includeSpellIDs = set } end
+    end
+    local built, err = pcall(function()
+        c:Hide()
+        c:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, 2)
+        c:SetSize(s.size, s.size)
+        if c.SetMouseClickEnabled then pcall(c.SetMouseClickEnabled, c, false) end
+        if c.SetMouseMotionEnabled then pcall(c.SetMouseMotionEnabled, c, false) end
+        if c.SetFlowLayoutAnchorPoint then pcall(c.SetFlowLayoutAnchorPoint, c, "BOTTOMLEFT") end
+        if c.SetFlowLayoutGrowthDirection and AnchorUtil and AnchorUtil.FlowDirection then
+            pcall(c.SetFlowLayoutGrowthDirection, c, AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Up)
+        end
+        c:SetUnit(d.unit or "target")
+        c:AddAuraGroup("ntkplate", "HARMFUL|PLAYER", {
+            maxFrameCount = s.max,
+            initializeFrame = DebuffInit(s.size),
+            layout = { elementWidth = s.size, elementHeight = s.size, elementSpacing = 2, lineSpacing = 2,
+                groupSpacing = 2, elementSpacingX = 2, elementSpacingY = 2, gapX = 0 },
+            candidateFilters = candidate,
+        })
+        c:SetEnabled(true)
+        c:Show()
+    end)
+    if not built then
+        pcall(c.Hide, c)
+        Report("nameplate debuffs", err)
+        return false
+    end
+    d.debuffs, d.debuffSig = c, sig
+    return true
+end
+
+---------------------------------------------------------------------------
+-- Decor per Blizzard nameplate frame (plates are pooled, so decor is reused)
+---------------------------------------------------------------------------
+
+local function Pulse(region, from, to)
+    pcall(function()
+        local ag = region:CreateAnimationGroup()
+        ag:SetLooping("BOUNCE")
+        local a = ag:CreateAnimation("Alpha")
+        a:SetFromAlpha(from); a:SetToAlpha(to); a:SetDuration(0.45)
+        ag:Play()
+    end)
+end
+
+local function NewDecor(plate)
+    local d = CreateFrame("Frame", nil, plate)
+    d:SetSize(1, 1)
+
+    -- execute marker
+    d.execute = CreateFrame("Frame", nil, d)
+    d.execute.tex = d.execute:CreateTexture(nil, "OVERLAY")
+    d.execute.tex:SetAllPoints()
+    d.execute.tex:SetTexture("Interface\\TargetingFrame\\UI-TargetingFrame-Skull")
+    d.execute.tex:SetVertexColor(1, 0.25, 0.2)
+    Pulse(d.execute.tex, 1, 0.55)
+    d.execute:Hide()
+
+    -- interrupt marker: the cast's icon with a pulsing gold edge
+    d.interrupt = CreateFrame("Frame", nil, d)
+    d.interrupt.icon = d.interrupt:CreateTexture(nil, "ARTWORK")
+    d.interrupt.icon:SetAllPoints()
+    d.interrupt.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    d.interrupt.glow = d.interrupt:CreateTexture(nil, "OVERLAY")
+    d.interrupt.glow:SetTexture("Interface\\Buttons\\UI-ActionButton-Border")
+    d.interrupt.glow:SetBlendMode("ADD")
+    d.interrupt.glow:SetVertexColor(1, 0.85, 0.2)
+    d.interrupt.glow:SetPoint("CENTER")
+    Pulse(d.interrupt.glow, 1, 0.3)
+    d.interrupt:Hide()
+
+    -- combo points
+    d.combo = CreateFrame("Frame", nil, d)
+    d.combo.pips = {}
+    for i = 1, 5 do
+        local p = d.combo:CreateTexture(nil, "OVERLAY")
+        p:SetTexture("Interface\\Buttons\\WHITE8X8")
+        d.combo.pips[i] = p
+    end
+    d.combo:Hide()
+    return d
+end
+
+local function LayoutDecor(d, plate)
+    local cfg = Cfg()
+    local bs = cfg.badges.size
+    d:ClearAllPoints()
+    -- the decor box covers the plate, shifted by the user's offset; everything is placed around it
+    d:SetPoint("TOPLEFT", plate, "TOPLEFT", cfg.offsetX, cfg.offsetY)
+    d:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", cfg.offsetX, cfg.offsetY)
+    d.execute:ClearAllPoints()
+    d.execute:SetPoint("LEFT", d, "RIGHT", 2, 0)
+    d.execute:SetSize(bs, bs)
+    d.interrupt:ClearAllPoints()
+    d.interrupt:SetPoint("LEFT", d.execute, "RIGHT", 3, 0)
+    d.interrupt:SetSize(bs, bs)
+    d.interrupt.glow:SetSize(bs * 1.8, bs * 1.8)
+    d.combo:ClearAllPoints()
+    d.combo:SetPoint("TOP", d, "BOTTOM", 0, -2)
+    d.combo:SetSize(5 * 10 + 4 * 3, 5)
+    for i, p in ipairs(d.combo.pips) do
+        p:ClearAllPoints()
+        p:SetSize(10, 5)
+        p:SetPoint("LEFT", d.combo, "LEFT", (i - 1) * 13, 0)
+    end
+    if d.debuffs then
+        d.debuffs:ClearAllPoints()
+        d.debuffs:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, 2)
+    end
+end
+
+---------------------------------------------------------------------------
+-- Per-plate updates
+---------------------------------------------------------------------------
+
+local function Hostile(unit)
+    return C.Ask(UnitCanAttack, "player", unit) == true
+end
+
+local function UpdateExecute(d)
+    local s = Cfg().execute
+    if not (s.enabled and d.hostile and NP.hasExecute) then d.execute:Hide() return end
+    local curveOk = false
+    if C_CurveUtil and C_CurveUtil.CreateCurve and UnitHealthPercent then
+        -- reuse the compat helper's curve logic for this unit
+        curveOk = pcall(function()
+            if not NP.execCurve or NP.execCurvePct ~= ns.db.general.executePct then
+                local c = C_CurveUtil.CreateCurve()
+                if c.SetType and Enum and Enum.LuaCurveType then c:SetType(Enum.LuaCurveType.Linear) end
+                local edge = ns.db.general.executePct / 100
+                c:AddPoint(0, 1); c:AddPoint(edge, 1); c:AddPoint(math.min(1, edge + 0.003), 0)
+                if edge + 0.003 < 1 then c:AddPoint(1, 0) end
+                NP.execCurve, NP.execCurvePct = c, ns.db.general.executePct
+            end
+            d.execute:SetAlpha(UnitHealthPercent(d.unit, false, NP.execCurve))
+        end)
+    end
+    if not curveOk then
+        local ok1, h = pcall(UnitHealth, d.unit)
+        local ok2, m = pcall(UnitHealthMax, d.unit)
+        if ok1 and ok2 and not C.IsSecret(h) and not C.IsSecret(m) and type(m) == "number" and m > 0 then
+            d.execute:SetAlpha((h / m * 100 <= ns.db.general.executePct) and 1 or 0)
+        else
+            d.execute:Hide()
+            return
+        end
+    end
+    d.execute:Show()
+end
+
+local function UpdateInterrupt(d)
+    local s = Cfg().interrupt
+    if not (s.enabled and d.hostile and NP.hasInterrupt) then d.interrupt:Hide() return end
+    local ok, name, _, tex, _, _, _, _, notInterruptible = pcall(UnitCastingInfo, d.unit)
+    local casting = ok and (C.IsSecret(name) or name ~= nil)
+    if not casting then
+        local _
+        ok, name, _, tex, _, _, _, notInterruptible = pcall(UnitChannelInfo, d.unit)
+        casting = ok and (C.IsSecret(name) or name ~= nil)
+    end
+    if not casting then d.interrupt:Hide() return end
+    pcall(d.interrupt.icon.SetTexture, d.interrupt.icon, tex)
+    if C.IsSecret(notInterruptible) then
+        -- the client decides: visible when it can be interrupted
+        if d.interrupt.SetAlphaFromBoolean then
+            pcall(d.interrupt.SetAlphaFromBoolean, d.interrupt, notInterruptible, 0, 1)
+        else
+            d.interrupt:SetAlpha(1)
+        end
+    else
+        d.interrupt:SetAlpha(notInterruptible and 0 or 1)
+    end
+    d.interrupt:Show()
+end
+
+local function UpdateCombo(d)
+    local s = Cfg().combo
+    local class = PlayerClass()
+    if not (s.enabled and d.isTarget and (class == "ROGUE" or class == "DRUID")) then d.combo:Hide() return end
+    local n
+    local ok, v = pcall(GetComboPoints, "player", "target")
+    if ok and not C.IsSecret(v) then n = v end
+    if type(n) ~= "number" or n == 0 then d.combo:Hide() return end
+    for i, p in ipairs(d.combo.pips) do
+        if i <= n then p:SetVertexColor(1, 0.85, 0.1, 1) else p:SetVertexColor(0.15, 0.15, 0.15, 0.8) end
+    end
+    d.combo:Show()
+end
+
+local function UpdateDebuffs(d)
+    local s = Cfg().debuffs
+    local want = s.enabled and d.hostile
+    if want and not d.debuffs then BuildDebuffs(d) end
+    if d.debuffs then
+        pcall(d.debuffs.SetShown, d.debuffs, want)
+        if want then
+            pcall(d.debuffs.SetUnit, d.debuffs, d.unit)
+            pcall(d.debuffs.UpdateAllAuras, d.debuffs)
+        end
+    end
+end
+
+local function UpdatePlate(d)
+    if not d or not d.unit then return end
+    d.hostile = Hostile(d.unit)
+    d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
+    UpdateDebuffs(d)
+    UpdateExecute(d)
+    UpdateInterrupt(d)
+    UpdateCombo(d)
+end
+
+local function Attach(unit)
+    if not Cfg().enabled then return end
+    local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
+    if not ok or not plate then return end
+    if plate.IsForbidden and plate:IsForbidden() then return end
+    local d = plate.ntkDecor
+    if not d then
+        d = NewDecor(plate)
+        plate.ntkDecor = d
+    end
+    d.unit = unit
+    LayoutDecor(d, plate)
+    d:Show()
+    plates[unit] = d
+    if C.Ask(UnitIsUnit, unit, "target") == true then NP.targetDecor = d end
+    local okU, err = pcall(UpdatePlate, d)
+    if not okU then Report("nameplate", err) end
+end
+
+local function Detach(unit)
+    local d = plates[unit]
+    if not d then return end
+    plates[unit] = nil
+    if NP.targetDecor == d then NP.targetDecor = nil end
+    d.unit = nil
+    d:Hide()
+    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide()
+    if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
+end
+
+---------------------------------------------------------------------------
+-- Totem timers
+---------------------------------------------------------------------------
+
+local TOTEM_ORDER = { 2, 1, 3, 4 } -- earth, fire, water, air
+
+local totemBar = CreateFrame("Frame", "NatesToolkitTotemBar", UIParent)
+totemBar:SetSize(1, 1)
+totemBar.slots = {}
+for i = 1, 4 do
+    local f = CreateFrame("Frame", nil, totemBar)
+    f.bg = f:CreateTexture(nil, "BACKGROUND")
+    f.bg:SetAllPoints()
+    f.bg:SetColorTexture(0, 0, 0, 0.8)
+    f.icon = f:CreateTexture(nil, "ARTWORK")
+    f.icon:SetPoint("TOPLEFT", 1, -1)
+    f.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    f.cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
+    f.cd:SetAllPoints(f.icon)
+    f.cd:SetReverse(true)
+    f.cd:SetDrawEdge(false)
+    f.time = f:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    f.time:SetPoint("TOP", f, "BOTTOM", 0, -1)
+    f:Hide()
+    totemBar.slots[i] = f
+end
+totemBar:Hide()
+
+local totemAnchor = ns.Visuals.MakeAnchor("totems", "Totem timers", 120, 28)
+
+local function TotemsWanted()
+    local s = Cfg().totems
+    return Cfg().enabled and s.enabled and PlayerClass() == "SHAMAN" and type(GetTotemInfo) == "function"
+end
+
+function NP.UpdateTotems()
+    if not ns.db then return end
+    local s = Cfg().totems
+    if not TotemsWanted() then totemBar:Hide() return end
+    local size = s.size
+    local parent, point, rel, relPoint, x, y
+    if s.where == "plate" then
+        local d = NP.targetDecor
+        if not (d and d.unit) then
+            -- target has no plate: fall back to the movable bar
+            parent = totemAnchor
+        else
+            parent = d
+        end
+    else
+        parent = totemAnchor
+    end
+    totemBar:ClearAllPoints()
+    if parent == totemAnchor then
+        totemBar:SetParent(UIParent)
+        totemBar:SetPoint("CENTER", totemAnchor, "CENTER")
+    else
+        totemBar:SetParent(parent)
+        local up = Cfg().debuffs.enabled and (Cfg().debuffs.size + 4) or 0
+        totemBar:SetPoint("BOTTOM", parent, "TOP", 0, 4 + up)
+    end
+    local shown = 0
+    for _, slot in ipairs(TOTEM_ORDER) do
+        local f = totemBar.slots[slot]
+        local ok, have, _, start, duration, icon = pcall(GetTotemInfo, slot)
+        f:SetSize(size, size)
+        if ok and (C.IsSecret(have) or have) then
+            pcall(f.icon.SetTexture, f.icon, icon)
+            local okCd = pcall(f.cd.SetCooldown, f.cd, start, duration)
+            if not okCd then f.cd:Clear() end
+            if C.IsSecret(have) and f.SetAlphaFromBoolean then pcall(f.SetAlphaFromBoolean, f, have, 1, 0) else f:SetAlpha(1) end
+            f.start, f.duration = start, duration
+            f:Show()
+            shown = shown + 1
+        else
+            f:Hide()
+        end
+    end
+    -- lay out the visible ones in a row
+    local i = 0
+    for _, slot in ipairs(TOTEM_ORDER) do
+        local f = totemBar.slots[slot]
+        if f:IsShown() then
+            f:ClearAllPoints()
+            f:SetPoint("LEFT", totemBar, "LEFT", i * (size + 3), 0)
+            i = i + 1
+        end
+    end
+    totemBar:SetSize(math.max(1, i * (size + 3) - 3), size)
+    totemBar:SetShown(shown > 0)
+end
+
+-- countdown text (when the totem times are readable)
+local acc = 0
+totemBar:SetScript("OnUpdate", function(_, elapsed)
+    acc = acc + elapsed
+    if acc < 0.2 then return end
+    acc = 0
+    local now = GetTime()
+    for _, f in ipairs(totemBar.slots) do
+        if f:IsShown() and not C.IsSecret(f.start) and not C.IsSecret(f.duration)
+            and type(f.start) == "number" and type(f.duration) == "number" and f.duration > 0 then
+            local left = f.start + f.duration - now
+            if left > 0 then
+                f.time:SetText(left >= 60 and (math.floor(left / 60 + 0.5) .. "m") or math.floor(left + 0.5))
+            else
+                f.time:SetText("")
+            end
+        else
+            f.time:SetText("")
+        end
+    end
+end)
+
+---------------------------------------------------------------------------
+-- Settings and events
+---------------------------------------------------------------------------
+
+function NP.Init()
+    ns.db.nameplates = ns.UF.DeepDefaults(NP.DEFAULTS, ns.db.nameplates or {})
+end
+
+function NP.Reload()
+    if not ns.db then return end
+    NP.hasExecute = KnowsAny(ns.EXECUTES)
+    NP.hasInterrupt = KnowsAny(ns.INTERRUPTS[PlayerClass()])
+    ns.Visuals.PlaceAnchor(totemAnchor)
+    totemAnchor:SetSize(4 * (Cfg().totems.size + 3), Cfg().totems.size)
+    totemAnchor:SetShown(TotemsWanted() and Cfg().totems.where == "frame")
+    if not Cfg().enabled then
+        for unit in pairs(plates) do Detach(unit) end
+    else
+        -- rebuild debuff containers whose settings changed, re-place everything
+        for unit, d in pairs(plates) do
+            if d.debuffs and d.debuffSig ~= DebuffSignature() then
+                pcall(d.debuffs.SetEnabled, d.debuffs, false); pcall(d.debuffs.Hide, d.debuffs); d.debuffs = nil
+            end
+            Attach(unit)
+        end
+        -- catch plates that were already up
+        if C_NamePlate and C_NamePlate.GetNamePlates then
+            for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+                local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+                if unit and not plates[unit] then Attach(unit) end
+            end
+        end
+    end
+    NP.UpdateTotems()
+end
+
+local ev = CreateFrame("Frame")
+for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "UNIT_HEALTH",
+    "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
+    "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
+    "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
+    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "SPELLS_CHANGED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+
+ev:SetScript("OnEvent", function(_, event, unit)
+    if not ns.db or not Cfg().enabled then return end
+    local ok, err = pcall(function()
+        if event == "NAME_PLATE_UNIT_ADDED" then
+            Attach(unit)
+            if Cfg().totems.where == "plate" then NP.UpdateTotems() end
+        elseif event == "NAME_PLATE_UNIT_REMOVED" then
+            Detach(unit)
+            if Cfg().totems.where == "plate" then NP.UpdateTotems() end
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            for _, d in pairs(plates) do
+                d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
+                UpdateCombo(d)
+            end
+            -- remember the target's decor for the "above my target's plate" totem bar
+            local okT, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+            NP.targetDecor = okT and plate and plate.ntkDecor or nil
+            if Cfg().totems.where == "plate" then NP.UpdateTotems() end
+        elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
+            local d = plates[unit]
+            if d then UpdateExecute(d) end
+        elseif event:find("^UNIT_SPELLCAST") then
+            local d = plates[unit]
+            if d then UpdateInterrupt(d) end
+        elseif event == "UNIT_POWER_FREQUENT" then
+            if unit == "player" then
+                for _, d in pairs(plates) do if d.isTarget then UpdateCombo(d) end end
+            end
+        elseif event == "PLAYER_TOTEM_UPDATE" then
+            NP.UpdateTotems()
+        elseif event == "UNIT_FACTION" then
+            local d = plates[unit]
+            if d then UpdatePlate(d) end
+        elseif event == "SPELLS_CHANGED" then
+            NP.hasExecute = KnowsAny(ns.EXECUTES)
+            NP.hasInterrupt = KnowsAny(ns.INTERRUPTS[PlayerClass()])
+        end
+    end)
+    if not ok then Report("nameplates " .. event, err) end
+end)

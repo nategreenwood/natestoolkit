@@ -190,6 +190,31 @@ ns.DEFAULT_REMINDERS = {
     },
 }
 
+-- Nameplates: your class's key debuffs (used when "only my class's key debuffs" is chosen). Names are
+-- turned into the spell IDs your character knows; DoTs use the same ID for the spell and the debuff.
+ns.PLATE_DEBUFFS = {
+    WARRIOR = { "Rend", "Sunder Armor", "Thunder Clap", "Demoralizing Shout", "Hamstring", "Mortal Strike", "Deep Wounds", "Piercing Howl" },
+    PALADIN = { "Judgement of Light", "Judgement of Wisdom", "Judgement of the Crusader", "Judgement of Justice", "Hammer of Justice" },
+    HUNTER  = { "Serpent Sting", "Hunter's Mark", "Viper Sting", "Scorpid Sting", "Concussive Shot", "Wing Clip", "Wyvern Sting" },
+    ROGUE   = { "Rupture", "Garrote", "Expose Armor", "Kidney Shot", "Cheap Shot", "Gouge", "Sap", "Hemorrhage", "Deadly Poison", "Crippling Poison", "Wound Poison" },
+    PRIEST  = { "Shadow Word: Pain", "Devouring Plague", "Vampiric Embrace", "Mind Flay", "Holy Fire", "Shadow Weaving", "Psychic Scream" },
+    SHAMAN  = { "Flame Shock", "Frost Shock", "Stormstrike", "Earth Shock" },
+    MAGE    = { "Polymorph", "Frostbolt", "Fireball", "Ignite", "Fire Vulnerability", "Pyroblast", "Frost Nova", "Cone of Cold", "Winter's Chill" },
+    WARLOCK = { "Corruption", "Curse of Agony", "Immolate", "Siphon Life", "Curse of the Elements", "Curse of Shadow", "Curse of Weakness",
+                "Curse of Recklessness", "Curse of Tongues", "Curse of Exhaustion", "Fear", "Drain Life", "Drain Soul", "Drain Hope", "Banish" },
+    DRUID   = { "Moonfire", "Insect Swarm", "Rake", "Rip", "Faerie Fire", "Faerie Fire (Feral)", "Entangling Roots", "Demoralizing Roar", "Hibernate" },
+}
+
+-- Spells that interrupt a cast (the nameplate interrupt marker is on by default if you know one).
+ns.INTERRUPTS = {
+    WARRIOR = { "Pummel", "Shield Bash" }, ROGUE = { "Kick" }, SHAMAN = { "Earth Shock", "Wind Shear" },
+    MAGE = { "Counterspell" }, WARLOCK = { "Spell Lock" }, DRUID = { "Bash", "Feral Charge" },
+    PRIEST = { "Silence" }, PALADIN = { "Hammer of Justice" }, HUNTER = { "Scatter Shot", "Silencing Shot" },
+}
+
+-- Execute-range spells (the nameplate execute marker is on by default if you know one).
+ns.EXECUTES = { "Execute", "Hammer of Wrath" }
+
 -- Sounds offered in the options. kit = SOUNDKIT key, id = fallback sound kit ID.
 ns.SOUNDS = {
     { key = "raidwarning", label = "Raid Warning", kit = "RAID_WARNING", id = 8959 },

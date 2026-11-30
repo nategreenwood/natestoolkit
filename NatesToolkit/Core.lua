@@ -46,6 +46,7 @@ ns.ANCHOR_DEFAULTS = {
     alerts    = { "CENTER", "UIParent", "CENTER", 0, 160 },
     art       = { "CENTER", "UIParent", "CENTER", 0, 30 },
     reminders = { "CENTER", "UIParent", "CENTER", 0, -240 },
+    totems    = { "CENTER", "UIParent", "CENTER", -300, -260 },
 }
 
 local DB_VERSION = 2
@@ -169,7 +170,7 @@ end
 function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
-    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders }) do
+    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok then ns.Report("reload", err) end
@@ -267,6 +268,7 @@ ns.On("ADDON_LOADED", function(_, name)
     ns.db = db
     if ns.Attack and ns.Attack.Init then ns.Attack.Init() end
     if ns.UF and ns.UF.Init then ns.UF.Init() end
+    if ns.Nameplates and ns.Nameplates.Init then ns.Nameplates.Init() end
 end)
 
 ns.On("PLAYER_LOGIN", function()
