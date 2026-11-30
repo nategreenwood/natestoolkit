@@ -439,17 +439,23 @@ local function UpdateSlot(f, buffs, rd)
         info = FindBuff(alert, buffs)
         present = info ~= nil
         if f.coverable then seen[alert.key] = present end
-    elseif R.sentinelWorks and f.coverable then
-        present = seen[alert.key] -- from the native frame's show/hide
+        -- remember it for the fight, when buffs can't be read
+        f.assumed = present
+        f.expiresAt = (info and info.remaining) and (GetTime() + info.remaining) or nil
+        if info and info.duration then f.lastDuration = info.duration end
+    else
+        -- In combat: trust the native frame's show/hide if it reports, otherwise carry the last known
+        -- state forward (up until it times out, or until you recast it).
+        if R.sentinelWorks and f.coverable and seen[alert.key] ~= nil then
+            present = seen[alert.key]
+        else
+            present = f.assumed
+            if present == true and f.expiresAt and GetTime() > f.expiresAt then present = false end
+        end
     end
 
     if present == nil then
-        if alert.kind == "buff" and f.coverable then
-            SetState(f, "combat") -- red underneath, live buff drawn over it
-            f:Show()
-        elseif f.state == nil then
-            Hide(f)
-        end
+        if f.state == nil then Hide(f) end
         return
     end
 
@@ -619,6 +625,22 @@ ns.On("PLAYER_EQUIPMENT_CHANGED", function() R.Rebuild() end)
 ns.On("PLAYER_LEVEL_UP", function() C_Timer.After(1, R.Rebuild) end)
 ns.On("SPELLS_CHANGED", function() R.Rebuild() end)
 ns.On("PLAYER_REGEN_DISABLED", function() R.Update() end)
+
+-- Recasting a reminder buff (even mid-fight) marks it as up straight away.
+ns.On("UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)
+    if unit ~= "player" or C.IsSecret(spellID) or type(spellID) ~= "number" then return end
+    local name = C.SpellName(spellID)
+    for _, key in ipairs(order) do
+        local f = slots[key]
+        local a = f and f.alert
+        if a and a.kind == "buff" and (tContains(a.cast or a.names, name) or ns.AlertIdSet(a)[spellID]) then
+            f.assumed = true
+            f.expiresAt = f.lastDuration and (GetTime() + f.lastDuration) or nil
+            seen[key] = true
+        end
+    end
+    R.Update()
+end)
 ns.On("PLAYER_REGEN_ENABLED", function() if pending then R.Rebuild() else R.Update() end end)
 ns.On("PLAYER_UPDATE_RESTING", function() R.Update() end)
 ns.On("PLAYER_MOUNT_DISPLAY_CHANGED", function() R.Update() end)
