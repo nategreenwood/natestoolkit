@@ -10,6 +10,7 @@ Retail-style spell alerts for **WoW Forever** (and the Classic clients): proc al
 | **Reactive** | Overpower, Revenge, Riposte, Mongoose Bite, Counterattack, Victory Rush | While the game lets you use it | Icon, ring, name, sound, button glow |
 | **Execute** | Execute, Hammer of Wrath | Hostile target at or below the threshold (default 20%) | Icon, ring, name, button glow |
 | **Buff reminder** | Lightning Shield, Battle Shout, Arcane Intellect, armors, aspects, poisons, imbues | Buff missing or about to run out (and, optionally, while it's up) | Red "MISSING" icon, yellow countdown, live timer and charges, sound, glow on the button to recast |
+| **Unit frames** | Your player and target frames | Always (target frame while you have a target) | Health and power bars, texts, portrait, cast bar, target debuffs, status icons and combo points, all laid out in a click-and-drag editor |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
 Every class comes with a default set (see `SpellBeacon/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
@@ -84,6 +85,30 @@ SpellBeacon/
 build.ps1       creates dist\SpellBeacon-<version>.zip
 install.ps1     copies the addon into WoW
 ```
+
+## Unit frames
+
+Turn them on under **Options → AddOns → SpellBeacon → Unit Frames**, or type `/beacon frames` to open the editor straight away. The editor works like this:
+
+- Every part of both frames gets an outline. **Click** a part to edit it in the editor panel; changes show immediately.
+- **Drag** texts and icons to move them, and drag a frame to move the whole frame.
+- Drag the **portrait** across the frame to switch sides, and drag the **cast bar** or **auras** above or below the frame.
+- With no target, the **target frame shows a preview** of your own character.
+- **Esc** or **Done** closes the editor. It also closes automatically when combat starts, because the frames are secure.
+
+| Part | What you can change |
+|---|---|
+| Frame | Size, scale, background, border (none, thin, thick or shadow), font |
+| Portrait | 3D model, picture, class icon, or off; left or right side; square or round; border |
+| Health and power bars | Texture (flat, gradient, smooth or Blizzard); color by class, reaction, health or custom; share of the frame height; fill direction |
+| Texts (name, health, power, level) | Format (%, value, value/max, value \| %, or missing), size, outline, color, which part it's attached to, position, offset |
+| Cast bar | Size, above or below, gap, icon, spell name, color |
+| Auras | Debuffs, your debuffs or buffs; icon size, how many, above or below |
+| Icons | Combat, resting, leader, raid marker and combo points: size and position |
+
+There are three quick styles: Modern, Minimal and Classic. Each part and each frame can be reset on its own.
+
+The frames work in combat even though WoW Forever hides health and power from addons. The bars fill natively, the numbers are formatted by the game itself, and "color by health" uses a color curve the game evaluates.
 
 ## Publishing
 

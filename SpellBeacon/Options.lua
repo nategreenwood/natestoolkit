@@ -169,11 +169,12 @@ local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
 local TAB_LIST = {
-    { key = "general",   label = "General", width = 84 },
-    { key = "alerts",    label = "Alerts", width = 84 },
-    { key = "reminders", label = "Buff Reminders", width = 124 },
-    { key = "attack",    label = "Attack Indicator", width = 124 },
-    { key = "about",     label = "About", width = 84 },
+    { key = "general",   label = "General", width = 74 },
+    { key = "alerts",    label = "Alerts", width = 66 },
+    { key = "reminders", label = "Buff Reminders", width = 118 },
+    { key = "frames",    label = "Unit Frames", width = 98 },
+    { key = "attack",    label = "Attack Indicator", width = 120 },
+    { key = "about",     label = "About", width = 66 },
 }
 
 local function SelectTab(key)
@@ -539,6 +540,48 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Unit frames
+---------------------------------------------------------------------------
+
+do
+    local page = pages.frames
+    local function uf() return ns.db.unitframes end
+    local function ApplyUF() if ns.UF then ns.UF.Apply() end end
+
+    Text(page, "GameFontHighlightSmall", 16, -4,
+        "Modern player and target frames you design yourself: portrait (3D, picture, class icon or none), health and power " ..
+        "bars, texts, cast bar, target debuffs, combat/rest/leader/raid-marker icons and combo points.", 620)
+
+    Checkbox(page, 16, -34, "Use SpellBeacon unit frames", uf, "enabled",
+        "Replaces the player and target frames with SpellBeacon's.", ApplyUF)
+    Checkbox(page, 16, -58, "Hide Blizzard's player and target frames", uf, "hideBlizzard",
+        "Turning this back off brings Blizzard's frames back after a /reload.", ApplyUF)
+
+    local open = Button(page, 16, -96, 220, "Open the frame editor", function()
+        if ns.UFEditor then ns.UFEditor.Open() end
+    end, "Click any part of a frame to change it; drag parts and frames to move them. /beacon frames opens it too.")
+    open:SetHeight(28)
+
+    Text(page, "GameFontNormal", 16, -140, "Quick styles")
+    local x = 16
+    for _, p in ipairs({ { "modern", "Modern" }, { "minimal", "Minimal" }, { "classic", "Classic" } }) do
+        Button(page, x, -160, 100, p[2], function()
+            if ns.UF then ns.UF.ApplyPreset("player", p[1]); ns.UF.ApplyPreset("target", p[1]) end
+        end, "Applies to both frames (positions are kept).")
+        x = x + 106
+    end
+
+    Button(page, 16, -200, 160, "Reset both frames", function()
+        if ns.UF then ns.UF.Reset("player"); ns.UF.Reset("target") end
+    end)
+
+    Text(page, "GameFontDisableSmall", 16, -240,
+        "The frames are Blizzard-secure: click to target, right-click for the unit menu. They can only be moved or " ..
+        "edited out of combat.\nHealth and power numbers are formatted by the game itself, so they keep working in " ..
+        "combat even though WoW Forever hides those values from addons.", 620)
+end
+
+---------------------------------------------------------------------------
 -- Attack indicator
 ---------------------------------------------------------------------------
 
@@ -629,6 +672,7 @@ do
         "  - execute-range alerts (Execute, Hammer of Wrath) that work even though enemy health is hidden",
         "  - glowing action buttons for the spell to press, and the silver/red attack sword",
         "  - a buff-reminder HUD (Lightning Shield, shouts, armors, poisons, imbues, ...) with charges and expiry warnings",
+        "  - modern player and target unit frames with a click-and-drag (WYSIWYG) editor",
         "  - defaults for all nine classes, your own custom alerts, and Forever's reworked procs learned by name",
         " ",
         "|cffffd200How it works in combat|r: Forever hides buff and health data from addons during a fight. SpellBeacon never",
@@ -643,6 +687,7 @@ do
         "  - TriggerGlow in UsefulPlatesAndTooltips by Ironship - health-curve alpha for execute-range glows under hidden health.",
         "  - HealBot and DandersFrames - the native AuraContainer technique for showing auras in combat.",
         "  - Proc Alerts by KodeMan, ProcGlow and WeakAuras - the wider family of proc-alert addons.",
+        "  - Unit frames: ShadowedUnitFrames, ElvUI and EnhanceQoL's unit frames (layout and edit-mode ideas).",
         "  No code from these addons is included; the ideas are credited here.",
         " ",
         "Slash commands: /beacon  /beacon test  /beacon lock|unlock  /beacon add <spell>  /beacon buffs  /beacon status  /aa",

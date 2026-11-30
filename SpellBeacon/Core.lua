@@ -266,6 +266,7 @@ ns.On("ADDON_LOADED", function(_, name)
     db.attack  = db.attack or {}
     ns.db = db
     if ns.Attack and ns.Attack.Init then ns.Attack.Init() end
+    if ns.UF and ns.UF.Init then ns.UF.Init() end
 end)
 
 ns.On("PLAYER_LOGIN", function()
@@ -329,6 +330,7 @@ end
 local function Help()
     ns.Print("/beacon - options")
     ns.Print("/beacon test - preview alerts, button glows and buff reminders")
+    ns.Print("/beacon frames - edit your player and target unit frames")
     ns.Print("/beacon lock | unlock - move the alert and overlay anchors")
     ns.Print("/beacon add <spell name or ID> - add a custom proc (buff) alert")
     ns.Print("/beacon addreactive <spell> - add a custom 'usable now' alert")
@@ -352,6 +354,8 @@ SlashCmdList.SPELLBEACON = function(input)
         ns.OpenOptions("general")
     elseif cmd == "test" then
         ns.Test(6)
+    elseif cmd == "frames" or cmd == "uf" then
+        if ns.UFEditor then ns.UFEditor.Open() end
     elseif cmd == "lock" or cmd == "unlock" then
         ns.db.general.locked = (cmd == "lock")
         ns.Reload()
