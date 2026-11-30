@@ -3,6 +3,8 @@
 ## Notes: Retail-style spell alerts for WoW Forever and Classic: proc alerts, reactive and execute alerts, action-button glows, overlay art and an auto-attack sword. /beacon
 ## Version: 1.1.1
 ## IconTexture: Interface\Icons\Spell_Holy_SearingLight
+## X-License: MIT
+## X-Website: https://github.com/nategreenwood/spellbeacon
 ## SavedVariables: SpellBeaconDB
 ## AddonCompartmentFunc: SpellBeacon_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: SpellBeacon_OnAddonCompartmentEnter

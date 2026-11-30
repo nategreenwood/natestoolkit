@@ -13,7 +13,7 @@ Fill in https://authors.curseforge.com/ → **Create Project** with these values
 | Logo / avatar | `curseforge/logo.png` (512×512) |
 | Source | https://github.com/nategreenwood/spellbeacon |
 | Issues | https://github.com/nategreenwood/spellbeacon/issues |
-| License | Your choice (the GitHub repo has no license file yet) |
+| License | MIT License |
 | Description | Everything below the line, pasted with the editor set to **Markdown** |
 
 First file: upload `dist/SpellBeacon-<version>.zip` (`.\build.ps1` makes it), with release type **Release** and the game version set to the **WoW Forever** version (1.60.x). Paste the matching GitHub release notes as the changelog.
