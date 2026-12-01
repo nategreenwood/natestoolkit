@@ -10,6 +10,8 @@ becomes the release notes on GitHub and CurseForge.
 - Automated checks (CI) on every push and pull request: Lua syntax check and a test build.
 - Automated releases (CD): pushing a `v*` tag builds the zip, creates the GitHub release from this changelog and,
   once configured, uploads to CurseForge.
+- Right-click a totem in the movable totem bar to cancel it (with a tooltip). Each element now keeps a fixed place
+  in that bar so the click targets line up during combat.
 
 ### Fixed
 - Totem bar showed empty black squares for totems that had expired or been destroyed.

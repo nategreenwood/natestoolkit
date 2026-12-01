@@ -8,6 +8,7 @@
 --     interrupted may be hidden too; SetAlphaFromBoolean lets the client decide visibility.
 --   * Combo points under your target's plate (rogues, druids).
 --   * Totem timers: your four totems with countdowns, in a movable bar or above your target's plate.
+--     Right-click a totem in the movable bar to cancel it (secure "destroytotem" buttons).
 -- Works alongside nameplate addons: everything hangs on Blizzard's nameplate frame with adjustable offsets.
 
 local _, ns = ...
@@ -24,7 +25,7 @@ NP.DEFAULTS = {
     execute = { enabled = true },
     interrupt = { enabled = true },
     combo = { enabled = true },
-    totems = { enabled = true, where = "frame", size = 28 },
+    totems = { enabled = true, where = "frame", size = 28, click = true },
 }
 
 local plates = {}      -- unit token -> decor
@@ -388,10 +389,68 @@ local function TotemsWanted()
     return Cfg().enabled and s.enabled and PlayerClass() == "SHAMAN" and type(GetTotemInfo) == "function"
 end
 
+-- Right-click to cancel. Destroying a totem is protected, so it goes through secure buttons using the
+-- client's "destroytotem" action. Secure buttons can't be shown, hidden or moved in combat, so they sit
+-- in their own bar over the movable totem bar (whose totems keep fixed places), positioned against
+-- UIParent rather than the anchor so dragging the anchor never touches them.
+local clickBar = CreateFrame("Frame", "NatesToolkitTotemClicks", UIParent)
+clickBar:SetSize(1, 1)
+clickBar:SetFrameStrata("MEDIUM")
+clickBar.buttons = {}
+for i, slot in ipairs(TOTEM_ORDER) do
+    local b = CreateFrame("Button", nil, clickBar, "SecureActionButtonTemplate")
+    b:RegisterForClicks("RightButtonUp", "RightButtonDown")
+    b:SetAttribute("type2", "destroytotem")
+    b:SetAttribute("totem-slot", slot)
+    b.place = i - 1
+    b:SetScript("OnEnter", function(self)
+        if not GameTooltip.SetTotem then return end
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        local ok = pcall(GameTooltip.SetTotem, GameTooltip, slot)
+        if ok and GameTooltip:NumLines() > 0 then
+            GameTooltip:AddLine("Right-click to cancel", 0.6, 0.8, 1)
+            GameTooltip:Show()
+        else
+            GameTooltip:Hide()
+        end
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    clickBar.buttons[i] = b
+end
+clickBar:Hide()
+
+local function ClicksWanted()
+    local s = Cfg().totems
+    return TotemsWanted() and s.where == "frame" and s.click and ns.db.general.locked
+end
+
+-- Out of combat only. `all` shows every slot (done as combat starts, so a totem dropped mid-fight can
+-- still be cancelled); otherwise only slots with a totem take the mouse.
+local function PlaceClicks(all)
+    if InCombatLockdown() then return end
+    if not (ns.db and ClicksWanted()) then clickBar:Hide() return end
+    local size = Cfg().totems.size
+    local x, y = totemAnchor:GetCenter()
+    if not x then clickBar:Hide() return end
+    clickBar:ClearAllPoints()
+    clickBar:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+    clickBar:SetSize(4 * (size + 3) - 3, size)
+    for _, b in ipairs(clickBar.buttons) do
+        b:SetSize(size, size)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", clickBar, "LEFT", b.place * (size + 3), 0)
+        local f = totemBar.slots[b:GetAttribute("totem-slot")]
+        b:SetShown(all or f:IsShown())
+    end
+    clickBar:Show()
+end
+NP.PlaceClicks = PlaceClicks
+totemAnchor:HookScript("OnDragStop", function() PlaceClicks() end)
+
 function NP.UpdateTotems()
     if not ns.db then return end
     local s = Cfg().totems
-    if not TotemsWanted() then totemBar:Hide() return end
+    if not TotemsWanted() then totemBar:Hide() PlaceClicks() return end
     local size = s.size
     local parent, point, rel, relPoint, x, y
     if s.where == "plate" then
@@ -443,11 +502,17 @@ function NP.UpdateTotems()
             f:Hide()
         end
     end
-    -- lay out the visible ones in a row
+    -- Movable bar: each element keeps its place, so the right-click buttons line up even in combat.
+    -- Above the plate: the visible ones in a row.
+    local fixed = parent == totemAnchor
     local i = 0
-    for _, slot in ipairs(TOTEM_ORDER) do
+    for n, slot in ipairs(TOTEM_ORDER) do
         local f = totemBar.slots[slot]
-        if f:IsShown() then
+        if fixed then
+            f:ClearAllPoints()
+            f:SetPoint("LEFT", totemBar, "LEFT", (n - 1) * (size + 3), 0)
+            i = n
+        elseif f:IsShown() then
             f:ClearAllPoints()
             f:SetPoint("LEFT", totemBar, "LEFT", i * (size + 3), 0)
             i = i + 1
@@ -455,6 +520,7 @@ function NP.UpdateTotems()
     end
     totemBar:SetSize(math.max(1, i * (size + 3) - 3), size)
     totemBar:SetShown(shown > 0)
+    PlaceClicks()
 end
 
 -- countdown text (when the totem times are readable)
@@ -523,7 +589,7 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
     "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
-    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "SPELLS_CHANGED" }) do
+    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 
@@ -557,6 +623,11 @@ ev:SetScript("OnEvent", function(_, event, unit)
             end
         elseif event == "PLAYER_TOTEM_UPDATE" then
             NP.UpdateTotems()
+        elseif event == "PLAYER_REGEN_DISABLED" then
+            -- the last moment secure buttons can change: open every slot for the fight
+            PlaceClicks(true)
+        elseif event == "PLAYER_REGEN_ENABLED" then
+            PlaceClicks()
         elseif event == "UNIT_FACTION" then
             local d = plates[unit]
             if d then UpdatePlate(d) end

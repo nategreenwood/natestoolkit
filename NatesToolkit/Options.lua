@@ -627,6 +627,9 @@ do
     Radio(page, 344, -288, "In a movable bar", tot, "where", "frame")
     Radio(page, 344, -312, "Above my target's nameplate", tot, "where", "plate")
     Slider(page, 344, -340, "Totem icon size", tot, "size", 16, 48, 1, function(v) return v .. " px" end)
+    Checkbox(page, 340, -388, "Right-click a totem to cancel it", tot, "click",
+        "Works in the movable bar while positions are locked. The bar above your target's nameplate only shows timers, " ..
+        "because the game doesn't let addons move clickable buttons during a fight.")
 
     Text(page, "GameFontNormal", 16, -300, "Position on the plate")
     Slider(page, 20, -320, "Horizontal offset", np, "offsetX", -60, 60, 1)
