@@ -204,23 +204,37 @@ local function HealthColorCurve()
     return healthCurve or nil
 end
 
-local function ReactionColor(unit)
+-- Deeper reaction colors for health bars (Blizzard's are light, e.g. a salmon red for hostile).
+-- Name texts keep Blizzard's lighter ones so they stay readable on top of the bars.
+local BAR_REACTION = {
+    [1] = { 0.55, 0.05, 0.05 }, -- hated
+    [2] = { 0.55, 0.05, 0.05 }, -- hostile
+    [3] = { 0.70, 0.25, 0.04 }, -- unfriendly
+    [4] = { 0.78, 0.66, 0.08 }, -- neutral
+    [5] = { 0.10, 0.52, 0.14 }, -- friendly
+    [6] = { 0.10, 0.52, 0.14 },
+    [7] = { 0.10, 0.52, 0.14 },
+    [8] = { 0.10, 0.52, 0.14 },
+}
+
+local function ReactionColor(unit, forBar)
     if C.Ask(UnitIsTapDenied, unit) == true then return 0.5, 0.5, 0.5 end
     local ok, reaction = pcall(UnitReaction, unit, "player")
     reaction = ok and Plain(reaction)
+    if forBar and reaction and BAR_REACTION[reaction] then return unpack(BAR_REACTION[reaction]) end
     local c = reaction and FACTION_BAR_COLORS and FACTION_BAR_COLORS[reaction]
     if c then return c.r, c.g, c.b end
     return 0.8, 0.8, 0.2
 end
 
-local function ClassColor(unit)
+local function ClassColor(unit, forBar)
     if C.Ask(UnitIsPlayer, unit) == true then
         local ok, _, class = pcall(UnitClass, unit)
         class = ok and Plain(class)
         local c = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
         if c then return c.r, c.g, c.b end
     end
-    return ReactionColor(unit)
+    return ReactionColor(unit, forBar)
 end
 
 local function ColorBar(bar, texKey, r, g, b)
@@ -779,7 +793,7 @@ function UF.UpdatePower(fr)
     if ps.colorMode == "custom" then
         ColorBar(fr.power, ps.texture, ps.color.r, ps.color.g, ps.color.b)
     elseif ps.colorMode == "class" then
-        ColorBar(fr.power, ps.texture, ClassColor(u))
+        ColorBar(fr.power, ps.texture, ClassColor(u, true))
     else
         local c = (ptoken and PowerBarColor and PowerBarColor[ptoken]) or (ptype and PowerBarColor and PowerBarColor[ptype])
         if c then ColorBar(fr.power, ps.texture, c.r, c.g, c.b) else ColorBar(fr.power, ps.texture, 0.2, 0.4, 1) end
@@ -857,8 +871,8 @@ end
 function UF.UpdateColors(fr)
     local s, u = fr.cfg, DataUnit(fr)
     local hs = s.health
-    if hs.colorMode == "class" then ColorBar(fr.health, hs.texture, ClassColor(u))
-    elseif hs.colorMode == "reaction" then ColorBar(fr.health, hs.texture, ReactionColor(u))
+    if hs.colorMode == "class" then ColorBar(fr.health, hs.texture, ClassColor(u, true))
+    elseif hs.colorMode == "reaction" then ColorBar(fr.health, hs.texture, ReactionColor(u, true))
     elseif hs.colorMode == "custom" then ColorBar(fr.health, hs.texture, hs.color.r, hs.color.g, hs.color.b) end
 end
 

@@ -13,6 +13,10 @@ becomes the release notes on GitHub and CurseForge.
 - Right-click a totem in the movable totem bar to cancel it (with a tooltip). Each element now keeps a fixed place
   in that bar so the click targets line up during combat.
 
+### Changed
+- Unit frame health bars use deeper reaction colors (hostile is now a dark red instead of salmon); name texts keep
+  the lighter colors.
+
 ### Fixed
 - Totem bar showed empty black squares for totems that had expired or been destroyed.
 - "Cannot assign script handler for 'OnShow' (blocked by secret aspects)" error from the buff reminder display.
