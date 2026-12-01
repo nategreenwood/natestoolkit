@@ -9,8 +9,8 @@
 -- is up and hides it when the buff is gone. Nate's Toolkit never reads the hidden data; it only notices the
 -- frame appearing and disappearing (OnShow / OnHide of a frame of its own inside it) and uses that to
 -- know "up" or "gone". The same frame also paints the live buff (timer, charges) when "show buffs that are
--- up" is on. If a client doesn't report those show/hide events, the reminder falls back to drawing its red
--- look underneath the native icon, so a buff that drops still shows.
+-- up" is on. Whether that watch works is tracked per reminder (f.watching); a reminder without it falls
+-- back to drawing its red look underneath the native icon, so a buff that drops in a fight always shows.
 
 local _, ns = ...
 local C = ns.C
@@ -317,14 +317,16 @@ local function CoverInit(size, key)
             sentinel:SetSize(1, 1)
             sentinel:SetScript("OnShow", function() Seen(key, true) end)
             sentinel:SetScript("OnHide", function() Seen(key, false) end)
+            local f = slots[key]
             local moved = pcall(sentinel.SetParent, sentinel, btn)
             if moved then
+                if f then f.watching = true end
                 pcall(sentinel.SetPoint, sentinel, "CENTER", btn, "CENTER")
-                pcall(sentinel.Show, sentinel)
-                local okShown, shown = pcall(btn.IsShown, btn)
-                if okShown and not C.IsSecret(shown) then seen[key] = shown and true or false end
+                pcall(sentinel.Show, sentinel) -- fires OnShow: the buff is up
             else
-                -- can't watch this one: fall back to reading buffs out of combat
+                -- can't watch this one: in combat it shows its red look under the native icon instead
+                if f then f.watching = false end
+                R.watchBlocked = true
                 sentinel:SetScript("OnShow", nil)
                 sentinel:SetScript("OnHide", nil)
             end
@@ -359,6 +361,7 @@ local function BuildCover(f)
         f.retired = nil
     end
     seen[key] = nil
+    f.watching = nil -- set once the new container's frame has its sentinel
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, coverHost, "CustomAuraContainerTemplate")
     if not ok or type(c) ~= "table" then return end
     local built, err = pcall(function()
@@ -455,10 +458,19 @@ local function UpdateSlot(f, buffs, rd)
         f.expiresAt = (info and info.remaining) and (GetTime() + info.remaining) or nil
         if info and info.duration then f.lastDuration = info.duration end
     else
-        -- In combat: trust the native frame's show/hide if it reports, otherwise carry the last known
-        -- state forward (up until it times out, or until you recast it).
-        if R.sentinelWorks and f.coverable and seen[alert.key] ~= nil then
+        -- In combat, buffs can't be read. In order of trust:
+        --  1. this reminder's own sentinel reports the native frame coming and going: use it;
+        --  2. it has a native frame but no working sentinel: show the red look underneath the native
+        --     icon, which covers it while the buff is up and uncovers it the moment the buff goes;
+        --  3. no native frame (spell ID not learned yet): carry the last known state forward (up until it
+        --     times out or you recast it). Buffs that lose charges (Lightning Shield) can't be followed here.
+        if f.coverable and f.watching and seen[alert.key] ~= nil then
             present = seen[alert.key]
+        elseif f.coverable then
+            SetState(f, "combat")
+            f:Show()
+            SetGlow(alert, false)
+            return
         else
             present = f.assumed
             if present == true and f.expiresAt and GetTime() > f.expiresAt then present = false end
@@ -602,8 +614,10 @@ end
 function R.StatusLines()
     local lines = {}
     local rd = RD()
-    lines[#lines + 1] = string.format("reminders: %s, in-combat watch %s, %d shown",
-        rd.enabled and "on" or "off", R.sentinelWorks and "working" or "not confirmed yet", #order)
+    lines[#lines + 1] = string.format("reminders: %s, in-combat watch %s, %d in use",
+        rd.enabled and "on" or "off",
+        R.watchBlocked and "|cffffaa00blocked on some (they show under the live icon in combat)|r"
+            or (R.sentinelWorks and "working" or "not confirmed yet"), #order)
     for _, alert in ipairs(ns.alerts) do
         if alert.reminder then
             local why
@@ -617,7 +631,15 @@ function R.StatusLines()
                     local p = WeaponEnchant(alert.slot)
                     why = why .. ", enchant " .. (p == nil and "unreadable" or (p and "on" or "off"))
                 elseif f then
-                    why = why .. (f.coverable and ", native watch" or ", |cffffaa00no spell ID yet|r")
+                    if not f.coverable then
+                        why = why .. ", |cffffaa00no spell ID yet (cast it once out of combat)|r"
+                    elseif f.watching == true then
+                        why = why .. ", in-combat watch working"
+                    elseif f.watching == false then
+                        why = why .. ", |cffffaa00watch blocked: shows under the live icon in combat|r"
+                    else
+                        why = why .. ", watch starts once the buff is up"
+                    end
                 end
             end
             lines[#lines + 1] = "  " .. alert.name .. ": " .. why

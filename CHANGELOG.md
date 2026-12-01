@@ -20,6 +20,9 @@ becomes the release notes on GitHub and CurseForge.
 ### Fixed
 - Totem bar showed empty black squares for totems that had expired or been destroyed.
 - "Cannot assign script handler for 'OnShow' (blocked by secret aspects)" error from the buff reminder display.
+- Buff reminders could stay hidden in combat after the buff dropped (for example Lightning Shield running out of
+  charges): the in-combat watch is now tracked per reminder, and a reminder that isn't watched shows its red look
+  under the live buff icon instead of assuming the buff is still up. `/ntk status` shows the watch per reminder.
 
 ## [2.1.0] - 2026-11-30
 
