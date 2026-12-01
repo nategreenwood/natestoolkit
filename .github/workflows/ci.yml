@@ -36,7 +36,7 @@ jobs:
         run: ./build.ps1
 
       - name: Keep the test build
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: NatesToolkit-test-build
           path: dist/*.zip
