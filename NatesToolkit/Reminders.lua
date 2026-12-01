@@ -308,15 +308,26 @@ local function CoverInit(size, key)
                 count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
                 pcall(btn.SetApplicationCount, btn, count, {})
             end
-            -- our own frame inside the native one: its show/hide tells us the buff came or went
-            local sentinel = CreateFrame("Frame", nil, btn)
+            btn.sbDone = true -- the look is done; never build it twice even if the sentinel below fails
+            -- our own frame inside the native one: its show/hide tells us the buff came or went.
+            -- The client won't let scripts be set on frames inside a native aura button ("blocked by
+            -- secret aspects"), so give it its scripts first, while it's ours, then move it inside.
+            local sentinel = CreateFrame("Frame", nil, coverHost)
+            sentinel:Hide()
             sentinel:SetSize(1, 1)
-            sentinel:SetPoint("CENTER", btn, "CENTER")
             sentinel:SetScript("OnShow", function() Seen(key, true) end)
             sentinel:SetScript("OnHide", function() Seen(key, false) end)
-            local okShown, shown = pcall(btn.IsShown, btn)
-            if okShown and not C.IsSecret(shown) then seen[key] = shown and true or false end
-            btn.sbDone = true
+            local moved = pcall(sentinel.SetParent, sentinel, btn)
+            if moved then
+                pcall(sentinel.SetPoint, sentinel, "CENTER", btn, "CENTER")
+                pcall(sentinel.Show, sentinel)
+                local okShown, shown = pcall(btn.IsShown, btn)
+                if okShown and not C.IsSecret(shown) then seen[key] = shown and true or false end
+            else
+                -- can't watch this one: fall back to reading buffs out of combat
+                sentinel:SetScript("OnShow", nil)
+                sentinel:SetScript("OnHide", nil)
+            end
         end)
         if not ok then Report("reminder display", err) end
     end

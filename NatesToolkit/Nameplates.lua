@@ -417,9 +417,21 @@ function NP.UpdateTotems()
     local shown = 0
     for _, slot in ipairs(TOTEM_ORDER) do
         local f = totemBar.slots[slot]
-        local ok, have, _, start, duration, icon = pcall(GetTotemInfo, slot)
+        local ok, have, name, start, duration, icon = pcall(GetTotemInfo, slot)
         f:SetSize(size, size)
-        if ok and (C.IsSecret(have) or have) then
+        -- The client keeps reporting a slot as "have totem" after the totem expires or is destroyed,
+        -- with no name, icon or duration, so check those too (like Blizzard's own totem frame does).
+        local present
+        if not ok or (not C.IsSecret(have) and not have) then
+            present = false
+        elseif C.IsSecret(have) or C.IsSecret(name) or C.IsSecret(duration) or C.IsSecret(icon) then
+            present = "hidden" -- can't check: draw the icon only, so an empty slot shows nothing
+        else
+            present = type(duration) == "number" and duration > 0 and icon ~= nil and icon ~= "" and icon ~= 0
+                and name ~= "" and (type(start) ~= "number" or start + duration > GetTime())
+        end
+        if present then
+            f.bg:SetShown(present == true)
             pcall(f.icon.SetTexture, f.icon, icon)
             local okCd = pcall(f.cd.SetCooldown, f.cd, start, duration)
             if not okCd then f.cd:Clear() end
@@ -459,7 +471,10 @@ totemBar:SetScript("OnUpdate", function(_, elapsed)
             if left > 0 then
                 f.time:SetText(left >= 60 and (math.floor(left / 60 + 0.5) .. "m") or math.floor(left + 0.5))
             else
+                -- ran out: drop it now rather than waiting for the client's totem event
                 f.time:SetText("")
+                f.start, f.duration = nil, nil
+                pcall(NP.UpdateTotems)
             end
         else
             f.time:SetText("")

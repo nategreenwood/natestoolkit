@@ -11,6 +11,10 @@ becomes the release notes on GitHub and CurseForge.
 - Automated releases (CD): pushing a `v*` tag builds the zip, creates the GitHub release from this changelog and,
   once configured, uploads to CurseForge.
 
+### Fixed
+- Totem bar showed empty black squares for totems that had expired or been destroyed.
+- "Cannot assign script handler for 'OnShow' (blocked by secret aspects)" error from the buff reminder display.
+
 ## [2.1.0] - 2026-11-30
 
 ### Added
