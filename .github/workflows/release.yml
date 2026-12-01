@@ -1,0 +1,90 @@
+# CD: publishes a release when you push a version tag.
+#
+#   1. Set "## Version: 2.2.0" in NatesToolkit/NatesToolkit.toc and add a "## [2.2.0]" section to CHANGELOG.md
+#   2. Commit and push
+#   3. git tag v2.2.0  then  git push origin v2.2.0
+#
+# The workflow checks the tag matches the TOC version, builds the zip, creates the GitHub release with the
+# CHANGELOG section as its notes and, if a CurseForge token and project ID are set up, uploads it to CurseForge.
+# A version with a dash (2.2.0-beta.1) becomes a GitHub pre-release and a CurseForge beta.
+# You can also start it by hand (Actions tab > Release > Run workflow): that only builds, it publishes nothing.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write   # lets the workflow create the GitHub release
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v5
+
+      - name: Check Lua syntax
+        run: |
+          npm install --no-save --silent luaparse@0.3.1
+          node tools/check-lua.js node_modules/luaparse NatesToolkit
+
+      - name: Read the version
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path NatesToolkit/NatesToolkit.toc -Pattern '^## Version:\s*(.+)$').Matches[0].Groups[1].Value.Trim()
+          if ($env:GITHUB_REF_TYPE -eq 'tag' -and $env:GITHUB_REF_NAME -ne "v$v") {
+            throw "Tag $env:GITHUB_REF_NAME doesn't match the TOC version $v (expected v$v)"
+          }
+          $pre = if ($v -match '-') { 'true' } else { 'false' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          "prerelease=$pre" >> $env:GITHUB_OUTPUT
+          Write-Host "Version $v (pre-release: $pre)"
+
+      - name: Build the zip
+        shell: pwsh
+        run: ./build.ps1
+
+      - name: Release notes from CHANGELOG.md
+        shell: pwsh
+        run: ./tools/changelog-section.ps1 -Version ${{ steps.ver.outputs.version }} -Out release-notes.md
+
+      - name: Keep the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: NatesToolkit-${{ steps.ver.outputs.version }}
+          path: |
+            dist/*.zip
+            release-notes.md
+
+      - name: Create the GitHub release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          PRERELEASE: ${{ steps.ver.outputs.prerelease }}
+        run: |
+          flags=""
+          if [ "$PRERELEASE" = "true" ]; then flags="--prerelease"; fi
+          gh release create "$GITHUB_REF_NAME" "dist/NatesToolkit-$VERSION.zip" \
+            --title "Nate's Toolkit $VERSION" --notes-file release-notes.md --verify-tag $flags
+
+      - name: Upload to CurseForge
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if (-not $env:CF_API_TOKEN) {
+            Write-Host "::notice::No CF_API_TOKEN secret yet - skipped the CurseForge upload."
+            exit 0
+          }
+          if (-not (Select-String -Path NatesToolkit/NatesToolkit.toc -Pattern '^## X-Curse-Project-ID:\s*\d+' -Quiet)) {
+            Write-Host "::notice::No '## X-Curse-Project-ID:' in the TOC yet - skipped the CurseForge upload."
+            exit 0
+          }
+          $type = if ('${{ steps.ver.outputs.prerelease }}' -eq 'true') { 'beta' } else { 'release' }
+          ./curseforge/publish.ps1 -Changelog release-notes.md -ReleaseType $type

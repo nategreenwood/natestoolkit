@@ -16,7 +16,8 @@ $stage = Join-Path $dist 'stage'
 if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
 New-Item -ItemType Directory -Force $stage | Out-Null
 Copy-Item $addon (Join-Path $stage 'NatesToolkit') -Recurse
-Copy-Item (Join-Path $root 'LICENSE') (Join-Path $stage 'NatesToolkit\LICENSE.txt')
+# Join-Path with separate parts (not 'a\b') so this also runs on Linux build machines (CI)
+Copy-Item (Join-Path $root 'LICENSE') (Join-Path (Join-Path $stage 'NatesToolkit') 'LICENSE.txt')
 
 Compress-Archive -Path (Join-Path $stage 'NatesToolkit') -DestinationPath $zip
 Remove-Item $stage -Recurse -Force

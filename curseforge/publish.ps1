@@ -25,7 +25,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $api = 'https://wow.curseforge.com/api'
 $root = Split-Path $PSScriptRoot -Parent
-$toc = Join-Path $root 'NatesToolkit\NatesToolkit.toc'
+$toc = Join-Path (Join-Path $root 'NatesToolkit') 'NatesToolkit.toc'  # portable: also runs in CI on Linux
 
 if (-not $Token) { throw "No API token. Set the CF_API_TOKEN environment variable (see the top of this script)." }
 $headers = @{ 'X-Api-Token' = $Token }
@@ -46,7 +46,7 @@ $version = [regex]::Match($tocText, '(?m)^## Version:\s*(.+?)\s*$').Groups[1].Va
 if (-not $ProjectId) { $ProjectId = [regex]::Match($tocText, '(?m)^## X-Curse-Project-ID:\s*(\d+)').Groups[1].Value }
 if (-not $ProjectId) { throw "No project ID. Add '## X-Curse-Project-ID: <id>' to NatesToolkit.toc or pass -ProjectId." }
 
-$zip = Join-Path $root "dist\NatesToolkit-$version.zip"
+$zip = Join-Path (Join-Path $root 'dist') "NatesToolkit-$version.zip"
 if (-not (Test-Path $zip)) { & (Join-Path $root 'build.ps1') }
 
 $matchTypes = $types | Where-Object { $_.slug -match $VersionMatch -or $_.name -match $VersionMatch }
@@ -57,9 +57,10 @@ if (-not $gameVersion) { throw "No game versions found for '$VersionMatch'." }
 if ($Changelog) {
     $notes = Get-Content $Changelog -Raw
 } else {
-    $gh = 'C:\Program Files\GitHub CLI\gh.exe'
+    $gh = (Get-Command gh -ErrorAction SilentlyContinue).Source
+    if (-not $gh) { $gh = 'C:\Program Files\GitHub CLI\gh.exe' }
     $notes = $null
-    if (Test-Path $gh) {
+    if ($gh -and (Test-Path $gh)) {
         try { $notes = & $gh release view "v$version" --repo nategreenwood/natestoolkit --json body --jq .body 2>$null } catch {}
     }
     if (-not $notes) { $notes = "Nate's Toolkit $version" }

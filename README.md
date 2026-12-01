@@ -127,11 +127,52 @@ There are three quick styles: Modern, Minimal and Classic. Each part and each fr
 
 The frames work in combat even though WoW Forever hides health and power from addons. The bars fill natively, the numbers are formatted by the game itself, and "color by health" uses a color curve the game evaluates.
 
-## Publishing
+## Releasing (automated)
 
-- **Zip:** `.\build.ps1` creates `dist\NatesToolkit-<version>.zip`.
-- **GitHub release:** `gh release create v<version> .\dist\NatesToolkit-<version>.zip`
-- **CurseForge:** `.\curseforge\publish.ps1` uploads the zip to the CurseForge project. The one-time setup (API token and project ID) is described at the top of the script. `curseforge\listing.md` holds the project page text, and `curseforge\logo.png` is the avatar (`make-logo.ps1` redraws it).
+GitHub Actions does the checking and publishing (see `.github/workflows/`):
+
+- **CI** (`ci.yml`) runs on every push to `master` and on every pull request. It:
+  - checks every Lua file for syntax errors
+  - checks the TOC lists every Lua file
+  - makes a test build, which you can download from the run's **Artifacts**
+
+  A red ✗ on a commit means something failed; click it to see which step.
+- **Release** (`release.yml`) runs when you push a version tag.
+
+To release a new version:
+
+1. Set `## Version: 2.2.0` in `NatesToolkit/NatesToolkit.toc`.
+2. Move the notes from `## [Unreleased]` in `CHANGELOG.md` into a new `## [2.2.0] - <date>` section.
+3. Commit and push, then tag and push the tag:
+   ```powershell
+   git tag v2.2.0
+   ```
+   ```powershell
+   git push origin v2.2.0
+   ```
+4. The workflow then:
+   - checks the tag matches the TOC version
+   - builds the zip
+   - creates the GitHub release with the changelog section as its notes
+   - uploads to CurseForge, once that's set up
+
+A version with a dash, such as `2.2.0-beta.1`, becomes a GitHub pre-release and a CurseForge beta.
+
+**One-time CurseForge setup** (skipped automatically until done):
+
+1. Put the project ID in the TOC as `## X-Curse-Project-ID: 123456`.
+2. Store your CurseForge API token as a repository secret. Run this yourself; it asks for the value without showing it:
+   ```powershell
+   gh secret set CF_API_TOKEN --repo nategreenwood/natestoolkit
+   ```
+
+**By hand** (still works):
+
+- `.\build.ps1` makes the zip.
+- `gh release create v<version> .\dist\NatesToolkit-<version>.zip` creates a GitHub release.
+- `.\curseforge\publish.ps1` uploads to CurseForge.
+
+`curseforge\listing.md` holds the project page text, and `curseforge\logo.png` is the avatar.
 
 ## License
 

@@ -1,0 +1,62 @@
+# Changelog
+
+All notable changes to Nate's Toolkit (formerly SpellBeacon). Versions follow [semantic versioning](https://semver.org):
+MAJOR for breaking changes, MINOR for new features, PATCH for fixes. When you release, the matching section below
+becomes the release notes on GitHub and CurseForge.
+
+## [Unreleased]
+
+### Added
+- Automated checks (CI) on every push and pull request: Lua syntax check and a test build.
+- Automated releases (CD): pushing a `v*` tag builds the zip, creates the GitHub release from this changelog and,
+  once configured, uploads to CurseForge.
+
+## [2.1.0] - 2026-11-30
+
+### Added
+- Nameplate tracking: your debuffs with timers on enemy plates (all yours or your class's key debuffs), a red skull in
+  execute range, the cast icon on interruptible casts, combo points under your target.
+- Totem timers for shamans, in a movable bar or above your target's nameplate.
+- Nameplates options tab.
+
+### Fixed
+- The native aura module is now loaded by the addon itself instead of relying on another addon.
+
+## [2.0.0] - 2026-11-30
+
+### Changed
+- Renamed SpellBeacon to **Nate's Toolkit**: folder `NatesToolkit`, saved variables `NatesToolkitDB`, slash `/ntk`
+  (`/beacon` and `/aa` still work). `install.ps1` migrates SpellBeacon settings.
+
+## [1.3.0] - 2026-11-30
+
+### Added
+- Unit frames: incoming heals and absorb shields on the health bar, floating damage/heal/miss numbers.
+
+## [1.2.1] - 2026-11-30
+
+### Fixed
+- Unit frames can be moved (drag in the editor, Alt+drag outside it) and resized (mouse wheel, corner grip).
+
+## [1.2.0] - 2026-11-30
+
+### Added
+- Player and target unit frames with a click-and-drag (WYSIWYG) editor and Modern/Minimal/Classic styles.
+
+## [1.1.1] - 2026-11-30
+
+### Fixed
+- Buff reminders and their preview didn't show ("Font not set"); errors are now reported in chat.
+
+### Added
+- Remove buttons for alerts you added, `/beacon custom` and `/beacon remove`.
+
+## [1.1.0] - 2026-11-29
+
+### Added
+- Buff reminder HUD with defaults for every class.
+
+## [1.0.0] - 2026-11-29
+
+### Added
+- First release as SpellBeacon: proc, reactive and execute alerts, button glows, overlay art, attack indicator.

@@ -1,2 +1,10 @@
 # build output (attach release zips to GitHub releases instead)
 dist/
+
+# tools installed for checks (npm install --no-save luaparse)
+node_modules/
+package.json
+package-lock.json
+
+# release notes extracted by CI
+release-notes.md
