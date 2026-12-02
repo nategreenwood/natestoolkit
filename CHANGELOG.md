@@ -13,6 +13,9 @@ becomes the release notes on GitHub and CurseForge.
 - Time left shown on each totem in the totem bar (also in combat), red for the last 5 seconds.
 - Buff Reminders option for buffs the game won't let Nate's Toolkit track in combat: show the live buff over the
   reminder, or hide it until the fight ends. Watch diagnostics are kept in the saved variables.
+- Buff reminders in combat can now show **only while the buff is missing**, without the live buff icon: the
+  reminder's in-combat look is clipped by the native aura container, which the client sizes to its contents. It's
+  checked out of combat first and used only once verified (`/ntk status` shows the check).
 - Right-click a totem in the movable totem bar to cancel it (with a tooltip). Each element now keeps a fixed place
   in that bar so the click targets line up during combat.
 

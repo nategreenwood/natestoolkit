@@ -135,53 +135,76 @@ local function FormatTime(s)
     return string.format("%d:%02d", math.floor(s / 60), math.floor(s % 60))
 end
 
-local function NewSlot()
-    local f = CreateFrame("Frame", nil, R.anchor)
-    f:Hide()
+-- The reminder's look (background, icon, red pulse, edges, MISSING) drawn on `host`.
+local function BuildLook(host, t)
+    t.bg = host:CreateTexture(nil, "BACKGROUND")
+    t.bg:SetAllPoints()
+    t.bg:SetColorTexture(0, 0, 0, 0.7)
 
-    f.bg = f:CreateTexture(nil, "BACKGROUND")
-    f.bg:SetAllPoints()
-    f.bg:SetColorTexture(0, 0, 0, 0.7)
+    t.icon = host:CreateTexture(nil, "ARTWORK")
+    t.icon:SetPoint("TOPLEFT", 1, -1)
+    t.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+    t.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
 
-    f.icon = f:CreateTexture(nil, "ARTWORK")
-    f.icon:SetPoint("TOPLEFT", 1, -1)
-    f.icon:SetPoint("BOTTOMRIGHT", -1, 1)
-    f.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-    f.cd = CreateFrame("Cooldown", nil, f, "CooldownFrameTemplate")
-    f.cd:SetAllPoints(f.icon)
-    f.cd:SetReverse(true)
-    f.cd:SetDrawEdge(false)
-    f.cd:Hide()
-
-    f.red = f:CreateTexture(nil, "OVERLAY", nil, 1)
-    f.red:SetAllPoints(f.icon)
-    f.red:SetColorTexture(1, 0.05, 0.05, 0.45)
-    f.red:SetBlendMode("ADD")
+    t.red = host:CreateTexture(nil, "OVERLAY", nil, 1)
+    t.red:SetAllPoints(t.icon)
+    t.red:SetColorTexture(1, 0.05, 0.05, 0.45)
+    t.red:SetBlendMode("ADD")
     pcall(function()
-        local ag = f.red:CreateAnimationGroup()
+        local ag = t.red:CreateAnimationGroup()
         ag:SetLooping("BOUNCE")
         local a = ag:CreateAnimation("Alpha")
         a:SetFromAlpha(1); a:SetToAlpha(0.2); a:SetDuration(0.6); a:SetSmoothing("IN_OUT")
-        f.redPulse = ag
+        t.redPulse = ag
     end)
 
-    f.edges = {}
-    for i = 1, 4 do f.edges[i] = f:CreateTexture(nil, "OVERLAY", nil, 2) end
-    local e = f.edges
+    t.edges = {}
+    for i = 1, 4 do t.edges[i] = host:CreateTexture(nil, "OVERLAY", nil, 2) end
+    local e = t.edges
     e[1]:SetPoint("TOPLEFT"); e[1]:SetPoint("TOPRIGHT"); e[1]:SetHeight(2)
     e[2]:SetPoint("BOTTOMLEFT"); e[2]:SetPoint("BOTTOMRIGHT"); e[2]:SetHeight(2)
     e[3]:SetPoint("TOPLEFT"); e[3]:SetPoint("BOTTOMLEFT"); e[3]:SetWidth(2)
     e[4]:SetPoint("TOPRIGHT"); e[4]:SetPoint("BOTTOMRIGHT"); e[4]:SetWidth(2)
 
     -- font strings get a template so they have a font before any SetText (modern clients error otherwise)
-    f.missing = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    f.missing:SetPoint("CENTER", 0, 0)
-    f.missing:SetTextColor(1, 1, 1)
-    f.missing:SetText("MISSING")
+    t.missing = host:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    t.missing:SetPoint("CENTER", 0, 0)
+    t.missing:SetTextColor(1, 1, 1)
+    t.missing:SetText("MISSING")
+    return t
+end
 
-    f.count = f:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+local function NewSlot()
+    local f = CreateFrame("Frame", nil, R.anchor)
+    f:Hide()
+
+    -- the normal look
+    f.body = CreateFrame("Frame", nil, f)
+    f.body:SetAllPoints()
+    BuildLook(f.body, f)
+
+    f.cd = CreateFrame("Cooldown", nil, f.body, "CooldownFrameTemplate")
+    f.cd:SetAllPoints(f.icon)
+    f.cd:SetReverse(true)
+    f.cd:SetDrawEdge(false)
+    f.cd:Hide()
+
+    f.count = f.body:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
     f.count:SetPoint("BOTTOMRIGHT", -2, 2)
+
+    -- The in-combat look. It sits in a clipping frame the size of the slot, anchored to the right edge of
+    -- the native container watching this buff. The client sizes that container to its contents: one icon
+    -- wide while the buff is up, which pushes this look out of the clip (invisible); about zero when the
+    -- buff is gone, which brings it into view. No hidden value is ever read.
+    f.clip = CreateFrame("Frame", nil, f)
+    f.clip:SetAllPoints()
+    f.clip:SetClipsChildren(true)
+    f.track = CreateFrame("Frame", nil, f.clip)
+    f.track:SetPoint("TOPLEFT", f, "TOPLEFT")
+    f.track:Hide()
+    f.track.look = BuildLook(f.track, {})
+    for _, e in ipairs(f.track.look.edges) do e:SetColorTexture(1, 0.1, 0.1, 1) end
+    f.track.look.icon:SetDesaturated(true)
 
     f.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     f.label:SetPoint("TOP", f, "BOTTOM", 0, -2)
@@ -193,8 +216,10 @@ local function StyleSlot(f)
     local rd = RD()
     local size = rd.size
     f:SetSize(size, size)
+    f.track:SetSize(size, size)
     local font = GameFontNormal:GetFont()
     f.missing:SetFont(font, math.max(7, math.floor(size * 0.2)), "OUTLINE")
+    f.track.look.missing:SetFont(font, math.max(7, math.floor(size * 0.2)), "OUTLINE")
     f.label:SetFont(font, math.max(8, math.floor(size * 0.24)), "OUTLINE")
     f.label:SetWidth(size + rd.spacing + 24)
 end
@@ -211,6 +236,9 @@ end
 local function SetState(f, state, info)
     local rd = RD()
     local alert = f.alert
+    f.body:Show()
+    f.track:Hide()
+    if f.track.look.redPulse then f.track.look.redPulse:Stop() end
     local missingLook = (state == "missing" or state == "combat")
     f.icon:SetTexture((info and info.icon) or SpellIconFor(alert))
     f.icon:SetDesaturated(state == "missing")
@@ -245,6 +273,19 @@ local function SetState(f, state, info)
     -- the native icon is only meant to be seen while the buff is up (or when we can't tell)
     SetCoverAlpha(f, (state == "present" or state == "expiring" or state == "combat") and 1 or 0)
     f.state = state
+end
+
+-- In combat: the clipped look that the native container's size shows or hides (see NewSlot).
+local function SetTracked(f)
+    if f.state ~= "tracked" then
+        f.track.look.icon:SetTexture(SpellIconFor(f.alert))
+        f.body:Hide()
+        f.label:Hide() -- it isn't clipped, so it would show while the buff is up
+        f.track:Show()
+        if f.track.look.redPulse then f.track.look.redPulse:Play() end
+        SetCoverAlpha(f, 0)
+    end
+    f.state = "tracked"
 end
 
 ---------------------------------------------------------------------------
@@ -381,7 +422,7 @@ local function BuildCover(f)
         c:Hide()
         c:ClearAllPoints()
         c:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-        c:SetSize(size, size)
+        c:SetSize(1, 1) -- provisional; the client sizes it to its contents on every layout pass
         local okL, level = pcall(f.GetFrameLevel, f)
         if okL and not C.IsSecret(level) and type(level) == "number" then c:SetFrameLevel(level + 10) end
         if c.SetMouseClickEnabled then pcall(c.SetMouseClickEnabled, c, false) end
@@ -391,7 +432,8 @@ local function BuildCover(f)
         c:AddAuraGroup("spellbeaconreminder", "HELPFUL", {
             maxFrameCount = 1,
             initializeFrame = CoverInit(size, key),
-            layout = { elementWidth = size, elementHeight = size, elementSpacing = 0, lineSpacing = 0,
+            -- 2 px wider than the slot, so a buff that's up pushes the in-combat look fully out of view
+            layout = { elementWidth = size + 2, elementHeight = size, elementSpacing = 0, lineSpacing = 0,
                 groupSpacing = 0, elementSpacingX = 0, elementSpacingY = 0, gapX = 0 },
             candidateFilters = { includeSpellIDs = set },
         })
@@ -405,7 +447,60 @@ local function BuildCover(f)
         return
     end
     f.cover, f.coverSig, f.coverable = c, sig, true
+    -- the in-combat look rides the container's right edge
+    f.track:ClearAllPoints()
+    local okA, errA = pcall(f.track.SetPoint, f.track, "TOPLEFT", c, "TOPRIGHT", 0, 0)
+    f.trackAnchored = okA
+    if not okA then
+        f.track:SetPoint("TOPLEFT", f, "TOPLEFT")
+        R.Diag(key, "trackAnchor", "blocked: " .. tostring(errA))
+    end
+    f.sampleSince = nil
     pcall(c.UpdateAllAuras, c)
+end
+
+---------------------------------------------------------------------------
+-- Checking the container-size trick out of combat
+---------------------------------------------------------------------------
+
+-- The trick only works if the client really sizes the container to its contents. That's checked out of
+-- combat, where buffs are readable: the container must be about one icon wide while the buff is up and
+-- about zero while it's gone. Only once both have been seen (and nothing contradicted them) is the trick
+-- used in combat. The result is kept in the saved variables, since it depends on the client, not on you.
+local function TrackStats()
+    ns.db.diag = ns.db.diag or {}
+    local t = ns.db.diag._track or { full = 0, empty = 0, bad = 0 }
+    ns.db.diag._track = t
+    return t
+end
+
+function R.TrackVerified()
+    if not ns.db then return false end
+    local t = TrackStats()
+    return t.full > 0 and t.empty > 0 and t.bad * 10 <= t.full + t.empty
+end
+
+local function SampleTrack(f, present)
+    if not (f.coverable and f.trackAnchored and f.cover) then return end
+    local now = GetTime()
+    if f.samplePresent ~= present or not f.sampleSince then
+        f.samplePresent, f.sampleSince = present, now
+        return
+    end
+    if now - f.sampleSince < 1.5 or now - (f.lastSample or 0) < 5 then return end -- settled, and not too often
+    f.lastSample = now
+    local ok, w = pcall(f.cover.GetWidth, f.cover)
+    local t = TrackStats()
+    if not ok or C.IsSecret(w) or type(w) ~= "number" then
+        t.unreadable = (t.unreadable or 0) + 1
+        return
+    end
+    local size = RD().size
+    local good
+    if present then good = w >= size * 0.95 else good = w < size * 0.2 end
+    local field = good and (present and "full" or "empty") or "bad"
+    if t[field] < 1000 then t[field] = t[field] + 1 end
+    if not good then t.lastBad = string.format("%s, width %.1f, size %d", present and "up" or "gone", w, size) end
 end
 
 ---------------------------------------------------------------------------
@@ -466,6 +561,7 @@ local function UpdateSlot(f, buffs, rd)
         info = FindBuff(alert, buffs)
         present = info ~= nil
         if f.coverable then seen[alert.key] = present end
+        SampleTrack(f, present)
         -- remember it for the fight, when buffs can't be read
         f.assumed = present
         f.expiresAt = (info and info.remaining) and (GetTime() + info.remaining) or nil
@@ -477,12 +573,20 @@ local function UpdateSlot(f, buffs, rd)
         --     icon, which covers it while the buff is up and uncovers it the moment the buff goes;
         --  3. no native frame (spell ID not learned yet): carry the last known state forward (up until it
         --     times out or you recast it). Buffs that lose charges (Lightning Shield) can't be followed here.
+        local tracked = f.coverable and f.trackAnchored and R.TrackVerified()
         local path = (f.coverable and f.watching and seen[alert.key] ~= nil) and "watched"
+            or tracked and "container size"
             or (f.coverable and rd.untracked ~= "hide") and "under live icon"
             or (f.coverable and "hidden (untracked)" or "carried forward (no spell ID)")
         if f.lastPath ~= path then f.lastPath = path; R.Diag(alert.key, "combatPath", path) end
         if f.coverable and f.watching and seen[alert.key] ~= nil then
             present = seen[alert.key]
+        elseif tracked then
+            -- shows itself exactly while the buff is missing; we never learn which, so no glow or sound
+            SetTracked(f)
+            f:Show()
+            SetGlow(alert, false)
+            return
         elseif f.coverable and rd.untracked ~= "hide" then
             SetState(f, "combat")
             f:Show()
@@ -635,6 +739,14 @@ function R.StatusLines()
         rd.enabled and "on" or "off",
         R.watchBlocked and "|cffffaa00blocked on some (they show under the live icon in combat)|r"
             or (R.sentinelWorks and "working" or "not confirmed yet"), #order)
+    local t = ns.db.diag and ns.db.diag._track
+    if R.TrackVerified() then
+        lines[#lines + 1] = "  in-combat 'missing only' display: |cff40ff40verified|r"
+    else
+        lines[#lines + 1] = string.format("  in-combat 'missing only' display: |cffffaa00checking|r (buff up %d, buff gone %d, mismatches %d)%s",
+            t and t.full or 0, t and t.empty or 0, t and t.bad or 0,
+            (t and (t.empty or 0) == 0) and " - let a tracked buff be gone for a few seconds out of combat" or "")
+    end
     for _, alert in ipairs(ns.alerts) do
         if alert.reminder then
             local why
