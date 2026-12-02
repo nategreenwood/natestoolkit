@@ -25,7 +25,7 @@ NP.DEFAULTS = {
     execute = { enabled = true },
     interrupt = { enabled = true },
     combo = { enabled = true },
-    totems = { enabled = true, where = "frame", size = 28, click = true },
+    totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
 local plates = {}      -- unit token -> decor
@@ -375,8 +375,13 @@ for i = 1, 4 do
     f.cd:SetAllPoints(f.icon)
     f.cd:SetReverse(true)
     f.cd:SetDrawEdge(false)
-    f.time = f:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
-    f.time:SetPoint("TOP", f, "BOTTOM", 0, -1)
+    if f.cd.SetHideCountdownNumbers then f.cd:SetHideCountdownNumbers(true) end -- we draw our own
+    -- time left, on the icon above the cooldown swipe
+    f.over = CreateFrame("Frame", nil, f)
+    f.over:SetAllPoints()
+    f.over:SetFrameLevel(f.cd:GetFrameLevel() + 2)
+    f.time = f.over:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+    f.time:SetPoint("CENTER", f, "CENTER", 0, 0)
     f:Hide()
     totemBar.slots[i] = f
 end
@@ -478,6 +483,9 @@ function NP.UpdateTotems()
         local f = totemBar.slots[slot]
         local ok, have, name, start, duration, icon = pcall(GetTotemInfo, slot)
         f:SetSize(size, size)
+        f.slot = slot
+        f.time:SetFont(GameFontNormal:GetFont(), math.max(9, math.floor(size * 0.4)), "OUTLINE")
+        f.time:SetShown(s.timer ~= false)
         -- The client keeps reporting a slot as "have totem" after the totem expires or is destroyed,
         -- with no name, icon or duration, so check those too (like Blizzard's own totem frame does).
         local present
@@ -523,7 +531,15 @@ function NP.UpdateTotems()
     PlaceClicks()
 end
 
--- countdown text (when the totem times are readable)
+-- Time left on each totem. Readable times are formatted here (1:45, 12, red for the last 5 seconds).
+-- When the client hides them (in combat), it's asked for the time left directly and the hidden number goes
+-- straight into the text, which the client allows; it then shows as whole seconds.
+local function TimeText(left)
+    left = math.ceil(left)
+    if left >= 60 then return string.format("%d:%02d", math.floor(left / 60), left % 60) end
+    return tostring(left)
+end
+
 local acc = 0
 totemBar:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
@@ -531,19 +547,32 @@ totemBar:SetScript("OnUpdate", function(_, elapsed)
     acc = 0
     local now = GetTime()
     for _, f in ipairs(totemBar.slots) do
-        if f:IsShown() and not C.IsSecret(f.start) and not C.IsSecret(f.duration)
-            and type(f.start) == "number" and type(f.duration) == "number" and f.duration > 0 then
-            local left = f.start + f.duration - now
-            if left > 0 then
-                f.time:SetText(left >= 60 and (math.floor(left / 60 + 0.5) .. "m") or math.floor(left + 0.5))
+        if f:IsShown() and f.time:IsShown() then
+            if not C.IsSecret(f.start) and not C.IsSecret(f.duration)
+                and type(f.start) == "number" and type(f.duration) == "number" and f.duration > 0 then
+                local left = f.start + f.duration - now
+                if left > 0 then
+                    f.time:SetText(TimeText(left))
+                    if left <= 5 then f.time:SetTextColor(1, 0.25, 0.2) else f.time:SetTextColor(1, 1, 1) end
+                else
+                    -- ran out: drop it now rather than waiting for the client's totem event
+                    f.time:SetText("")
+                    f.start, f.duration = nil, nil
+                    pcall(NP.UpdateTotems)
+                end
+            elseif GetTotemTimeLeft and f.slot then
+                f.time:SetTextColor(1, 1, 1)
+                local ok, left = pcall(GetTotemTimeLeft, f.slot)
+                local okF, text = false, nil
+                if ok and C.IsSecret(left) then
+                    okF, text = pcall(string.format, "%d", left)
+                elseif ok and type(left) == "number" and left > 0 then
+                    okF, text = true, TimeText(left)
+                end
+                if not (okF and pcall(f.time.SetText, f.time, text)) then f.time:SetText("") end
             else
-                -- ran out: drop it now rather than waiting for the client's totem event
                 f.time:SetText("")
-                f.start, f.duration = nil, nil
-                pcall(NP.UpdateTotems)
             end
-        else
-            f.time:SetText("")
         end
     end
 end)

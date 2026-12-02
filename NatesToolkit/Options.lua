@@ -532,7 +532,13 @@ do
         RefreshPage("reminders")
     end)
 
-    Text(page, "GameFontDisableSmall", 16, -352,
+    Text(page, "GameFontNormal", 16, -354, "In combat, when the game won't let a buff be tracked (/ntk status says 'watch blocked')")
+    Radio(page, 20, -374, "Show the live buff over the reminder: never misses a drop, but the icon shows while it's up",
+        rem, "untracked", "show")
+    Radio(page, 20, -398, "Hide it until the fight ends: no icon while it's up, but a drop mid-fight isn't shown",
+        rem, "untracked", "hide")
+
+    Text(page, "GameFontDisableSmall", 16, -430,
         "To move the HUD, untick Lock positions on the General tab and drag the 'Buff reminders' box.\n" ..
         "Red with MISSING = recast it. Yellow countdown = about to run out. In combat Nate's Toolkit watches the game's own\n" ..
         "buff display, so a buff that drops mid-fight (e.g. Lightning Shield's last charge) still shows. /ntk status explains\n" ..
@@ -627,7 +633,8 @@ do
     Radio(page, 344, -288, "In a movable bar", tot, "where", "frame")
     Radio(page, 344, -312, "Above my target's nameplate", tot, "where", "plate")
     Slider(page, 344, -340, "Totem icon size", tot, "size", 16, 48, 1, function(v) return v .. " px" end)
-    Checkbox(page, 340, -388, "Right-click a totem to cancel it", tot, "click",
+    Checkbox(page, 340, -386, "Show time left on each totem", tot, "timer")
+    Checkbox(page, 340, -410, "Right-click a totem to cancel it", tot, "click",
         "Works in the movable bar while positions are locked. The bar above your target's nameplate only shows timers, " ..
         "because the game doesn't let addons move clickable buttons during a fight.")
 
@@ -635,7 +642,7 @@ do
     Slider(page, 20, -320, "Horizontal offset", np, "offsetX", -60, 60, 1)
     Slider(page, 20, -370, "Vertical offset", np, "offsetY", -40, 60, 1)
 
-    Text(page, "GameFontDisableSmall", 16, -420,
+    Text(page, "GameFontDisableSmall", 16, -446,
         "To move the totem bar, untick Lock positions on the General tab and drag the 'Totem timers' box.\n" ..
         "Debuffs, execute range and interruptible casts are drawn by the game from data it hides from addons, so they work in combat.", 620)
 end

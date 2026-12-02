@@ -270,8 +270,20 @@ local function QueueUpdate()
     end)
 end
 
+-- What actually happens to each reminder's watch, kept in the saved variables (NatesToolkitDB.diag) so it
+-- can be read after a session: how attaching went and how many show/hide reports came in and out of combat.
+function R.Diag(key, field, value)
+    if not ns.db then return end
+    ns.db.diag = ns.db.diag or {}
+    local d = ns.db.diag[key] or {}
+    ns.db.diag[key] = d
+    if value == nil then d[field] = (d[field] or 0) + 1 else d[field] = value end
+    d.when = date and date("%Y-%m-%d %H:%M") or nil
+end
+
 -- The native frame for `key` appeared (buff up) or disappeared (buff gone).
 local function Seen(key, up)
+    R.Diag(key, (ns.InCombat() and "combat" or "idle") .. (up and "Show" or "Hide"))
     local f = slots[key]
     if not f or f.retired then return end
     if not up and not coverHost:IsVisible() then return end -- whole UI hidden (Alt-Z), not the buff
@@ -318,7 +330,8 @@ local function CoverInit(size, key)
             sentinel:SetScript("OnShow", function() Seen(key, true) end)
             sentinel:SetScript("OnHide", function() Seen(key, false) end)
             local f = slots[key]
-            local moved = pcall(sentinel.SetParent, sentinel, btn)
+            local moved, perr = pcall(sentinel.SetParent, sentinel, btn)
+            R.Diag(key, "attach", moved and (ns.InCombat() and "ok (in combat)" or "ok") or ("blocked: " .. tostring(perr)))
             if moved then
                 if f then f.watching = true end
                 pcall(sentinel.SetPoint, sentinel, "CENTER", btn, "CENTER")
@@ -464,9 +477,13 @@ local function UpdateSlot(f, buffs, rd)
         --     icon, which covers it while the buff is up and uncovers it the moment the buff goes;
         --  3. no native frame (spell ID not learned yet): carry the last known state forward (up until it
         --     times out or you recast it). Buffs that lose charges (Lightning Shield) can't be followed here.
+        local path = (f.coverable and f.watching and seen[alert.key] ~= nil) and "watched"
+            or (f.coverable and rd.untracked ~= "hide") and "under live icon"
+            or (f.coverable and "hidden (untracked)" or "carried forward (no spell ID)")
+        if f.lastPath ~= path then f.lastPath = path; R.Diag(alert.key, "combatPath", path) end
         if f.coverable and f.watching and seen[alert.key] ~= nil then
             present = seen[alert.key]
-        elseif f.coverable then
+        elseif f.coverable and rd.untracked ~= "hide" then
             SetState(f, "combat")
             f:Show()
             SetGlow(alert, false)

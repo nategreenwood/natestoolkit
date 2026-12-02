@@ -40,6 +40,7 @@ ns.REMINDER_DEFAULTS = {
     when         = "always",   -- always | combat | nocombat
     hideResting  = false,
     hideMounted  = true,
+    untracked    = "show",     -- in combat with no working watch: show (live icon over the reminder) | hide
 }
 
 ns.ANCHOR_DEFAULTS = {

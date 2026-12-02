@@ -10,6 +10,9 @@ becomes the release notes on GitHub and CurseForge.
 - Automated checks (CI) on every push and pull request: Lua syntax check and a test build.
 - Automated releases (CD): pushing a `v*` tag builds the zip, creates the GitHub release from this changelog and,
   once configured, uploads to CurseForge.
+- Time left shown on each totem in the totem bar (also in combat), red for the last 5 seconds.
+- Buff Reminders option for buffs the game won't let Nate's Toolkit track in combat: show the live buff over the
+  reminder, or hide it until the fight ends. Watch diagnostics are kept in the saved variables.
 - Right-click a totem in the movable totem bar to cancel it (with a tooltip). Each element now keeps a fixed place
   in that bar so the click targets line up during combat.
 
