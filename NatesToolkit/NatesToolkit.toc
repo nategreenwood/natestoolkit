@@ -5,6 +5,7 @@
 ## IconTexture: Interface\Icons\Spell_Holy_SearingLight
 ## X-License: MIT
 ## X-Website: https://github.com/nategreenwood/natestoolkit
+## X-Curse-Project-ID: 1851791
 ## SavedVariables: NatesToolkitDB
 ## AddonCompartmentFunc: NatesToolkit_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: NatesToolkit_OnAddonCompartmentEnter
