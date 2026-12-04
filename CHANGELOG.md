@@ -6,6 +6,12 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Nameplates: when the separate [SipCheck](https://github.com/nategreenwood/sipcheck) addon is installed, its mana
+  advice (Drink / OK / Learning with the expected cost) shows under your target's plate out of combat, instead of
+  in SipCheck's own box. Option on the Nameplates tab; with it off, or when the target has no plate on screen,
+  SipCheck shows its own box.
+
 ## [2.2.1-beta.1] - 2026-12-04
 
 ### Changed

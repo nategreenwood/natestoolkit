@@ -9,6 +9,7 @@
 --   * Combo points under your target's plate (rogues, druids).
 --   * Totem timers: your four totems with countdowns, in a movable bar or above your target's plate.
 --     Right-click a totem in the movable bar to cancel it (secure "destroytotem" buttons).
+--   * SipCheck (a separate addon): its Drink / OK mana advice under your target's plate, out of combat.
 -- Works alongside nameplate addons: everything hangs on Blizzard's nameplate frame with adjustable offsets.
 
 local _, ns = ...
@@ -27,6 +28,7 @@ NP.DEFAULTS = {
     interrupt = { enabled = true },
     combo = { enabled = true },
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
+    sipcheck = { enabled = true, size = 10 },            -- SipCheck's mana advice under the target's plate
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -250,6 +252,10 @@ local function NewDecor(plate)
     d.guild = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     d.guild:SetWordWrap(false)
     d.guild:Hide()
+    -- SipCheck's mana advice, under the target's plate
+    d.sip = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    d.sip:SetWordWrap(false)
+    d.sip:Hide()
     return d
 end
 
@@ -374,6 +380,9 @@ local function PlaceInfo(d)
     else
         d.guild:SetPoint("TOP", d, "BOTTOM", 0, y)
     end
+    -- SipCheck advice only shows on mobs, which have no title or guild
+    d.sip:ClearAllPoints()
+    d.sip:SetPoint("TOP", d, "BOTTOM", 0, y)
 end
 
 -- The title part of a player's full name ("Sergeant Bob" -> "Sergeant", "Bob the Patient" -> "the Patient").
@@ -486,10 +495,61 @@ local function Detach(unit)
     if NP.targetDecor == d then NP.targetDecor = nil end
     d.unit = nil
     d:Hide()
-    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide()
+    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.sip:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
     if d.buffs then pcall(d.buffs.Hide, d.buffs) end
 end
+
+---------------------------------------------------------------------------
+-- SipCheck (a separate addon, optional): it learns how much mana each mob costs you and works out "Drink" or "OK"
+-- for your target out of combat. It hands that advice to us through its public API; we show it under the
+-- target's plate. When we can't (no plate on screen for the target, option off) we return false and SipCheck
+-- shows its own box instead.
+---------------------------------------------------------------------------
+
+local sipRegistered = false
+
+local function TargetDecor()
+    local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+    local d = ok and plate and plate.ntkDecor
+    if d and d.unit and d:IsShown() and C.Ask(UnitIsUnit, d.unit, "target") == true then return d end
+    return nil
+end
+
+local function Hex(v) return math.floor(math.max(0, math.min(1, tonumber(v) or 1)) * 255 + 0.5) end
+
+-- advice: SipCheck's table ({ title = "Drink", text = "~420 mana (8 kills)", r, g, b, ... }) or nil to hide.
+local function ShowSipCheck(advice)
+    for _, d in pairs(plates) do d.sip:Hide() end
+    if not (advice and ns.db and Cfg().enabled and Cfg().sipcheck.enabled) then return false end
+    local d = TargetDecor()
+    if not d then return false end
+    local font = (GameFontNormalSmall:GetFont())
+    d.sip:SetFont(font, Cfg().sipcheck.size, "OUTLINE")
+    d.sip:SetTextColor(0.9, 0.9, 0.9)
+    d.sip:SetText(string.format("|cff%02x%02x%02x%s|r  %s", Hex(advice.r), Hex(advice.g), Hex(advice.b),
+        tostring(advice.title or ""), tostring(advice.text or "")))
+    PlaceInfo(d)
+    d.sip:Show()
+    return true
+end
+
+local function RegisterWithSipCheck()
+    if sipRegistered then return end
+    if type(SipCheck) ~= "table" or type(SipCheck.RegisterDisplay) ~= "function" then return end
+    local ok, done = pcall(SipCheck.RegisterDisplay, "Nate's Toolkit", ShowSipCheck)
+    sipRegistered = ok and done == true
+end
+
+-- Ask SipCheck to hand its advice over again: the target or its plate changed, or our settings did.
+function NP.RefreshSipCheck()
+    if sipRegistered and not InCombatLockdown() then pcall(SipCheck.Refresh) end
+end
+
+ns.On("PLAYER_LOGIN", function() pcall(RegisterWithSipCheck) end)
+ns.On("ADDON_LOADED", function(_, name)
+    if name == "SipCheck" then pcall(RegisterWithSipCheck) end
+end)
 
 ---------------------------------------------------------------------------
 -- Totem timers
@@ -753,6 +813,7 @@ function NP.Reload()
         end
     end
     NP.UpdateTotems()
+    NP.RefreshSipCheck()
 end
 
 local ev = CreateFrame("Frame")
@@ -770,9 +831,11 @@ ev:SetScript("OnEvent", function(_, event, unit)
         if event == "NAME_PLATE_UNIT_ADDED" then
             Attach(unit)
             if Cfg().totems.where == "plate" then NP.UpdateTotems() end
+            NP.RefreshSipCheck()
         elseif event == "NAME_PLATE_UNIT_REMOVED" then
             Detach(unit)
             if Cfg().totems.where == "plate" then NP.UpdateTotems() end
+            NP.RefreshSipCheck()
         elseif event == "PLAYER_TARGET_CHANGED" then
             for _, d in pairs(plates) do
                 d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
@@ -784,6 +847,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
             local okT, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
             NP.targetDecor = okT and plate and plate.ntkDecor or nil
             if Cfg().totems.where == "plate" then NP.UpdateTotems() end
+            NP.RefreshSipCheck()
         elseif event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" then
             local d = plates[unit]
             if d then UpdateExecute(d) end

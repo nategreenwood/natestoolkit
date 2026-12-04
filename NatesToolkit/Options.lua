@@ -642,6 +642,9 @@ do
         "enabled", "Magic buffs and enrages on enemies, above the right end of the plate. On your target's plate only; " ..
         "untick 'Only on my target' below to show them on every enemy.")
     Checkbox(page, 36, -294, "Only on my target", function() return ns.db.nameplates.buffs end, "targetOnly")
+    Checkbox(page, 16, -318, "SipCheck mana advice under your target", function() return ns.db.nameplates.sipcheck end,
+        "enabled", "Needs the SipCheck addon. Shows Drink / OK / Learning with the expected mana cost under your target's " ..
+        "plate, out of combat. Off, or when the target has no plate on screen, SipCheck shows its own box instead.")
 
     Text(page, "GameFontNormal", 340, -56, "Highlights")
     Checkbox(page, 340, -74, "Execute range (red skull)", ex, "enabled",
@@ -665,11 +668,11 @@ do
         "Works in the movable bar while positions are locked. The bar above your target's nameplate only shows timers, " ..
         "because the game doesn't let addons move clickable buttons during a fight.")
 
-    Text(page, "GameFontNormal", 16, -328, "Position on the plate")
-    Slider(page, 20, -348, "Horizontal offset", np, "offsetX", -60, 60, 1)
-    Slider(page, 20, -396, "Vertical offset", np, "offsetY", -40, 60, 1)
+    Text(page, "GameFontNormal", 16, -352, "Position on the plate")
+    Slider(page, 20, -372, "Horizontal offset", np, "offsetX", -60, 60, 1)
+    Slider(page, 20, -420, "Vertical offset", np, "offsetY", -40, 60, 1)
 
-    Text(page, "GameFontDisableSmall", 16, -446,
+    Text(page, "GameFontDisableSmall", 16, -470,
         "To move the totem bar, untick Lock positions on the General tab and drag the 'Totem timers' box.\n" ..
         "Debuffs, execute range and interruptible casts are drawn by the game from data it hides from addons, so they work in combat.", 620)
 end
