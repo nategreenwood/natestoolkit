@@ -26,6 +26,7 @@ becomes the release notes on GitHub and CurseForge.
   Uses the game's own "dispellable" aura filter, so it works in combat. Can be shown on every enemy plate instead.
 - Range mark: a green check while your target is in range of your main attack, a red X when it isn't, beside the
   target's nameplate or the target frame. `/ntk dots` shows what's tracked and which spell measures range.
+- Player titles and `<guild>` names under players' nameplates (Nameplates tab, both on by default).
 - DoesItDiePlus support: its DoT kill marks, kill skull, cast damage, heals and shields now go on Nate's Toolkit's
   player and target frames (health bar, portrait, power bar) through its public Frames API.
 

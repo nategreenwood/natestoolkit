@@ -26,6 +26,7 @@ NP.DEFAULTS = {
     execute = { enabled = true },
     interrupt = { enabled = true },
     combo = { enabled = true },
+    players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -241,6 +242,14 @@ local function NewDecor(plate)
         d.combo.pips[i] = p
     end
     d.combo:Hide()
+
+    -- a player's title and guild, under the plate
+    d.title = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    d.title:SetWordWrap(false)
+    d.title:Hide()
+    d.guild = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    d.guild:SetWordWrap(false)
+    d.guild:Hide()
     return d
 end
 
@@ -354,6 +363,65 @@ local function UpdateCombo(d)
     d.combo:Show()
 end
 
+-- Title and guild under player plates (below the combo pips when they show).
+local function PlaceInfo(d)
+    local y = d.combo:IsShown() and -9 or -2
+    d.title:ClearAllPoints()
+    d.title:SetPoint("TOP", d, "BOTTOM", 0, y)
+    d.guild:ClearAllPoints()
+    if d.title:IsShown() then
+        d.guild:SetPoint("TOP", d.title, "BOTTOM", 0, -1)
+    else
+        d.guild:SetPoint("TOP", d, "BOTTOM", 0, y)
+    end
+end
+
+-- The title part of a player's full name ("Sergeant Bob" -> "Sergeant", "Bob the Patient" -> "the Patient").
+local function TitleOf(unit)
+    local okP, full = pcall(UnitPVPName, unit)
+    local okN, name = pcall(UnitName, unit)
+    if not okP or not okN or C.IsSecret(full) or C.IsSecret(name) then return nil end
+    if type(full) ~= "string" or type(name) ~= "string" or name == "" or full == name then return nil end
+    local first, last = full:find(name, 1, true)
+    if not first then return nil end
+    local title = (full:sub(1, first - 1) .. full:sub(last + 1)):gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
+    if title == "" then return nil end
+    return title
+end
+
+local function UpdateInfo(d)
+    local s = Cfg().players
+    d.title:Hide(); d.guild:Hide()
+    if not (s.title or s.guild) or C.Ask(UnitIsPlayer, d.unit) ~= true then return end
+    local font = (GameFontNormalSmall:GetFont())
+    if s.title then
+        local title = TitleOf(d.unit)
+        if title then
+            d.title:SetFont(font, s.size, "OUTLINE")
+            d.title:SetTextColor(1, 0.82, 0)
+            d.title:SetText(title)
+            d.title:Show()
+        end
+    end
+    if s.guild then
+        local ok, guild = pcall(GetGuildInfo, d.unit)
+        -- a hidden guild name can't be tested, only passed on: the client formats and shows it
+        local text
+        if ok and C.IsSecret(guild) then
+            local okF, formatted = pcall(string.format, "<%s>", guild)
+            if okF then text = formatted end
+        elseif ok and type(guild) == "string" and guild ~= "" then
+            text = "<" .. guild .. ">"
+        end
+        if text then
+            d.guild:SetFont(font, s.size, "OUTLINE")
+            d.guild:SetTextColor(0.55, 0.95, 0.55)
+            if pcall(d.guild.SetText, d.guild, text) then d.guild:Show() end
+        end
+    end
+    PlaceInfo(d)
+end
+
 local function UpdateDebuffs(d)
     local s = Cfg().debuffs
     local want = s.enabled and d.hostile
@@ -389,6 +457,7 @@ local function UpdatePlate(d)
     UpdateExecute(d)
     UpdateInterrupt(d)
     UpdateCombo(d)
+    UpdateInfo(d)
 end
 
 local function Attach(unit)
@@ -417,7 +486,7 @@ local function Detach(unit)
     if NP.targetDecor == d then NP.targetDecor = nil end
     d.unit = nil
     d:Hide()
-    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide()
+    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
     if d.buffs then pcall(d.buffs.Hide, d.buffs) end
 end
@@ -691,7 +760,7 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
     "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
-    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "UNIT_NAME_UPDATE", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 
@@ -709,6 +778,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
                 d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
                 UpdateCombo(d)
                 UpdateBuffs(d)
+                PlaceInfo(d)
             end
             -- remember the target's decor for the "above my target's plate" totem bar
             local okT, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
@@ -722,8 +792,11 @@ ev:SetScript("OnEvent", function(_, event, unit)
             if d then UpdateInterrupt(d) end
         elseif event == "UNIT_POWER_FREQUENT" then
             if unit == "player" then
-                for _, d in pairs(plates) do if d.isTarget then UpdateCombo(d) end end
+                for _, d in pairs(plates) do if d.isTarget then UpdateCombo(d); PlaceInfo(d) end end
             end
+        elseif event == "UNIT_NAME_UPDATE" then
+            local d = plates[unit]
+            if d then UpdateInfo(d) end
         elseif event == "PLAYER_TOTEM_UPDATE" then
             NP.UpdateTotems()
         elseif event == "PLAYER_REGEN_DISABLED" then

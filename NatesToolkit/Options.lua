@@ -649,7 +649,10 @@ do
     Checkbox(page, 340, -98, "Interruptible casts (cast icon)", int, "enabled",
         "Beside enemies casting something you can interrupt. Only if your class has an interrupt.")
     Checkbox(page, 340, -122, "Combo points under your target", cmb, "enabled", "Rogues and druids.")
-    Slider(page, 344, -190, "Marker size", function() return ns.db.nameplates.badges end, "size", 10, 36, 1,
+    local function ply() return ns.db.nameplates.players end
+    Checkbox(page, 340, -146, "Player titles under their nameplates", ply, "title")
+    Checkbox(page, 340, -170, "Player guilds under their nameplates", ply, "guild")
+    Slider(page, 344, -200, "Marker size", function() return ns.db.nameplates.badges end, "size", 10, 36, 1,
         function(v) return v .. " px" end)
 
     Text(page, "GameFontNormal", 340, -244, "Totem timers (shaman)")
