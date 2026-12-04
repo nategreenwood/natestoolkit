@@ -1,5 +1,5 @@
 # Draws the Nate's Toolkit project logo (512x512 PNG) used as the CurseForge avatar.
-# A beam of light inside a silver ring edged in brown, bolted together with bronze clamps and rivets, on a deep blue background.
+# A beam of light inside a silver octagon frame edged in brown, bolted together with bronze clamps and rivets, on a deep blue background.
 Add-Type -AssemblyName System.Drawing
 
 $size = 512
@@ -20,16 +20,21 @@ $bg.CenterColor = Color 255 28 52 92
 $bg.SurroundColors = @(Color 255 6 10 22)
 $g.FillRectangle($bg, 0, 0, $size, $size)
 
-# Silver ring with a dark brown edge, no glow
+# Silver octagon frame with a dark brown edge, no glow. $ringR is the distance to the middle of each side.
 $ringR = 178
-$pen = New-Object System.Drawing.Pen (Color 255 62 40 22), 30
-$g.DrawEllipse($pen, $c - $ringR, $c - $ringR, $ringR * 2, $ringR * 2); $pen.Dispose()
-$pen = New-Object System.Drawing.Pen (Color 255 172 178 190), 16
-$g.DrawEllipse($pen, $c - $ringR, $c - $ringR, $ringR * 2, $ringR * 2); $pen.Dispose()
-$pen = New-Object System.Drawing.Pen (Color 255 238 242 248), 4
-$g.DrawEllipse($pen, $c - $ringR, $c - $ringR, $ringR * 2, $ringR * 2); $pen.Dispose()
+$corner = $ringR / [Math]::Cos([Math]::PI / 8)
+$frame = New-Object System.Drawing.Drawing2D.GraphicsPath
+$frame.AddPolygon([System.Drawing.PointF[]]@(0..7 | ForEach-Object {
+    $t = (22.5 + 45 * $_) * [Math]::PI / 180
+    New-Object System.Drawing.PointF ([single]($c + $corner * [Math]::Cos($t))), ([single]($c + $corner * [Math]::Sin($t)))
+}))
+foreach ($layer in @(@(62, 40, 22, 30), @(172, 178, 190, 16), @(238, 242, 248, 4))) {
+    $pen = New-Object System.Drawing.Pen (Color 255 $layer[0] $layer[1] $layer[2]), $layer[3]
+    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Miter
+    $g.DrawPath($pen, $frame); $pen.Dispose()
+}
 
-# Hardware: the ring is bolted together like armour. Domed bronze rivets around it, four bronze clamps with iron rivets across it.
+# Hardware: the frame is bolted together like armour. Bronze rivets on its corners and sides, four bronze clamps with iron rivets across it.
 function P($x, $y) { New-Object System.Drawing.PointF ([single]$x), ([single]$y) }
 function Rivet($x, $y, $r, $metal) {
     $g.FillEllipse((New-Object System.Drawing.SolidBrush (Color 170 0 0 0)), $x - $r + 1, $y - $r + 2, $r * 2, $r * 2)
@@ -45,13 +50,14 @@ function BronzePlate($x, $y, $w, $h) {
     $g.DrawRectangle((New-Object System.Drawing.Pen (Color 255 25 25 32), 3), $x, $y, $w, $h)
     $g.DrawLine((New-Object System.Drawing.Pen (Color 150 255 255 255), 2), $x + 3, $y + 3, $x + $w - 3, $y + 3)
 }
-# bronze rivets along the ring, skipping where the clamps sit
+# bronze rivets on every corner and in the middle of the straight sides (the diagonal sides get clamps)
 for ($a = 0; $a -lt 360; $a += 22.5) {
     if (($a - 45) % 90 -eq 0) { continue }
     $t = $a * [Math]::PI / 180
-    Rivet ($c + $ringR * [Math]::Cos($t)) ($c + $ringR * [Math]::Sin($t)) 5.5 'bronze'
+    $rr = if ($a % 45 -eq 0) { $ringR } else { $corner }
+    Rivet ($c + $rr * [Math]::Cos($t)) ($c + $rr * [Math]::Sin($t)) 6 'bronze'
 }
-# bronze clamps on the diagonals, each with two rivets, lying across the ring
+# bronze clamps across the middle of the diagonal sides, each with two rivets
 foreach ($a in @(45, 135, 225, 315)) {
     $state = $g.Save()
     $g.TranslateTransform($c, $c)
