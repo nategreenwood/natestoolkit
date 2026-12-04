@@ -1,6 +1,6 @@
 # Draws the Nate's Toolkit project logo (512x512 PNG) used as the CurseForge avatar.
 # A wooden toolbox with steel fittings, a wrench and a hammer behind it, inside a brushed-steel octagon edged in
-# brown and bolted with bronze clamps, on a dark slate background. Shaded as real materials (brushed metal, wood
+# brown and studded with bronze rivets, on a dark slate background. Shaded as real materials (brushed metal, wood
 # grain, soft shadows from one light at the top left), with thin edges rather than outlines.
 Add-Type -AssemblyName System.Drawing
 
@@ -38,7 +38,6 @@ function Lin($p1, $p2, $cols, $pos) {
 $steelCols = @(@(122, 126, 134), @(224, 227, 233), @(168, 172, 180), @(196, 199, 206), @(92, 95, 103))
 $steelPos = @(0, 0.3, 0.55, 0.72, 1)
 function Steel($p1, $p2) { Lin $p1 $p2 $steelCols $steelPos }
-function Bronze($p1, $p2) { Lin $p1 $p2 @(@(184, 136, 90), @(132, 90, 52), @(156, 110, 68), @(84, 54, 28)) @(0, 0.4, 0.65, 1) }
 function Edge($w) { Pen 210 22 18 16 $w }
 # Soft shadow of $path, cast down and to the right.
 function Shadow($path, $dx, $dy) {
@@ -104,23 +103,11 @@ $g.DrawPath((Pen 110 255 255 255 1.5), (Octagon ($ringR + $half - 3)))
 $g.DrawPath((Pen 100 0 0 0 1.5), (Octagon ($ringR - $half + 3)))
 $g.DrawPath((Pen 255 70 45 25 4), (Octagon ($ringR + $half)))
 $g.DrawPath((Pen 255 70 45 25 4), (Octagon ($ringR - $half)))
-# bronze rivets on the corners and the straight sides; bronze clamps across the diagonal sides
+# bronze rivets on every corner and in the middle of every side
 for ($a = 0; $a -lt 360; $a += 22.5) {
-    if (($a - 45) % 90 -eq 0) { continue }
     $t = $a * [Math]::PI / 180
     $rr = if ($a % 45 -eq 0) { $ringR } else { $ringR / [Math]::Cos([Math]::PI / 8) }
     Rivet ($c + $rr * [Math]::Cos($t)) ($c + $rr * [Math]::Sin($t)) 5.5 'bronze'
-}
-foreach ($a in @(45, 135, 225, 315)) {
-    $state = $g.Save()
-    $g.TranslateTransform($c, $c)
-    $g.RotateTransform($a)
-    $plate = Poly @((P ($ringR - 28) -13), (P ($ringR + 28) -13), (P ($ringR + 28) 13), (P ($ringR - 28) 13))
-    Part $plate (Bronze (P 0 -13) (P 0 13)) 3
-    $g.DrawLine((Pen 90 255 230 200 1.2), $ringR - 26, -11, $ringR + 26, -11)
-    Rivet ($ringR - 15) 0 5 'iron'
-    Rivet ($ringR + 15) 0 5 'iron'
-    $g.Restore($state)
 }
 
 # --- Tools behind the box ---
