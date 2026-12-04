@@ -111,6 +111,7 @@ Turn them on under **Options → AddOns → Nate's Toolkit → Unit Frames**, or
 - **Outside the editor**, **Alt + drag** moves a frame (out of combat).
 - With no target, the **target frame shows a preview** of your own character.
 - **Esc** or **Done** closes the editor. It also closes automatically when combat starts, because the frames are secure.
+- With **DoesItDiePlus** installed, its DoT kill marks, kill skull, cast damage, heals and shields show on these frames.
 
 | Part | What you can change |
 |---|---|

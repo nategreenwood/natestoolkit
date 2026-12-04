@@ -1308,3 +1308,53 @@ function UF.Init()
 end
 
 ns.On("PLAYER_LOGIN", function() UF.Apply() end)
+
+---------------------------------------------------------------------------
+-- DoesItDiePlus (folder UsefulPlatesAndTooltips): hand it our frames through its public Frames API, so its
+-- DoT kill marks, kill skull, cast damage, heals and shields go on our health bar and portrait instead of
+-- Blizzard's hidden frames. A frame only counts while it is on screen; otherwise it falls back to its own logic.
+---------------------------------------------------------------------------
+
+local FRAME_KEY = { Player = "player", Target = "target" }
+
+local function OnScreen(f)
+    if type(f) ~= "table" then return false end
+    local ok, forbidden = pcall(f.IsForbidden, f)
+    if ok and forbidden == true then return false end
+    local okV, visible = pcall(f.IsVisible, f)
+    return okV and visible == true
+end
+
+local function OurFrame(key)
+    if not key or not ns.db or not Cfg().enabled then return end
+    local fr = UF.frames[key]
+    if fr and fr.cfg and fr.cfg.enabled and OnScreen(fr) then return fr end
+end
+
+local didRegistered = false
+local function RegisterWithDoesItDie()
+    if didRegistered then return end
+    local api = type(UsefulPlatesAndTooltips_API) == "table" and UsefulPlatesAndTooltips_API
+    local ok, frames = pcall(function() return api and api.Get("Frames") end)
+    if not ok or type(frames) ~= "table" or type(frames.RegisterUnitFrameSource) ~= "function" then return end
+    didRegistered = true
+    UF.didPlus = true
+    -- (unit, part): part is "Player", "Target", "Focus" or "TargetTarget"; any other unit asks with "Target".
+    pcall(frames.RegisterUnitFrameSource, "NatesToolkit", function(_, part)
+        local fr = OurFrame(FRAME_KEY[part])
+        if not fr then return end
+        local portrait = OnScreen(fr.portraitHolder) and fr.portraitHolder or nil
+        return fr, fr.health, portrait
+    end)
+    if type(frames.RegisterPowerBarSource) == "function" then
+        pcall(frames.RegisterPowerBarSource, "NatesToolkit", function(unit)
+            local fr = OurFrame(unit == "player" and "player" or unit == "target" and "target" or nil)
+            if fr and OnScreen(fr.power) then return fr.power end
+        end)
+    end
+end
+
+ns.On("PLAYER_LOGIN", function() pcall(RegisterWithDoesItDie) end)
+ns.On("ADDON_LOADED", function(_, name)
+    if name == "UsefulPlatesAndTooltips" then pcall(RegisterWithDoesItDie) end
+end)

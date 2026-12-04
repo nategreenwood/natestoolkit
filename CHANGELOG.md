@@ -18,6 +18,8 @@ becomes the release notes on GitHub and CurseForge.
   checked out of combat first and used only once verified (`/ntk status` shows the check).
 - Right-click a totem in the movable totem bar to cancel it (with a tooltip). Each element now keeps a fixed place
   in that bar so the click targets line up during combat.
+- DoesItDiePlus support: its DoT kill marks, kill skull, cast damage, heals and shields now go on Nate's Toolkit's
+  player and target frames (health bar, portrait, power bar) through its public Frames API.
 
 ### Changed
 - Unit frame health bars use deeper reaction colors (hostile is now a dark red instead of salmon); name texts keep
