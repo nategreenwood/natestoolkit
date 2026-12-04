@@ -1,0 +1,526 @@
+-- Nate's Toolkit target info: what your DoTs will still do to your target, and whether it's in range.
+--
+--   * DoT marker: on the Nate's Toolkit target frame's health bar, a highlighted stretch ending at the current
+--     health shows how much health your DoTs will still take off. If it reaches the left end, they kill it.
+--   * Kill skull: beside the target frame (on the portrait when there is one) while your DoTs will kill it.
+--   * Range mark: a green check while the target is in range of your main attack, a red X while it is not,
+--     beside the target's nameplate (or the target frame when there is no nameplate).
+--
+-- WoW Forever hides target health and auras from addons in combat (secret values), and the combat log is off
+-- limits. What stays readable: your own casts (UNIT_SPELLCAST_SUCCEEDED), spell descriptions, and the damage
+-- numbers the game reports on the target (UNIT_COMBAT). So DoT damage is estimated here (description, then the
+-- real tick sizes as they land), and the comparisons with health are left to StatusBars, which accept hidden
+-- values:
+--   * marker: a bar scaled to max health, filled with the remaining damage, pinned to the health fill's end;
+--   * skull: a very long bar scaled to current health, filled with the remaining damage, inside a clipping
+--     window the size of the skull. The skull rides the end of the fill, so it is only inside the window
+--     (visible) when the fill is full, which is when damage >= health.
+
+local _, ns = ...
+local C = ns.C
+
+local TI = {}
+ns.TargetInfo = TI
+
+TI.DEFAULTS = {
+    dots = { enabled = true, skull = true, color = { r = 1, g = 0.82, b = 0.15 }, alpha = 0.7 },
+    range = { enabled = true, where = "plate", size = 22, showIn = true },
+}
+
+local WHITE = "Interface\\Buttons\\WHITE8X8"
+local SKULL = "Interface\\TargetingFrame\\UI-TargetingFrame-Skull"
+local CHECK = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local CROSS = "Interface\\RaidFrame\\ReadyCheck-NotReady"
+local SKULL_BAR_LENGTH = 10000
+
+local function Cfg() return ns.db.targetinfo end
+local function Plain(v) if C.IsSecret(v) then return nil end return v end
+local function Report(where, err) if ns.Report then ns.Report(where, err) end end
+
+---------------------------------------------------------------------------
+-- DoT data
+---------------------------------------------------------------------------
+
+-- school: the damage school the ticks arrive as (UNIT_COMBAT); every: seconds between ticks.
+-- travel: a projectile, so the DoT starts when it lands (first tick comes later than one interval).
+local DOTS = {
+    ["Flame Shock"]         = { school = 4,  every = 3 },
+    ["Shadow Word: Pain"]   = { school = 32, every = 3 },
+    ["Devouring Plague"]    = { school = 32, every = 3 },
+    ["Vampiric Touch"]      = { school = 32, every = 3 },
+    ["Holy Fire"]           = { school = 2,  every = 2, travel = true },
+    ["Corruption"]          = { school = 32, every = 3 },
+    ["Immolate"]            = { school = 4,  every = 3 },
+    ["Curse of Agony"]      = { school = 32, every = 2 },
+    ["Bane of Agony"]       = { school = 32, every = 2 },
+    ["Siphon Life"]         = { school = 32, every = 3 },
+    ["Unstable Affliction"] = { school = 32, every = 3 },
+    ["Moonfire"]            = { school = 64, every = 3 },
+    ["Insect Swarm"]        = { school = 8,  every = 2 },
+    ["Rake"]                = { school = 1,  every = 3 },
+    ["Lacerate"]            = { school = 1,  every = 3 },
+    ["Serpent Sting"]       = { school = 8,  every = 3, travel = true },
+    ["Garrote"]             = { school = 1,  every = 3 },
+    ["Rend"]                = { school = 1,  every = 3 },
+}
+TI.DOTS = DOTS
+
+local TICK_WINDOW = 0.5   -- seconds either side of an expected tick
+local TRAVEL_EXTRA = 1.5  -- how much later a projectile DoT's first tick may come
+local MISS_WINDOW = 0.6   -- a miss/resist this soon after the cast took the DoT
+
+local active = {}         -- mob key -> { [spell name] = dot }
+local descCache = {}      -- spell ID -> { total, secs } (false when unreadable)
+local targetSerial = 0
+local combatReadable      -- nil unknown, true/false: whether UNIT_COMBAT amounts can be read
+local lastCast            -- { key, name, at } of the latest DoT cast, for misses
+
+local function CharKey()
+    local name = Plain(UnitName("player")) or "?"
+    local realm = Plain(GetRealmName and GetRealmName()) or ""
+    return name .. "-" .. realm
+end
+
+local function Learned()
+    local db = Cfg().learned
+    local key = CharKey()
+    db[key] = db[key] or {}
+    return db[key]
+end
+
+-- The damage and duration a DoT's description states ("... 28 Fire damage over 12 sec.").
+local function Describe(id)
+    if descCache[id] ~= nil then return descCache[id] end
+    local fn = (C_Spell and C_Spell.GetSpellDescription) or GetSpellDescription
+    local ok, desc = pcall(fn, id)
+    if not ok or C.IsSecret(desc) or type(desc) ~= "string" or desc == "" then return false end -- retry later
+    desc = (desc:gsub("(%d),(%d)", "%1%2"))
+    local total, secs
+    for n, s in desc:gmatch("(%d+)[^%d]-damage over (%d+) sec") do total, secs = tonumber(n), tonumber(s) end
+    if not total then
+        -- "... 8 damage every 3 sec for 18 sec"
+        local per, every, dur = desc:match("(%d+)[^%d]-damage every (%d+) sec[^%d]-(%d+) sec")
+        if per then
+            total, secs = tonumber(per) * math.floor(tonumber(dur) / tonumber(every)), tonumber(dur)
+        end
+    end
+    if not secs then secs = tonumber(desc:match("[Ll]asts (%d+) sec")) end
+    descCache[id] = { total = total, secs = secs }
+    return descCache[id]
+end
+
+local function TargetKey()
+    local guid = Plain(UnitGUID("target"))
+    if type(guid) == "string" and guid ~= "" then return guid end
+    return "target#" .. targetSerial
+end
+
+local function PerTick(dot)
+    return dot.tick or Learned()[dot.name] or dot.base
+end
+
+local function DropDot(key, name)
+    local list = active[key]
+    if not list then return end
+    list[name] = nil
+    if not next(list) then active[key] = nil end
+end
+
+local function OnCast(spellID)
+    local name = C.SpellName(spellID)
+    local def = name and DOTS[name]
+    if not def then return end
+    if C.Ask(UnitExists, "target") ~= true or C.Ask(UnitCanAttack, "player", "target") == false then return end
+    local info = Describe(spellID)
+    local secs = info and info.secs
+    if not secs or secs <= 0 then return end
+    local now = GetTime()
+    local ticks = math.max(1, math.floor(secs / def.every + 0.5))
+    local key = TargetKey()
+    active[key] = active[key] or {}
+    active[key][name] = {
+        name = name, school = def.school, every = def.every, travel = def.travel,
+        start = now, nextTick = now + def.every, left = ticks, ticks = ticks,
+        base = info.total and info.total / ticks or nil, missed = 0, matched = 0,
+    }
+    lastCast = { key = key, name = name, at = now }
+end
+
+-- Time moves on: ticks whose moment has passed are counted off, finished DoTs dropped.
+local function Housekeep(now)
+    local targetKey = C.Ask(UnitExists, "target") == true and TargetKey() or nil
+    for key, list in pairs(active) do
+        for name, dot in pairs(list) do
+            local grace = TICK_WINDOW + ((dot.travel and dot.matched == 0) and TRAVEL_EXTRA or 0)
+            while dot.left > 0 and now > dot.nextTick + grace do
+                dot.left = dot.left - 1
+                dot.nextTick = dot.nextTick + dot.every
+                -- a tick that should have shown on the target and didn't: resisted, immune or dispelled
+                if key == targetKey and combatReadable then dot.missed = dot.missed + 1 end
+                grace = TICK_WINDOW
+            end
+            if dot.left <= 0 or (dot.matched == 0 and dot.missed >= 2) then
+                list[name] = nil
+            end
+        end
+        if not next(list) then active[key] = nil end
+    end
+end
+
+local MISSES = { MISS = true, RESIST = true, IMMUNE = true, DODGE = true, PARRY = true, EVADE = true, ABSORB = false }
+
+-- UNIT_COMBAT on the target: match damage to an expected tick, learn its real size.
+local function OnTargetCombat(action, flags, amount, school)
+    if C.IsSecret(action) then return end
+    local now = GetTime()
+    if MISSES[action] then
+        if lastCast and now - lastCast.at <= MISS_WINDOW then
+            DropDot(lastCast.key, lastCast.name)
+            lastCast = nil
+        end
+        return
+    end
+    if action ~= "WOUND" then return end
+    if C.IsSecret(amount) or C.IsSecret(school) then combatReadable = false return end
+    if type(amount) ~= "number" or type(school) ~= "number" then return end
+    combatReadable = true
+    local list = active[TargetKey()]
+    if not list then return end
+    local best, bestGap
+    for _, dot in pairs(list) do
+        if dot.left > 0 and dot.school == school then
+            local early = dot.nextTick - TICK_WINDOW
+            local late = dot.nextTick + TICK_WINDOW + ((dot.travel and dot.matched == 0) and TRAVEL_EXTRA or 0)
+            if now >= early and now <= late then
+                local crit = not C.IsSecret(flags) and flags == "CRITICAL"
+                local expect = PerTick(dot)
+                local plain = crit and amount / 1.5 or amount
+                local fits = true
+                if expect and expect > 0 then
+                    local lo, hi = 0.6, 1.7
+                    if not dot.tick and not Learned()[dot.name] then lo, hi = 0.5, 3 end -- only the description's base
+                    fits = plain >= expect * lo and plain <= expect * hi
+                end
+                local gap = math.abs(now - dot.nextTick)
+                if fits and (not bestGap or gap < bestGap) then best, bestGap = dot, gap end
+            end
+        end
+    end
+    if not best then return end
+    local crit = not C.IsSecret(flags) and flags == "CRITICAL"
+    if not crit then
+        best.tick = amount
+        Learned()[best.name] = amount
+    end
+    best.matched = best.matched + 1
+    best.missed = 0
+    best.left = best.left - 1
+    best.nextTick = now + best.every
+    if best.left <= 0 then DropDot(TargetKey(), best.name) end
+end
+
+-- Damage your DoTs will still do to the target, and how many are counted.
+function TI.TargetDamage()
+    local list = active[TargetKey()]
+    if not list then return 0, 0 end
+    local sum, count = 0, 0
+    for _, dot in pairs(list) do
+        local per = PerTick(dot)
+        if per and dot.left > 0 then
+            sum = sum + per * dot.left
+            count = count + 1
+        end
+    end
+    return sum, count
+end
+
+---------------------------------------------------------------------------
+-- Marker and skull on the Nate's Toolkit target frame
+---------------------------------------------------------------------------
+
+local function Pulse(region)
+    local ag = region:CreateAnimationGroup()
+    ag:SetLooping("BOUNCE")
+    local a = ag:CreateAnimation("Alpha")
+    a:SetFromAlpha(1); a:SetToAlpha(0.5); a:SetDuration(0.5)
+    ag:Play()
+end
+
+local function Widgets(fr)
+    if fr.ntkDots then return fr.ntkDots end
+    local w = {}
+    -- marker, clipped to the health bar
+    w.clip = CreateFrame("Frame", nil, fr.health)
+    w.clip:SetAllPoints(fr.health)
+    w.clip:SetClipsChildren(true)
+    w.clip:SetFrameLevel(fr.health:GetFrameLevel() + 3)
+    w.bar = CreateFrame("StatusBar", nil, w.clip)
+    w.bar:SetStatusBarTexture(WHITE)
+    w.bar:SetMinMaxValues(0, 1)
+    w.bar:SetValue(0)
+    w.edge = w.bar:CreateTexture(nil, "OVERLAY")
+    w.edge:SetColorTexture(1, 1, 1, 0.95)
+    w.edge:SetWidth(1)
+    w.clip:Hide()
+    -- skull window
+    w.window = CreateFrame("Frame", nil, fr.textLayer or fr)
+    w.window:SetClipsChildren(true)
+    w.window:SetFrameLevel((fr.textLayer or fr):GetFrameLevel() + 2)
+    w.skullBar = CreateFrame("StatusBar", nil, w.window)
+    w.skullBar:SetStatusBarTexture(WHITE)
+    w.skullBar:SetStatusBarColor(0, 0, 0, 0)
+    w.skullBar:SetPoint("RIGHT", w.window, "RIGHT")
+    w.skull = w.skullBar:CreateTexture(nil, "OVERLAY")
+    w.skull:SetTexture(SKULL)
+    w.skull:SetPoint("RIGHT", w.skullBar:GetStatusBarTexture(), "RIGHT")
+    Pulse(w.skull)
+    w.window:Hide()
+    fr.ntkDots = w
+    return w
+end
+
+local function HideDots(fr)
+    local w = fr and fr.ntkDots
+    if not w then return end
+    w.clip:Hide()
+    w.window:Hide()
+end
+
+local function LayoutDots(fr, w)
+    local s = Cfg().dots
+    -- marker: as big as the health bar, its far end pinned to where the health fill ends
+    local tex = fr.health:GetStatusBarTexture()
+    local reverse = fr.health:GetReverseFill() and true or false
+    w.bar:ClearAllPoints()
+    w.bar:SetSize(fr.health:GetWidth(), fr.health:GetHeight())
+    w.edge:ClearAllPoints()
+    local fill = w.bar:GetStatusBarTexture()
+    if reverse then
+        w.bar:SetPoint("LEFT", tex, "LEFT")
+        w.bar:SetReverseFill(false)
+        w.edge:SetPoint("TOP", fill, "TOPRIGHT")
+        w.edge:SetPoint("BOTTOM", fill, "BOTTOMRIGHT")
+    else
+        w.bar:SetPoint("RIGHT", tex, "RIGHT")
+        w.bar:SetReverseFill(true)
+        w.edge:SetPoint("TOP", fill, "TOPLEFT")
+        w.edge:SetPoint("BOTTOM", fill, "BOTTOMLEFT")
+    end
+    w.bar:SetStatusBarColor(s.color.r, s.color.g, s.color.b, s.alpha)
+    -- skull: on the portrait, or just outside the frame
+    local size
+    w.window:ClearAllPoints()
+    local portrait = fr.portraitHolder
+    if portrait and portrait:IsShown() then
+        size = math.max(14, math.floor(math.min(portrait:GetWidth(), portrait:GetHeight()) * 0.7))
+        w.window:SetPoint("CENTER", portrait, "CENTER")
+    else
+        size = math.max(16, math.min(32, math.floor(fr:GetHeight() * 0.7)))
+        w.window:SetPoint("LEFT", fr, "RIGHT", 4, 0)
+    end
+    w.window:SetSize(size, size)
+    w.skullBar:SetSize(SKULL_BAR_LENGTH, size)
+    w.skull:SetSize(size, size)
+end
+
+local function UpdateDots()
+    local uf = ns.UF and ns.UF.frames
+    local fr = uf and uf.target
+    if not fr or not fr.health then return end
+    local s = Cfg().dots
+    if not s.enabled or not fr:IsVisible() or C.Ask(UnitExists, "target") ~= true
+        or C.Ask(UnitIsDead, "target") == true then
+        return HideDots(fr)
+    end
+    local damage, count = TI.TargetDamage()
+    if count == 0 or damage <= 0 then return HideDots(fr) end
+    local w = Widgets(fr)
+    LayoutDots(fr, w)
+    local ok, err = pcall(function()
+        w.bar:SetMinMaxValues(0, UnitHealthMax("target"))
+        w.bar:SetValue(damage)
+        w.skullBar:SetMinMaxValues(0, UnitHealth("target"))
+        w.skullBar:SetValue(damage)
+    end)
+    if not ok then
+        HideDots(fr)
+        if not TI.dotErr then TI.dotErr = true; Report("DoT marker", err) end
+        return
+    end
+    w.clip:Show()
+    w.window:SetShown(s.skull and true or false)
+end
+
+---------------------------------------------------------------------------
+-- Range mark
+---------------------------------------------------------------------------
+
+local RANGE_SPELLS = {
+    SHAMAN  = { "Lightning Bolt", "Earth Shock", "Flame Shock" },
+    PRIEST  = { "Smite", "Shadow Word: Pain", "Mind Blast" },
+    MAGE    = { "Fireball", "Frostbolt", "Arcane Missiles" },
+    WARLOCK = { "Shadow Bolt", "Immolate", "Corruption" },
+    DRUID   = { "Wrath", "Moonfire" },
+    HUNTER  = { "Auto Shot", "Arcane Shot", "Serpent Sting" },
+    ROGUE   = { "Sinister Strike", "Eviscerate" },
+    WARRIOR = { "Heroic Strike", "Rend", "Sunder Armor" },
+    PALADIN = { "Crusader Strike", "Judgement", "Judgement of Light", "Hammer of Justice" },
+    DEATHKNIGHT = { "Icy Touch", "Death Coil", "Plague Strike" },
+}
+local DRUID_MELEE = { "Claw", "Maul", "Rake", "Mangle" }
+
+local range = CreateFrame("Frame", "NatesToolkitRangeMark", UIParent)
+range:SetSize(22, 22)
+range.tex = range:CreateTexture(nil, "OVERLAY")
+range.tex:SetAllPoints()
+range:Hide()
+
+local function RangeSpell()
+    local _, class = UnitClass("player")
+    local list = RANGE_SPELLS[class]
+    if class == "DRUID" then
+        local ok, form = pcall(GetShapeshiftFormID)
+        form = ok and Plain(form) or nil
+        if form == 1 or form == 5 or form == 8 then list = DRUID_MELEE end -- cat, bear, dire bear
+    end
+    for _, name in ipairs(list or {}) do
+        if C.SpellIdByName(name) then return name end
+    end
+end
+
+-- true / false, or nil when the game won't say.
+local function InRange(name)
+    if C_Spell and C_Spell.IsSpellInRange then
+        local ok, v = pcall(C_Spell.IsSpellInRange, name, "target")
+        if ok and not C.IsSecret(v) and v ~= nil then return v and true or false end
+    end
+    if type(IsSpellInRange) == "function" then
+        local ok, v = pcall(IsSpellInRange, name, "target")
+        if ok and not C.IsSecret(v) and v ~= nil then return v == 1 or v == true end
+    end
+    return nil
+end
+
+local function PlaceRange(s)
+    local cfgNP = ns.db.nameplates or {}
+    if s.where == "plate" then
+        local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+        if ok and plate and not (plate.IsForbidden and plate:IsForbidden()) and plate:IsVisible() then
+            local parented = range.host == plate
+            if not parented and pcall(range.SetParent, range, plate) then
+                range.host, parented = plate, true
+            end
+            if parented then
+                range:ClearAllPoints()
+                range:SetPoint("RIGHT", plate, "LEFT", (cfgNP.offsetX or 0) - 2, cfgNP.offsetY or 0)
+                return true
+            end
+        end
+    end
+    local uf = ns.UF and ns.UF.frames
+    local fr = uf and uf.target
+    if not (fr and fr:IsVisible()) then fr = TargetFrame end
+    if not (fr and fr:IsVisible()) then return false end
+    if range.host ~= UIParent then range:SetParent(UIParent); range.host = UIParent end
+    range:ClearAllPoints()
+    range:SetPoint("RIGHT", fr, "LEFT", -4, 0)
+    return true
+end
+
+local function UpdateRange()
+    local s = Cfg().range
+    if not s.enabled or C.Ask(UnitExists, "target") ~= true or C.Ask(UnitIsDead, "target") == true
+        or C.Ask(UnitCanAttack, "player", "target") ~= true then
+        range:Hide(); return
+    end
+    local spell = RangeSpell()
+    local inRange = spell and InRange(spell)
+    TI.rangeSpell, TI.rangeState = spell, inRange
+    if inRange == nil or (inRange and not s.showIn) then range:Hide(); return end
+    if not PlaceRange(s) then range:Hide(); return end
+    range:SetSize(s.size, s.size)
+    range:SetScale(1)
+    range.tex:SetTexture(inRange and CHECK or CROSS)
+    range:SetFrameStrata("HIGH")
+    range:Show()
+end
+
+---------------------------------------------------------------------------
+-- Driver, settings, events
+---------------------------------------------------------------------------
+
+local driver = CreateFrame("Frame")
+local elapsed = 0
+driver:SetScript("OnUpdate", function(_, dt)
+    elapsed = elapsed + dt
+    if elapsed < 0.1 then return end
+    elapsed = 0
+    if not ns.db or not ns.db.targetinfo then return end
+    local ok, err = pcall(Housekeep, GetTime())
+    if not ok and not TI.hkErr then TI.hkErr = true; Report("DoT tracking", err) end
+    ok, err = pcall(UpdateDots)
+    if not ok and not TI.upErr then TI.upErr = true; Report("DoT marker", err) end
+    ok, err = pcall(UpdateRange)
+    if not ok and not TI.rgErr then TI.rgErr = true; Report("range mark", err) end
+end)
+
+local ev = CreateFrame("Frame")
+pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
+pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "target")
+ev:RegisterEvent("PLAYER_TARGET_CHANGED")
+ev:RegisterEvent("PLAYER_DEAD")
+ev:SetScript("OnEvent", function(_, event, unit, a, b, c, d)
+    if not ns.db or not ns.db.targetinfo then return end
+    local ok, err = pcall(function()
+        if event == "UNIT_SPELLCAST_SUCCEEDED" then
+            local spellID = Plain(b)
+            if type(spellID) == "number" then OnCast(spellID) end
+        elseif event == "UNIT_COMBAT" then
+            OnTargetCombat(a, b, c, d)
+        elseif event == "PLAYER_TARGET_CHANGED" then
+            targetSerial = targetSerial + 1
+        elseif event == "PLAYER_DEAD" then
+            wipe(active)
+        end
+    end)
+    if not ok and not TI.evErr then TI.evErr = true; Report("DoT tracking " .. event, err) end
+end)
+
+function TI.Init()
+    ns.db.targetinfo = ns.UF.DeepDefaults(TI.DEFAULTS, ns.db.targetinfo or {})
+    ns.db.targetinfo.learned = ns.db.targetinfo.learned or {}
+end
+
+function TI.Reload()
+    local uf = ns.UF and ns.UF.frames
+    if uf and uf.target and not Cfg().dots.enabled then HideDots(uf.target) end
+    if not Cfg().range.enabled then range:Hide() end
+end
+
+-- /ntk dots: what is tracked on the target right now.
+function TI.Status()
+    local p = ns.Print
+    p("DoTs on your target:")
+    local list = active[TargetKey()]
+    local any = false
+    for _, dot in pairs(list or {}) do
+        any = true
+        local per = PerTick(dot)
+        p(string.format("  %s: %d tick(s) left x %s = %s  (ticks seen %d, from %s)", dot.name, dot.left,
+            per and string.format("%.0f", per) or "?", per and string.format("%.0f", per * dot.left) or "?",
+            dot.matched, dot.tick and "this cast" or Learned()[dot.name] and "learned" or dot.base and "description" or "nothing yet"))
+    end
+    if not any then p("  none tracked") end
+    p("  target damage numbers readable: " .. (combatReadable == nil and "not seen yet" or combatReadable and "yes" or
+        "no (hidden - estimates come from spell descriptions only)"))
+    local learned = {}
+    for name, v in pairs(Learned()) do learned[#learned + 1] = name .. " " .. string.format("%.0f", v) end
+    p("  learned tick sizes: " .. (#learned > 0 and table.concat(learned, ", ") or "none yet"))
+    local uf = ns.UF and ns.UF.frames
+    if not (ns.db.unitframes and ns.db.unitframes.enabled and uf and uf.target) then
+        p("  the marker and skull need Nate's Toolkit unit frames (Unit Frames tab)")
+    end
+    p(string.format("Range mark: %s, measured with %s: %s", Cfg().range.enabled and "on" or "off",
+        tostring(TI.rangeSpell or "no known spell"),
+        TI.rangeState == nil and "unknown" or TI.rangeState and "in range" or "out of range"))
+end

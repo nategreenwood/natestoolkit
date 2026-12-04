@@ -588,6 +588,24 @@ do
         "The frames are Blizzard-secure: click to target, right-click for the unit menu. They can only be moved or " ..
         "edited out of combat.\nHealth and power numbers are formatted by the game itself, so they keep working in " ..
         "combat even though WoW Forever hides those values from addons.", 620)
+
+    local function dots() return ns.db.targetinfo.dots end
+    local function rng() return ns.db.targetinfo.range end
+    local function ApplyTI() if ns.TargetInfo then ns.TargetInfo.Reload() end end
+    Text(page, "GameFontNormal", 16, -306, "Target extras")
+    Checkbox(page, 16, -324, "Show what your DoTs will still take off the target's health", dots, "enabled",
+        "A highlighted stretch at the end of the target frame's health bar. If it reaches the left end, your DoTs " ..
+        "will kill the target. Needs Nate's Toolkit unit frames.", ApplyTI)
+    Checkbox(page, 16, -348, "Skull when your DoTs will kill the target", dots, "skull",
+        "On the target's portrait, or beside the target frame when it has no portrait.", ApplyTI)
+    Checkbox(page, 16, -372, "Range mark: green check in range, red X out of range", rng, "enabled",
+        "Measured with your class's main attack (Lightning Bolt for shamans). /ntk dots shows which spell.", ApplyTI)
+    Checkbox(page, 36, -396, "Show the green check too (untick: only the red X)", rng, "showIn", nil, ApplyTI)
+    Radio(page, 40, -420, "Beside the target's nameplate (target frame when it has none)", rng, "where", "plate", ApplyTI)
+    Radio(page, 40, -444, "Beside the target frame", rng, "where", "frame", ApplyTI)
+    Text(page, "GameFontDisableSmall", 16, -474,
+        "DoT damage is estimated: from the spell description at first, then from the real tick sizes as they land " ..
+        "(remembered between sessions). /ntk dots shows what's tracked.", 620)
 end
 
 ---------------------------------------------------------------------------

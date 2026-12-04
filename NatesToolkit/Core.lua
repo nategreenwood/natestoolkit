@@ -171,7 +171,7 @@ end
 function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
-    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates }) do
+    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates, ns.TargetInfo }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok then ns.Report("reload", err) end
@@ -270,6 +270,7 @@ ns.On("ADDON_LOADED", function(_, name)
     if ns.Attack and ns.Attack.Init then ns.Attack.Init() end
     if ns.UF and ns.UF.Init then ns.UF.Init() end
     if ns.Nameplates and ns.Nameplates.Init then ns.Nameplates.Init() end
+    if ns.TargetInfo and ns.TargetInfo.Init then ns.TargetInfo.Init() end
 end)
 
 ns.On("PLAYER_LOGIN", function()
@@ -342,6 +343,7 @@ local function Help()
     ns.Print("/ntk remove <name or number> - remove an alert you added")
     ns.Print("/ntk buffs - list your current buffs with IDs")
     ns.Print("/ntk status - what Nate's Toolkit can see on this client")
+    ns.Print("/ntk dots - your DoTs tracked on the target, and the range mark")
     ns.Print("/ntk reset - reset positions")
     ns.Print("/aa - attack indicator options")
 end
@@ -400,6 +402,8 @@ SlashCmdList.NATESTOOLKIT = function(input)
         ns.ListBuffs()
     elseif cmd == "status" then
         ns.Status()
+    elseif cmd == "dots" or cmd == "range" then
+        if ns.TargetInfo then ns.TargetInfo.Status() end
     elseif cmd == "reset" then
         for k, v in pairs(ns.ANCHOR_DEFAULTS) do ns.db.anchors[k] = CopyDefaults(v, {}) end
         ns.Reload()

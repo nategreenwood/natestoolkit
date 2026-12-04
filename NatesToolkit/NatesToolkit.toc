@@ -23,4 +23,5 @@ Attack.lua
 UnitFrames.lua
 UFEditor.lua
 Nameplates.lua
+TargetInfo.lua
 Options.lua

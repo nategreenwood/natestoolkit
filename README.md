@@ -111,6 +111,9 @@ Turn them on under **Options → AddOns → Nate's Toolkit → Unit Frames**, or
 - **Outside the editor**, **Alt + drag** moves a frame (out of combat).
 - With no target, the **target frame shows a preview** of your own character.
 - **Esc** or **Done** closes the editor. It also closes automatically when combat starts, because the frames are secure.
+- The **target frame** shows what your DoTs will still take off its health (a highlighted stretch at the end of the
+  bar) and a **skull** when they'll kill it. A **range mark** (green check / red X) sits beside the target's nameplate.
+  Both are under *Target extras* on the Unit Frames tab; `/ntk dots` shows what's tracked.
 - With **DoesItDiePlus** installed, its DoT kill marks, kill skull, cast damage, heals and shields show on these frames.
 
 | Part | What you can change |
