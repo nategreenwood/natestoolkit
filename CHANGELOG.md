@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-04
+
 ### Added
 - Automated checks (CI) on every push and pull request: Lua syntax check and a test build.
 - Automated releases (CD): pushing a `v*` tag builds the zip, creates the GitHub release from this changelog and,
