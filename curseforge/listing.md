@@ -7,9 +7,9 @@ Fill in https://authors.curseforge.com/ → **Create Project** with these values
 | Game | World of Warcraft |
 | Project type | Addons |
 | Name | Nate's Toolkit |
-| Summary | Combat HUD toolkit for WoW Forever: Retail-style proc/reactive/execute alerts, button glows, buff reminders, modern unit frames with a drag-and-drop editor, and an auto-attack sword. Works in combat. |
+| Summary | Combat HUD for WoW Forever: Retail-style spell alerts and button glows, buff reminders, unit frames with a DoT kill marker, nameplate debuffs and dispellable buffs, totem timers. Works in combat. |
 | Primary category | Combat |
-| Additional categories | Unit Frames, Buffs & Debuffs, HUDs |
+| Additional categories | Unit Frames, Buffs & Debuffs, Nameplates, HUDs |
 | Logo / avatar | `curseforge/logo.png` (512×512) |
 | Source | https://github.com/nategreenwood/natestoolkit |
 | Issues | https://github.com/nategreenwood/natestoolkit/issues |
@@ -24,7 +24,7 @@ First file: upload `dist/NatesToolkit-<version>.zip` (`.\build.ps1` makes it), w
 
 # Nate's Toolkit
 
-**Retail-style spell alerts for WoW Forever** (and the Classic clients). See your procs, know when to press Overpower or Execute, never forget Lightning Shield again, and get all of it **in combat**, even though Forever hides buff and health data from addons during a fight.
+**A combat HUD for WoW Forever** (and the Classic clients). See your procs, know when to press Overpower or Execute, never forget Lightning Shield again, see when your DoTs will finish a target off, and keep track of your debuffs and totems on the nameplates. All of it works **in combat**, even though Forever hides buff and health data from addons during a fight.
 
 ## Features
 
@@ -60,6 +60,24 @@ Defaults for every class:
 | Paladin | Blessings, auras |
 | Rogue | Poisons |
 
+### Unit frames
+Modern player and target frames, laid out in a **click-and-drag editor**: click any part to change it, drag texts and icons, resize with the mouse wheel. Three quick styles (Modern, Minimal, Classic).
+- Health and power bars with **incoming heals** and **absorb shields**, portrait (3D, picture or class icon), cast bar, target debuffs, status icons and combo points.
+- **Floating numbers** for damage, heals, dodges, parries and misses.
+- **DoT marker:** a highlighted stretch at the end of the target's health bar shows what your DoTs will still take off, and a **skull** appears when they'll kill it. It learns your real tick sizes as they land.
+- **Range mark:** a green check while your target is in range of your main attack, a red X when it isn't.
+- **DoesItDiePlus support:** its kill marks, cast damage, heals and shields show on these frames.
+
+### Nameplates
+- **Your debuffs** with timers above each enemy plate (all of yours, or your class's key ones).
+- **Buffs you can dispel or purge** (Magic buffs, enrages) on your target's plate, with a blue edge.
+- The **DoT marker and kill skull** on your target's plate.
+- A **red skull in execute range**, the cast icon when you can **interrupt**, and combo points under your target.
+- Players' **title** and **&lt;guild&gt;** under their plate.
+
+### Totem timers (shaman)
+Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.
+
 ### Attack indicator
 A sword that stays **silver** while you're idle and turns **red** while you auto-attack (melee, Auto Shot or wand). There are 7 sword styles, and you can move and resize it.
 
@@ -74,6 +92,7 @@ A sword that stays **silver** while you're idle and turns **red** while you auto
 WoW Forever hides buff data and enemy health from addons during a fight. Nate's Toolkit never reads those hidden values:
 - **Procs and buff reminders:** the game draws them itself through its native aura display, and Nate's Toolkit adds its decoration on top.
 - **Execute alerts:** the game fades them using a health curve.
+- **Unit frames and the DoT marker:** the game's own status bars fill from the hidden health, so the frames, the marker and the kill skull never need to read it.
 
 Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit learns them by name the first time it sees each proc **out of combat**. Type `/ntk status` to see what your client supports and why any alert or reminder isn't showing.
 
@@ -89,6 +108,8 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | `/ntk addreminder <spell>` | Add a custom buff reminder |
 | `/ntk custom` / `remove <name>` | List or remove alerts you added |
 | `/ntk buffs` | List your buffs with their spell IDs |
+| `/ntk frames` | Unit frame editor |
+| `/ntk dots` | What the DoT marker tracks, and which spell measures range |
 | `/ntk status` | Diagnostics |
 | `/aa` | Attack indicator options |
 
@@ -100,6 +121,7 @@ Found an alert that misfires, or a proc your class should have? Open an issue on
 - **SpellActivationOverlay:** brought Blizzard's proc overlays to Classic.
 - **ProcDoc:** proc alerts for WoW Forever.
 - **TriggerGlow (UsefulPlatesAndTooltips) by Ironship:** fading alerts with a health curve when health is hidden.
+- **DoesItDiePlus:** the DoT kill marker idea; Nate's Toolkit also feeds its marks onto its own frames.
 - **HealBot and DandersFrames:** the native aura display technique.
 - **Proc Alerts (KodeMan), ProcGlow and WeakAuras:** the wider proc-alert family.
 
