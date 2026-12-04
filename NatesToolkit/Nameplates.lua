@@ -256,6 +256,13 @@ local function NewDecor(plate)
     d.sip = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     d.sip:SetWordWrap(false)
     d.sip:Hide()
+    -- "Drink" and "OK" in the same spot, left of the cost: on WoW Forever the game decides which one is visible
+    d.sipDrink = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    d.sipDrink:SetPoint("RIGHT", d.sip, "LEFT", -4, 0)
+    d.sipDrink:Hide()
+    d.sipOK = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    d.sipOK:SetPoint("RIGHT", d.sip, "LEFT", -4, 0)
+    d.sipOK:Hide()
     return d
 end
 
@@ -496,13 +503,14 @@ local function Detach(unit)
     d.unit = nil
     d:Hide()
     d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.sip:Hide()
+    d.sipDrink:Hide(); d.sipOK:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
     if d.buffs then pcall(d.buffs.Hide, d.buffs) end
 end
 
 ---------------------------------------------------------------------------
 -- SipCheck (a separate addon, optional): it learns how much mana each mob costs you and works out "Drink" or "OK"
--- for your target out of combat. It hands that advice to us through its public API; we show it under the
+-- for your target out of combat (on WoW Forever the game itself makes that call, see ShowSipCheck). It hands that advice to us through its public API; we show it under the
 -- target's plate. When we can't (no plate on screen for the target, option off) we return false and SipCheck
 -- shows its own box instead.
 ---------------------------------------------------------------------------
@@ -518,19 +526,39 @@ end
 
 local function Hex(v) return math.floor(math.max(0, math.min(1, tonumber(v) or 1)) * 255 + 0.5) end
 
--- advice: SipCheck's table ({ title = "Drink", text = "~420 mana (8 kills)", r, g, b, ... }) or nil to hide.
+local function Word(fs, text, color, font, size)
+    fs:SetFont(font, size, "OUTLINE")
+    fs:SetText(text)
+    if type(color) == "table" then fs:SetTextColor(color[1], color[2], color[3]) end
+end
+
+-- advice: SipCheck's table ({ kind = "CHECK", title, text = "~420 mana (8 kills)", r, g, b, ... }) or nil to hide.
+-- kind "CHECK" (WoW Forever hides your mana): SipCheck.ApplyVerdict lets the game show "Drink" or "OK";
+-- other kinds carry their word in advice.title.
 local function ShowSipCheck(advice)
-    for _, d in pairs(plates) do d.sip:Hide() end
+    for _, d in pairs(plates) do d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide() end
     if not (advice and ns.db and Cfg().enabled and Cfg().sipcheck.enabled) then return false end
     local d = TargetDecor()
     if not d then return false end
-    local font = (GameFontNormalSmall:GetFont())
-    d.sip:SetFont(font, Cfg().sipcheck.size, "OUTLINE")
+    local font, size = (GameFontNormalSmall:GetFont()), Cfg().sipcheck.size
+    d.sip:SetFont(font, size, "OUTLINE")
     d.sip:SetTextColor(0.9, 0.9, 0.9)
-    d.sip:SetText(string.format("|cff%02x%02x%02x%s|r  %s", Hex(advice.r), Hex(advice.g), Hex(advice.b),
-        tostring(advice.title or ""), tostring(advice.text or "")))
+    local verdict = false
+    if advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function" then
+        local colors = type(SipCheck.COLORS) == "table" and SipCheck.COLORS or {}
+        Word(d.sipDrink, "Drink", colors.DRINK, font, size)
+        Word(d.sipOK, "OK", colors.OK, font, size)
+        verdict = SipCheck.ApplyVerdict(advice, d.sipDrink, d.sipOK) == true
+    end
+    if verdict then
+        d.sip:SetText(tostring(advice.text or ""))
+    else
+        d.sip:SetText(string.format("|cff%02x%02x%02x%s|r  %s", Hex(advice.r), Hex(advice.g), Hex(advice.b),
+            tostring(advice.title or ""), tostring(advice.text or "")))
+    end
     PlaceInfo(d)
     d.sip:Show()
+    if verdict then d.sipDrink:Show(); d.sipOK:Show() end
     return true
 end
 

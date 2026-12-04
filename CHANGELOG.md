@@ -6,6 +6,11 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Changed
+- Nameplates: works with SipCheck 2.0, which can't read your mana on WoW Forever and lets the game decide between
+  Drink and OK instead. The line under your target's plate shows both words and the game shows the right one; the
+  expected cost follows, for example *~300 mana (3 kills)*. Older SipCheck versions show as before.
+
 ## [2.3.0] - 2026-12-04
 
 ### Added
