@@ -1,5 +1,6 @@
 # Draws the Nate's Toolkit project logo (512x512 PNG) used as the CurseForge avatar.
-# A beam of light inside a silver octagon frame edged in brown, bolted together with bronze clamps and rivets, on a deep blue background.
+# A toolbox with a crossed wrench and hammer inside a silver octagon frame edged in brown, bolted together with
+# bronze clamps and rivets, on a deep blue background.
 Add-Type -AssemblyName System.Drawing
 
 $size = 512
@@ -67,52 +68,94 @@ foreach ($a in @(45, 135, 225, 315)) {
     Rivet ($ringR + 15) 0 5.5 'iron'
     $g.Restore($state)
 }
-# a riveted bronze mount for the lens at the foot of the beam
-$mount = New-Object System.Drawing.Drawing2D.GraphicsPath
-$mount.AddPolygon([System.Drawing.PointF[]]@((P ($c - 70) ($c + 138)), (P ($c + 70) ($c + 138)), (P ($c + 52) ($c + 160)), (P ($c - 52) ($c + 160))))
-$g.FillPath((New-Object System.Drawing.Drawing2D.LinearGradientBrush (P 0 ($c + 138)), (P 0 ($c + 160)), (Color 255 176 124 80), (Color 255 82 50 25)), $mount)
-$g.DrawPath((New-Object System.Drawing.Pen (Color 255 25 25 32), 3), $mount)
-foreach ($x in @(($c - 50), ($c - 17), ($c + 17), ($c + 50))) { Rivet $x ($c + 149) 5 'iron' }
-
-# Beam: a tall tapered shaft of light, white core fading to blue
-$beam = New-Object System.Drawing.Drawing2D.GraphicsPath
-$beam.AddPolygon([System.Drawing.PointF[]]@(
-    (New-Object System.Drawing.PointF ($c - 46), ($c + 150)),
-    (New-Object System.Drawing.PointF ($c - 12), ($c - 150)),
-    (New-Object System.Drawing.PointF ($c + 12), ($c - 150)),
-    (New-Object System.Drawing.PointF ($c + 46), ($c + 150))
-))
-$beamBrush = New-Object System.Drawing.Drawing2D.LinearGradientBrush (New-Object System.Drawing.PointF $c, ($c - 150)), (New-Object System.Drawing.PointF $c, ($c + 150)), (Color 255 255 255 255), (Color 120 64 192 255)
-$g.FillPath($beamBrush, $beam)
-$core = New-Object System.Drawing.Drawing2D.GraphicsPath
-$core.AddPolygon([System.Drawing.PointF[]]@(
-    (New-Object System.Drawing.PointF ($c - 14), ($c + 150)),
-    (New-Object System.Drawing.PointF ($c - 3), ($c - 150)),
-    (New-Object System.Drawing.PointF ($c + 3), ($c - 150)),
-    (New-Object System.Drawing.PointF ($c + 14), ($c + 150))
-))
-$g.FillPath((New-Object System.Drawing.SolidBrush (Color 230 255 255 255)), $core)
-
-# Base: a small glowing lens the beam rises from
-for ($i = 0; $i -lt 10; $i++) {
-    $w = 150 - $i * 10; $h = 44 - $i * 3
-    $g.FillEllipse((New-Object System.Drawing.SolidBrush (Color (20 + $i * 10) 120 210 255)), $c - $w / 2, $c + 150 - $h / 2, $w, $h)
+# --- Toolbox: Nate's Toolkit's purpose. Crossed wrench and hammer behind a brown box with silver fittings. ---
+function Steel($a, $b) { New-Object System.Drawing.Drawing2D.LinearGradientBrush $a, $b, (Color 255 236 240 246), (Color 255 110 116 130) }
+function Brown($a, $b) { New-Object System.Drawing.Drawing2D.LinearGradientBrush $a, $b, (Color 255 158 106 64), (Color 255 76 46 24) }
+function Outline($w) {
+    $p = New-Object System.Drawing.Pen (Color 255 25 22 24), $w
+    $p.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Miter
+    $p
+}
+function Shape($pts) {
+    $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $path.AddPolygon([System.Drawing.PointF[]]$pts)
+    $path
+}
+# Draws in a frame turned to $angle around ($x, $y), so tools are drawn along +x.
+function Along($x, $y, $angle, [scriptblock]$draw) {
+    $state = $g.Save()
+    $g.TranslateTransform($x, $y)
+    $g.RotateTransform($angle)
+    & $draw
+    $g.Restore($state)
 }
 
-# Spark at the top of the beam (four-point star)
-$star = New-Object System.Drawing.Drawing2D.GraphicsPath
-$sy = $c - 150
-$star.AddPolygon([System.Drawing.PointF[]]@(
-    (New-Object System.Drawing.PointF $c, ($sy - 46)),
-    (New-Object System.Drawing.PointF ($c + 10), ($sy - 10)),
-    (New-Object System.Drawing.PointF ($c + 46), $sy),
-    (New-Object System.Drawing.PointF ($c + 10), ($sy + 10)),
-    (New-Object System.Drawing.PointF $c, ($sy + 46)),
-    (New-Object System.Drawing.PointF ($c - 10), ($sy + 10)),
-    (New-Object System.Drawing.PointF ($c - 46), $sy),
-    (New-Object System.Drawing.PointF ($c - 10), ($sy - 10))
-))
-$g.FillPath((New-Object System.Drawing.SolidBrush (Color 255 240 244 250)), $star)
+# wrench, handle hidden behind the box, open jaw at the top left
+Along ($c + 40) ($c + 60) -135 {
+    $L = 175
+    $shaft = Shape @((P 0 -10), (P $L -10), (P $L 10), (P 0 10))
+    $g.FillPath((Steel (P 0 -10) (P 0 10)), $shaft); $g.DrawPath((Outline 3), $shaft)
+    $head = Shape @((P ($L - 6) -15), (P ($L + 8) -31), (P ($L + 40) -31), (P ($L + 40) -11), (P ($L + 16) -11),
+        (P ($L + 16) 11), (P ($L + 40) 11), (P ($L + 40) 31), (P ($L + 8) 31), (P ($L - 6) 15))
+    $g.FillPath((Steel (P 0 -31) (P 0 31)), $head); $g.DrawPath((Outline 3), $head)
+}
+# hammer: wooden handle, squared steel sledge head with bevelled faces
+Along ($c - 40) ($c + 60) -45 {
+    $L = 165
+    $handle = Shape @((P 0 -9), (P $L -9), (P $L 9), (P 0 9))
+    $g.FillPath((Brown (P 0 -9) (P 0 9)), $handle); $g.DrawPath((Outline 3), $handle)
+    $head = Shape @((P ($L - 14) -44), (P ($L + 14) -44), (P ($L + 20) -38), (P ($L + 20) 38), (P ($L + 14) 44),
+        (P ($L - 14) 44), (P ($L - 20) 38), (P ($L - 20) -38))
+    $g.FillPath((Steel (P ($L + 20) 0) (P ($L - 20) 0)), $head); $g.DrawPath((Outline 3), $head)
+    $g.DrawLine((Outline 2), ($L - 20), -30, ($L + 20), -30)
+    $g.DrawLine((Outline 2), ($L - 20), 30, ($L + 20), 30)
+}
+
+# handle: a square bracket on two posts
+$bracket = New-Object System.Drawing.Drawing2D.GraphicsPath
+$bracket.AddLines([System.Drawing.PointF[]]@((P ($c - 42) ($c - 22)), (P ($c - 42) ($c - 62)), (P ($c + 42) ($c - 62)), (P ($c + 42) ($c - 22))))
+foreach ($layer in @(@(25, 22, 24, 17), @(150, 156, 170, 11), @(236, 240, 246, 3))) {
+    $pen = New-Object System.Drawing.Pen (Color 255 $layer[0] $layer[1] $layer[2]), $layer[3]
+    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Miter
+    $g.DrawPath($pen, $bracket)
+}
+
+# box body (brown) with a darker panel line, then the silver lid
+$body = Shape @((P ($c - 105) $c), (P ($c + 105) $c), (P ($c + 105) ($c + 100)), (P ($c - 105) ($c + 100)))
+$g.FillPath((Brown (P 0 $c) (P 0 ($c + 100))), $body)
+$g.DrawLine((New-Object System.Drawing.Pen (Color 160 40 24 12), 3), $c - 105, $c + 52, $c + 105, $c + 52)
+$g.DrawPath((Outline 4), $body)
+$lid = Shape @((P ($c - 88) ($c - 24)), (P ($c + 88) ($c - 24)), (P ($c + 112) ($c + 4)), (P ($c - 112) ($c + 4)))
+$g.FillPath((Steel (P 0 ($c - 24)) (P 0 ($c + 4))), $lid)
+$g.DrawPath((Outline 4), $lid)
+$g.DrawLine((New-Object System.Drawing.Pen (Color 170 255 255 255), 2), $c - 84, $c - 20, $c + 84, $c - 20)
+# silver bottom rail and corner plates, riveted
+$rail = Shape @((P ($c - 108) ($c + 86)), (P ($c + 108) ($c + 86)), (P ($c + 108) ($c + 102)), (P ($c - 108) ($c + 102)))
+$g.FillPath((Steel (P 0 ($c + 86)) (P 0 ($c + 102))), $rail); $g.DrawPath((Outline 3), $rail)
+foreach ($x in @(($c - 105), ($c + 81))) {
+    $plate = Shape @((P $x ($c + 6)), (P ($x + 24) ($c + 6)), (P ($x + 24) ($c + 30)), (P $x ($c + 30)))
+    $g.FillPath((Steel (P 0 ($c + 6)) (P 0 ($c + 30))), $plate); $g.DrawPath((Outline 3), $plate)
+    Rivet ($x + 12) ($c + 18) 5 'iron'
+}
+foreach ($x in @(($c - 84), ($c - 42), ($c + 42), ($c + 84))) { Rivet $x ($c + 94) 4.5 'bronze' }
+foreach ($x in @(($c - 42), ($c + 42))) { Rivet $x ($c - 30) 5.5 'bronze' }
+# latch plate with a blue gem, a nod to the old beam
+$latch = Shape @((P ($c - 20) ($c - 10)), (P ($c + 20) ($c - 10)), (P ($c + 20) ($c + 40)), (P ($c - 20) ($c + 40)))
+$g.FillPath((Steel (P 0 ($c - 10)) (P 0 ($c + 40))), $latch); $g.DrawPath((Outline 3), $latch)
+$gy = $c + 15
+for ($i = 0; $i -lt 6; $i++) {
+    $s = 26 - $i * 3
+    $g.FillPolygon((New-Object System.Drawing.SolidBrush (Color (14 + $i * 10) 110 200 255)), [System.Drawing.PointF[]]@((P $c ($gy - $s)), (P ($c + $s) $gy), (P $c ($gy + $s)), (P ($c - $s) $gy)))
+}
+$gem = Shape @((P $c ($gy - 13)), (P ($c + 11) $gy), (P $c ($gy + 13)), (P ($c - 11) $gy))
+$g.FillPath((New-Object System.Drawing.Drawing2D.LinearGradientBrush (P 0 ($gy - 13)), (P 0 ($gy + 13)), (Color 255 220 245 255), (Color 255 30 110 220)), $gem)
+$g.DrawPath((Outline 2), $gem)
+
+# NTK's four-point star above the handle
+$sx = $c; $sy = $c - 112; $sr = 34; $k = 8
+$g.FillPolygon((New-Object System.Drawing.SolidBrush (Color 255 240 244 250)), [System.Drawing.PointF[]]@(
+    (P $sx ($sy - $sr)), (P ($sx + $k) ($sy - $k)), (P ($sx + $sr) $sy), (P ($sx + $k) ($sy + $k)),
+    (P $sx ($sy + $sr)), (P ($sx - $k) ($sy + $k)), (P ($sx - $sr) $sy), (P ($sx - $k) ($sy - $k))))
 
 $g.Dispose()
 $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
