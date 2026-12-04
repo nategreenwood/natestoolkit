@@ -6,6 +6,11 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.2.1-beta.1] - 2026-12-04
+
+### Changed
+- Test build for the new automatic CurseForge upload. The addon is the same as 2.2.0.
+
 ## [2.2.0] - 2026-12-04
 
 ### Added
