@@ -18,7 +18,7 @@ Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
 | **Execute** | Execute, Hammer of Wrath | Hostile target at or below the threshold (default 20%) | Icon, ring, name, button glow |
 | **Buff reminder** | Lightning Shield, Battle Shout, Arcane Intellect, armors, aspects, poisons, imbues | Buff missing or about to run out (and, optionally, while it's up) | Red "MISSING" icon, yellow countdown, live timer and charges, sound, glow on the button to recast |
 | **Unit frames** | Your player and target frames | Always (target frame while you have a target) | Health and power bars, texts, portrait, cast bar, target debuffs, status icons and combo points, all laid out in a click-and-drag editor |
-| **Nameplates** | Your Flame Shock, Corruption, Rend and so on, execute range, interruptible casts, combo points | On enemy nameplates | Your debuffs with timers above each plate, a red skull in execute range, the cast icon when you can interrupt, combo pips under your target |
+| **Nameplates** | Your Flame Shock, Corruption, Rend and so on, buffs you can dispel, execute range, interruptible casts, combo points | On enemy nameplates | Your debuffs with timers above each plate, dispellable buffs (blue edge) on your target's plate, a red skull in execute range, the cast icon when you can interrupt, combo pips under your target |
 | **Totem timers** | Your four totems (shaman) | While a totem is down | Totem icons with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the movable bar to cancel it |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
@@ -112,7 +112,7 @@ Turn them on under **Options → AddOns → Nate's Toolkit → Unit Frames**, or
 - With no target, the **target frame shows a preview** of your own character.
 - **Esc** or **Done** closes the editor. It also closes automatically when combat starts, because the frames are secure.
 - The **target frame** shows what your DoTs will still take off its health (a highlighted stretch at the end of the
-  bar) and a **skull** when they'll kill it. A **range mark** (green check / red X) sits beside the target's nameplate.
+  bar) and a **skull** when they'll kill it, on the frame and on the target's nameplate. A **range mark** (green check / red X) sits beside the target's nameplate.
   Both are under *Target extras* on the Unit Frames tab; `/ntk dots` shows what's tracked.
 - With **DoesItDiePlus** installed, its DoT kill marks, kill skull, cast damage, heals and shields show on these frames.
 

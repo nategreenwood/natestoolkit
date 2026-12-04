@@ -596,14 +596,16 @@ do
     Checkbox(page, 16, -324, "Show what your DoTs will still take off the target's health", dots, "enabled",
         "A highlighted stretch at the end of the target frame's health bar. If it reaches the left end, your DoTs " ..
         "will kill the target. Needs Nate's Toolkit unit frames.", ApplyTI)
-    Checkbox(page, 16, -348, "Skull when your DoTs will kill the target", dots, "skull",
+    Checkbox(page, 36, -348, "Also on the target's nameplate", dots, "plate",
+        "The same marker on the nameplate's health bar, with the skull in its middle.", ApplyTI)
+    Checkbox(page, 16, -372, "Skull when your DoTs will kill the target", dots, "skull",
         "On the target's portrait, or beside the target frame when it has no portrait.", ApplyTI)
-    Checkbox(page, 16, -372, "Range mark: green check in range, red X out of range", rng, "enabled",
+    Checkbox(page, 16, -396, "Range mark: green check in range, red X out of range", rng, "enabled",
         "Measured with your class's main attack (Lightning Bolt for shamans). /ntk dots shows which spell.", ApplyTI)
-    Checkbox(page, 36, -396, "Show the green check too (untick: only the red X)", rng, "showIn", nil, ApplyTI)
-    Radio(page, 40, -420, "Beside the target's nameplate (target frame when it has none)", rng, "where", "plate", ApplyTI)
-    Radio(page, 40, -444, "Beside the target frame", rng, "where", "frame", ApplyTI)
-    Text(page, "GameFontDisableSmall", 16, -474,
+    Checkbox(page, 36, -420, "Show the green check too (untick: only the red X)", rng, "showIn", nil, ApplyTI)
+    Radio(page, 40, -444, "Beside the target's nameplate (target frame when it has none)", rng, "where", "plate", ApplyTI)
+    Radio(page, 40, -468, "Beside the target frame", rng, "where", "frame", ApplyTI)
+    Text(page, "GameFontDisableSmall", 16, -496,
         "DoT damage is estimated: from the spell description at first, then from the real tick sizes as they land " ..
         "(remembered between sessions). /ntk dots shows what's tracked.", 620)
 end
@@ -636,6 +638,10 @@ do
     end })
     Slider(page, 20, -190, "Icon size", deb, "size", 12, 36, 1, function(v) return v .. " px" end)
     Slider(page, 20, -240, "How many", deb, "max", 1, 12, 1)
+    Checkbox(page, 16, -270, "Show buffs you can dispel or purge (blue edge)", function() return ns.db.nameplates.buffs end,
+        "enabled", "Magic buffs and enrages on enemies, above the right end of the plate. On your target's plate only; " ..
+        "untick 'Only on my target' below to show them on every enemy.")
+    Checkbox(page, 36, -294, "Only on my target", function() return ns.db.nameplates.buffs end, "targetOnly")
 
     Text(page, "GameFontNormal", 340, -56, "Highlights")
     Checkbox(page, 340, -74, "Execute range (red skull)", ex, "enabled",
@@ -656,9 +662,9 @@ do
         "Works in the movable bar while positions are locked. The bar above your target's nameplate only shows timers, " ..
         "because the game doesn't let addons move clickable buttons during a fight.")
 
-    Text(page, "GameFontNormal", 16, -300, "Position on the plate")
-    Slider(page, 20, -320, "Horizontal offset", np, "offsetX", -60, 60, 1)
-    Slider(page, 20, -370, "Vertical offset", np, "offsetY", -40, 60, 1)
+    Text(page, "GameFontNormal", 16, -328, "Position on the plate")
+    Slider(page, 20, -348, "Horizontal offset", np, "offsetX", -60, 60, 1)
+    Slider(page, 20, -396, "Vertical offset", np, "offsetY", -40, 60, 1)
 
     Text(page, "GameFontDisableSmall", 16, -446,
         "To move the totem bar, untick Lock positions on the General tab and drag the 'Totem timers' box.\n" ..

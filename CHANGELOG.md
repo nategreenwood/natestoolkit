@@ -21,6 +21,9 @@ becomes the release notes on GitHub and CurseForge.
 - DoT marker on the target frame: a highlighted stretch at the end of the health bar shows what your DoTs will still
   take off, with a skull when they'll kill the target. Damage starts from the spell description and learns the real
   tick sizes as they land. Works in combat (the comparison with hidden health is done by the game's status bars).
+  The same marker and skull show on the target's nameplate.
+- Buffs you can dispel or purge (Magic buffs, enrages) on your target's nameplate, with a blue edge, on by default.
+  Uses the game's own "dispellable" aura filter, so it works in combat. Can be shown on every enemy plate instead.
 - Range mark: a green check while your target is in range of your main attack, a red X when it isn't, beside the
   target's nameplate or the target frame. `/ntk dots` shows what's tracked and which spell measures range.
 - DoesItDiePlus support: its DoT kill marks, kill skull, cast damage, heals and shields now go on Nate's Toolkit's

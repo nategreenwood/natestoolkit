@@ -23,7 +23,7 @@ local TI = {}
 ns.TargetInfo = TI
 
 TI.DEFAULTS = {
-    dots = { enabled = true, skull = true, color = { r = 1, g = 0.82, b = 0.15 }, alpha = 0.7 },
+    dots = { enabled = true, skull = true, plate = true, color = { r = 1, g = 0.82, b = 0.15 }, alpha = 0.7 },
     range = { enabled = true, where = "plate", size = 22, showIn = true },
 }
 
@@ -246,14 +246,14 @@ local function Pulse(region)
     ag:Play()
 end
 
-local function Widgets(fr)
-    if fr.ntkDots then return fr.ntkDots end
-    local w = {}
+-- Marker (clipped to `bar`, parented to clipParent) and skull window (parented to windowParent).
+local function NewWidgets(bar, clipParent, windowParent)
+    local w = { healthBar = bar }
     -- marker, clipped to the health bar
-    w.clip = CreateFrame("Frame", nil, fr.health)
-    w.clip:SetAllPoints(fr.health)
+    w.clip = CreateFrame("Frame", nil, clipParent)
+    w.clip:SetAllPoints(bar)
     w.clip:SetClipsChildren(true)
-    w.clip:SetFrameLevel(fr.health:GetFrameLevel() + 3)
+    w.clip:SetFrameLevel(bar:GetFrameLevel() + 3)
     w.bar = CreateFrame("StatusBar", nil, w.clip)
     w.bar:SetStatusBarTexture(WHITE)
     w.bar:SetMinMaxValues(0, 1)
@@ -263,9 +263,9 @@ local function Widgets(fr)
     w.edge:SetWidth(1)
     w.clip:Hide()
     -- skull window
-    w.window = CreateFrame("Frame", nil, fr.textLayer or fr)
+    w.window = CreateFrame("Frame", nil, windowParent)
     w.window:SetClipsChildren(true)
-    w.window:SetFrameLevel((fr.textLayer or fr):GetFrameLevel() + 2)
+    w.window:SetFrameLevel(math.max(windowParent:GetFrameLevel(), bar:GetFrameLevel()) + 4)
     w.skullBar = CreateFrame("StatusBar", nil, w.window)
     w.skullBar:SetStatusBarTexture(WHITE)
     w.skullBar:SetStatusBarColor(0, 0, 0, 0)
@@ -275,24 +275,31 @@ local function Widgets(fr)
     w.skull:SetPoint("RIGHT", w.skullBar:GetStatusBarTexture(), "RIGHT")
     Pulse(w.skull)
     w.window:Hide()
-    fr.ntkDots = w
     return w
 end
 
-local function HideDots(fr)
-    local w = fr and fr.ntkDots
+local function Widgets(fr)
+    if not fr.ntkDots then fr.ntkDots = NewWidgets(fr.health, fr.health, fr.textLayer or fr) end
+    return fr.ntkDots
+end
+
+local function HideWidgets(w)
     if not w then return end
     w.clip:Hide()
     w.window:Hide()
 end
 
-local function LayoutDots(fr, w)
+local function HideDots(fr)
+    HideWidgets(fr and fr.ntkDots)
+end
+
+-- The marker: as big as the health bar, its far end pinned to where the health fill ends.
+local function LayoutMarker(w, health)
     local s = Cfg().dots
-    -- marker: as big as the health bar, its far end pinned to where the health fill ends
-    local tex = fr.health:GetStatusBarTexture()
-    local reverse = fr.health:GetReverseFill() and true or false
+    local tex = health:GetStatusBarTexture()
+    local reverse = health:GetReverseFill() and true or false
     w.bar:ClearAllPoints()
-    w.bar:SetSize(fr.health:GetWidth(), fr.health:GetHeight())
+    w.bar:SetSize(health:GetWidth(), health:GetHeight())
     w.edge:ClearAllPoints()
     local fill = w.bar:GetStatusBarTexture()
     if reverse then
@@ -307,6 +314,16 @@ local function LayoutDots(fr, w)
         w.edge:SetPoint("BOTTOM", fill, "BOTTOMLEFT")
     end
     w.bar:SetStatusBarColor(s.color.r, s.color.g, s.color.b, s.alpha)
+end
+
+local function SizeSkull(w, size)
+    w.window:SetSize(size, size)
+    w.skullBar:SetSize(SKULL_BAR_LENGTH, size)
+    w.skull:SetSize(size, size)
+end
+
+local function LayoutDots(fr, w)
+    LayoutMarker(w, fr.health)
     -- skull: on the portrait, or just outside the frame
     local size
     w.window:ClearAllPoints()
@@ -318,24 +335,12 @@ local function LayoutDots(fr, w)
         size = math.max(16, math.min(32, math.floor(fr:GetHeight() * 0.7)))
         w.window:SetPoint("LEFT", fr, "RIGHT", 4, 0)
     end
-    w.window:SetSize(size, size)
-    w.skullBar:SetSize(SKULL_BAR_LENGTH, size)
-    w.skull:SetSize(size, size)
+    SizeSkull(w, size)
 end
 
-local function UpdateDots()
-    local uf = ns.UF and ns.UF.frames
-    local fr = uf and uf.target
-    if not fr or not fr.health then return end
+-- Feed the remaining damage to a set of widgets; false if the client refused.
+local function FillWidgets(w, damage)
     local s = Cfg().dots
-    if not s.enabled or not fr:IsVisible() or C.Ask(UnitExists, "target") ~= true
-        or C.Ask(UnitIsDead, "target") == true then
-        return HideDots(fr)
-    end
-    local damage, count = TI.TargetDamage()
-    if count == 0 or damage <= 0 then return HideDots(fr) end
-    local w = Widgets(fr)
-    LayoutDots(fr, w)
     local ok, err = pcall(function()
         w.bar:SetMinMaxValues(0, UnitHealthMax("target"))
         w.bar:SetValue(damage)
@@ -343,12 +348,83 @@ local function UpdateDots()
         w.skullBar:SetValue(damage)
     end)
     if not ok then
-        HideDots(fr)
+        HideWidgets(w)
         if not TI.dotErr then TI.dotErr = true; Report("DoT marker", err) end
-        return
+        return false
     end
     w.clip:Show()
     w.window:SetShown(s.skull and true or false)
+    return true
+end
+
+-- The health bar of a Blizzard nameplate (the paths differ between client versions).
+local function PlateHealthBar(plate)
+    local uf = plate and plate.UnitFrame
+    if type(uf) ~= "table" then return nil end
+    local container = uf.HealthBarsContainer
+    local candidates = {
+        type(container) == "table" and container.healthBar or nil,
+        type(container) == "table" and container.HealthBar or nil,
+        uf.healthBar, uf.HealthBar,
+    }
+    for i = 1, 4 do
+        local bar = candidates[i]
+        if type(bar) == "table" and bar.GetStatusBarTexture and not (bar.IsForbidden and bar:IsForbidden())
+            and bar:IsVisible() then
+            return bar
+        end
+    end
+end
+
+local plateWidgets -- the widgets currently drawn on a nameplate
+
+local function HidePlate()
+    HideWidgets(plateWidgets)
+    plateWidgets = nil
+end
+
+local function UpdatePlateDots(damage)
+    local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+    if not ok or not plate or (plate.IsForbidden and plate:IsForbidden()) then return HidePlate() end
+    local bar = PlateHealthBar(plate)
+    if not bar then return HidePlate() end
+    local w = plate.ntkDotW
+    if not w or w.healthBar ~= bar then
+        HideWidgets(w)
+        w = NewWidgets(bar, plate, plate)
+        plate.ntkDotW = w
+    end
+    if plateWidgets and plateWidgets ~= w then HideWidgets(plateWidgets) end
+    plateWidgets = w
+    LayoutMarker(w, bar)
+    -- skull: in the middle of the plate's health bar
+    w.window:ClearAllPoints()
+    w.window:SetPoint("CENTER", bar, "CENTER")
+    SizeSkull(w, math.max(14, math.min(24, math.floor(bar:GetHeight() * 1.8))))
+    if not FillWidgets(w, damage) then plateWidgets = nil end
+end
+
+local function UpdateDots()
+    local s = Cfg().dots
+    local uf = ns.UF and ns.UF.frames
+    local fr = uf and uf.target
+    local damage, count = 0, 0
+    if s.enabled and C.Ask(UnitExists, "target") == true and C.Ask(UnitIsDead, "target") ~= true then
+        damage, count = TI.TargetDamage()
+    end
+    local any = count > 0 and damage > 0
+    -- the Nate's Toolkit target frame
+    if fr and fr.health then
+        if any and fr:IsVisible() then
+            local w = Widgets(fr)
+            LayoutDots(fr, w)
+            FillWidgets(w, damage)
+        else
+            HideDots(fr)
+        end
+    end
+    -- the target's nameplate
+    if any and s.plate then UpdatePlateDots(damage) else HidePlate() end
 end
 
 ---------------------------------------------------------------------------
@@ -494,6 +570,7 @@ end
 function TI.Reload()
     local uf = ns.UF and ns.UF.frames
     if uf and uf.target and not Cfg().dots.enabled then HideDots(uf.target) end
+    if not (Cfg().dots.enabled and Cfg().dots.plate) then HidePlate() end
     if not Cfg().range.enabled then range:Hide() end
 end
 

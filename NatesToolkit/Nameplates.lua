@@ -21,6 +21,7 @@ NP.DEFAULTS = {
     enabled = true,
     offsetX = 0, offsetY = 4,
     debuffs = { enabled = true, mode = "mine", size = 20, max = 6 },
+    buffs = { enabled = true, targetOnly = true, size = 22, max = 4 }, -- dispellable buffs (Purge, Dispel Magic, ...)
     badges = { size = 18 },
     execute = { enabled = true },
     interrupt = { enabled = true },
@@ -57,7 +58,7 @@ local function DebuffIds()
     return set, any
 end
 
-local function DebuffInit(size)
+local function DebuffInit(size, edge)
     return function(btn)
         pcall(function()
             if btn.ntkDone then return end
@@ -66,7 +67,7 @@ local function DebuffInit(size)
             if btn.SetMouseMotionEnabled then pcall(btn.SetMouseMotionEnabled, btn, false) end
             local bg = btn:CreateTexture(nil, "BACKGROUND")
             bg:SetAllPoints(btn)
-            bg:SetColorTexture(0, 0, 0, 1)
+            if edge then bg:SetColorTexture(edge[1], edge[2], edge[3], 1) else bg:SetColorTexture(0, 0, 0, 1) end
             local icon = btn:CreateTexture(nil, "ARTWORK")
             icon:SetPoint("TOPLEFT", 1, -1)
             icon:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -139,6 +140,55 @@ local function BuildDebuffs(d)
         return false
     end
     d.debuffs, d.debuffSig = c, sig
+    return true
+end
+
+-- Dispellable buffs: the client's own "dispellable" aura filter (evaluated by the game, so it keeps working
+-- when aura data is hidden). Older clients without that filter fall back to "stealable" buffs.
+local DISPELLABLE = AuraUtil and AuraUtil.AuraFilters and AuraUtil.AuraFilters.Dispellable
+local BUFF_EDGE = { 0.25, 0.65, 1 } -- a blue edge, like the game's magic color
+
+local function BuffSignature()
+    local s = Cfg().buffs
+    return table.concat({ s.size, s.max, tostring(DISPELLABLE) }, ":")
+end
+
+local function BuildBuffs(d)
+    local s = Cfg().buffs
+    local sig = BuffSignature()
+    if d.buffs and d.buffSig == sig then return true end
+    if d.buffs then pcall(d.buffs.SetEnabled, d.buffs, false); pcall(d.buffs.Hide, d.buffs); d.buffs = nil end
+    if not (ns.Auras and ns.Auras.Probe() == true) then return false end
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, d, "CustomAuraContainerTemplate")
+    if not ok or type(c) ~= "table" then return false end
+    local filter = "HELPFUL|INCLUDE_NAME_PLATE_ONLY" .. (DISPELLABLE and ("|" .. DISPELLABLE) or "")
+    local built, err = pcall(function()
+        c:Hide()
+        c:SetPoint("BOTTOMRIGHT", d, "TOPRIGHT", 0, 2)
+        c:SetSize(s.size, s.size)
+        if c.SetMouseClickEnabled then pcall(c.SetMouseClickEnabled, c, false) end
+        if c.SetMouseMotionEnabled then pcall(c.SetMouseMotionEnabled, c, false) end
+        if c.SetFlowLayoutAnchorPoint then pcall(c.SetFlowLayoutAnchorPoint, c, "BOTTOMRIGHT") end
+        if c.SetFlowLayoutGrowthDirection and AnchorUtil and AnchorUtil.FlowDirection then
+            pcall(c.SetFlowLayoutGrowthDirection, c, AnchorUtil.FlowDirection.Left, AnchorUtil.FlowDirection.Up)
+        end
+        c:SetUnit(d.unit or "target")
+        c:AddAuraGroup("ntkplatebuffs", filter, {
+            maxFrameCount = s.max,
+            initializeFrame = DebuffInit(s.size, BUFF_EDGE),
+            layout = { elementWidth = s.size, elementHeight = s.size, elementSpacing = 2, lineSpacing = 2,
+                groupSpacing = 2, elementSpacingX = 2, elementSpacingY = 2, gapX = 0 },
+            candidateFilters = (not DISPELLABLE) and { isStealable = true } or nil,
+        })
+        c:SetEnabled(true)
+        c:Show()
+    end)
+    if not built then
+        pcall(c.Hide, c)
+        Report("nameplate buffs", err)
+        return false
+    end
+    d.buffs, d.buffSig = c, sig
     return true
 end
 
@@ -219,6 +269,10 @@ local function LayoutDecor(d, plate)
     if d.debuffs then
         d.debuffs:ClearAllPoints()
         d.debuffs:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, 2)
+    end
+    if d.buffs then
+        d.buffs:ClearAllPoints()
+        d.buffs:SetPoint("BOTTOMRIGHT", d, "TOPRIGHT", 0, 2)
     end
 end
 
@@ -313,11 +367,25 @@ local function UpdateDebuffs(d)
     end
 end
 
+local function UpdateBuffs(d)
+    local s = Cfg().buffs
+    local want = s.enabled and d.hostile and (not s.targetOnly or d.isTarget) and true or false
+    if want and not d.buffs then BuildBuffs(d) end
+    if d.buffs then
+        pcall(d.buffs.SetShown, d.buffs, want)
+        if want then
+            pcall(d.buffs.SetUnit, d.buffs, d.unit)
+            pcall(d.buffs.UpdateAllAuras, d.buffs)
+        end
+    end
+end
+
 local function UpdatePlate(d)
     if not d or not d.unit then return end
     d.hostile = Hostile(d.unit)
     d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
     UpdateDebuffs(d)
+    UpdateBuffs(d)
     UpdateExecute(d)
     UpdateInterrupt(d)
     UpdateCombo(d)
@@ -351,6 +419,7 @@ local function Detach(unit)
     d:Hide()
     d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
+    if d.buffs then pcall(d.buffs.Hide, d.buffs) end
 end
 
 ---------------------------------------------------------------------------
@@ -476,6 +545,7 @@ function NP.UpdateTotems()
     else
         totemBar:SetParent(parent)
         local up = Cfg().debuffs.enabled and (Cfg().debuffs.size + 4) or 0
+        if Cfg().buffs.enabled then up = math.max(up, Cfg().buffs.size + 4) end
         totemBar:SetPoint("BOTTOM", parent, "TOP", 0, 4 + up)
     end
     local shown = 0
@@ -600,6 +670,9 @@ function NP.Reload()
             if d.debuffs and d.debuffSig ~= DebuffSignature() then
                 pcall(d.debuffs.SetEnabled, d.debuffs, false); pcall(d.debuffs.Hide, d.debuffs); d.debuffs = nil
             end
+            if d.buffs and d.buffSig ~= BuffSignature() then
+                pcall(d.buffs.SetEnabled, d.buffs, false); pcall(d.buffs.Hide, d.buffs); d.buffs = nil
+            end
             Attach(unit)
         end
         -- catch plates that were already up
@@ -635,6 +708,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
             for _, d in pairs(plates) do
                 d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
                 UpdateCombo(d)
+                UpdateBuffs(d)
             end
             -- remember the target's decor for the "above my target's plate" totem bar
             local okT, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
