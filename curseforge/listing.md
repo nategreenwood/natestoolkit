@@ -1,6 +1,7 @@
 # CurseForge listing for Nate's Toolkit
 
-Fill in https://authors.curseforge.com/ → **Create Project** with these values.
+Fill in https://authors.curseforge.com/ → **Create Project** with these values. The project exists (1851791); when
+the description below changes, paste it again on the project's **Description** tab.
 
 | Field | Value |
 |---|---|
@@ -10,7 +11,7 @@ Fill in https://authors.curseforge.com/ → **Create Project** with these values
 | Summary | Combat HUD for WoW Forever: Retail-style spell alerts and button glows, buff reminders, unit frames with a DoT kill marker, nameplate debuffs and dispellable buffs, totem timers. Works in combat. |
 | Primary category | Combat |
 | Additional categories | Unit Frames, Buffs & Debuffs, Nameplates, HUDs |
-| Logo / avatar | `curseforge/logo.png` (512×512) |
+| Logo / avatar | `curseforge/logo.png` (512×512, made by `curseforge/make-logo.ps1`): a toolbox with a wrench and a hammer in a riveted steel octagon. Since 2.3.0; upload it on the project's avatar if CurseForge still shows the old beam logo |
 | Source | https://github.com/nategreenwood/natestoolkit |
 | Issues | https://github.com/nategreenwood/natestoolkit/issues |
 | License | MIT License |
@@ -20,7 +21,7 @@ First file: upload `dist/NatesToolkit-<version>.zip` (`.\build.ps1` makes it), w
 
 ---
 
-![Nate's Toolkit](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/logo.png)
+![Nate's Toolkit](https://raw.githubusercontent.com/nategreenwood/natestoolkit/v2.3.0/curseforge/logo.png)
 
 # Nate's Toolkit
 
