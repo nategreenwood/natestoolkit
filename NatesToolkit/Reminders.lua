@@ -118,7 +118,7 @@ local function FindBuff(alert, buffs)
     for _, b in ipairs(buffs) do
         if set[b.spellId] or tContains(alert.names, b.name) then
             local remaining = (b.expires and b.expires > 0) and (b.expires - GetTime()) or nil
-            return { icon = b.icon, count = b.count, remaining = remaining,
+            return { icon = b.icon, count = b.count, remaining = remaining, instance = b.instance, spellId = b.spellId,
                 start = b.duration > 0 and (b.expires - b.duration) or nil,
                 duration = b.duration > 0 and b.duration or nil }
         end
@@ -552,9 +552,43 @@ local function HiddenNow()
     return false
 end
 
+-- In combat: ask the game about the exact buff seen before the fight (its aura instance), or its spell ID
+-- (a recast mid-fight gets a new instance). true = up, false = gone, nil = can't tell.
+-- An empty answer is only believed once the game has answered "up" in a fight before (R.askWorks): a game
+-- that simply answers nothing in combat must not turn every reminder red.
+local function AskAura(f)
+    local U = C_UnitAuras
+    if not U then return nil end
+    if R.askWorks == nil then R.askWorks = (ns.db.diag and ns.db.diag._ask and ns.db.diag._ask.works) == true end
+    local answered, up = false, false
+    if f.instance and U.GetAuraDataByAuraInstanceID then
+        local ok, a = pcall(U.GetAuraDataByAuraInstanceID, "player", f.instance)
+        if ok and not C.IsSecret(a) then
+            answered = true
+            if a ~= nil then up = true end
+        end
+    end
+    if not up and f.spellId and U.GetPlayerAuraBySpellID then
+        local ok, a = pcall(U.GetPlayerAuraBySpellID, f.spellId)
+        if ok and not C.IsSecret(a) then
+            answered = true
+            if a ~= nil then up = true end
+        end
+    end
+    if up then
+        if not R.askWorks then
+            R.askWorks = true
+            R.Diag("_ask", "works", true)
+        end
+        return true
+    end
+    if answered and R.askWorks then return false end
+    return nil
+end
+
 local function UpdateSlot(f, buffs, rd)
     local alert = f.alert
-    local present, info
+    local present, info, asked
     if alert.kind == "weapon" then
         present, info = WeaponEnchant(alert.slot)
     elseif buffs then
@@ -564,6 +598,8 @@ local function UpdateSlot(f, buffs, rd)
         SampleTrack(f, present)
         -- remember it for the fight, when buffs can't be read
         f.assumed = present
+        f.instance = info and info.instance or nil
+        if info and info.spellId then f.spellId = info.spellId end -- kept after it drops, to spot a recast
         f.expiresAt = (info and info.remaining) and (GetTime() + info.remaining) or nil
         if info and info.duration then f.lastDuration = info.duration end
     else
@@ -574,13 +610,17 @@ local function UpdateSlot(f, buffs, rd)
         --  3. no native frame (spell ID not learned yet): carry the last known state forward (up until it
         --     times out or you recast it). Buffs that lose charges (Lightning Shield) can't be followed here.
         local tracked = f.coverable and f.trackAnchored and R.TrackVerified()
+        asked = AskAura(f)
         local path = (f.coverable and f.watching and seen[alert.key] ~= nil) and "watched"
+            or asked ~= nil and "asked the game"
             or tracked and "container size"
             or (f.coverable and rd.untracked ~= "hide") and "under live icon"
             or (f.coverable and "hidden (untracked)" or "carried forward (no spell ID)")
         if f.lastPath ~= path then f.lastPath = path; R.Diag(alert.key, "combatPath", path) end
         if f.coverable and f.watching and seen[alert.key] ~= nil then
             present = seen[alert.key]
+        elseif asked ~= nil then
+            present = asked
         elseif tracked then
             -- shows itself exactly while the buff is missing; we never learn which, so no glow or sound
             SetTracked(f)
@@ -619,7 +659,8 @@ local function UpdateSlot(f, buffs, rd)
         SetGlow(alert, false)
         f.lastPresent = true
     else
-        if f.lastPresent == true and buffs then DropSound(alert) end -- (in combat the watcher plays it)
+        -- (in combat the watcher plays it, or this does when the game answered "gone")
+        if f.lastPresent == true and (buffs or asked == false) then DropSound(alert) end
         SetState(f, "missing")
         f:Show()
         SetGlow(alert, true)
@@ -747,6 +788,10 @@ function R.StatusLines()
             t and t.full or 0, t and t.empty or 0, t and t.bad or 0,
             (t and (t.empty or 0) == 0) and " - let a tracked buff be gone for a few seconds out of combat" or "")
     end
+    if R.askWorks == nil then R.askWorks = (ns.db.diag and ns.db.diag._ask and ns.db.diag._ask.works) == true end
+    lines[#lines + 1] = R.askWorks
+        and "  in-combat buff check (asks the game): |cff40ff40working|r - reminders show only while a buff is missing"
+        or "  in-combat buff check (asks the game): |cffffaa00not confirmed yet|r - fight once with a reminder buff up"
     for _, alert in ipairs(ns.alerts) do
         if alert.reminder then
             local why

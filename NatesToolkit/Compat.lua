@@ -132,7 +132,7 @@ function C.PlayerBuffs()
             local name, id = Plain(a.name), Plain(a.spellId)
             if not name or not id then return nil end -- hidden in combat
             list[#list + 1] = {
-                name = name, spellId = id, icon = Plain(a.icon),
+                name = name, spellId = id, icon = Plain(a.icon), instance = Plain(a.auraInstanceID),
                 count = Plain(a.applications) or 0,
                 duration = Plain(a.duration) or 0, expires = Plain(a.expirationTime) or 0,
             }

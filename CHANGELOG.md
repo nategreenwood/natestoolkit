@@ -7,6 +7,9 @@ becomes the release notes on GitHub and CurseForge.
 ## [Unreleased]
 
 ### Added
+- Buff reminders in combat now ask the game whether the exact buff seen before the fight (or a recast of it) is
+  still up. Where the game answers, a reminder shows only while its buff is missing, with no live buff icon while
+  it's up, and sounds when the buff drops mid-fight. `/ntk status` shows whether the check works on your client.
 - **Tooltips**, with a click-to-edit editor (`/ntk tips`, or the new Tooltips tab). The editor shows a sample
   tooltip for a player, a mob and an item and redraws it as you change things; click a line, the border or a bar to
   edit it, and drag lines to reorder them.
