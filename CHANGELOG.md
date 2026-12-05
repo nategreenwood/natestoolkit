@@ -11,6 +11,8 @@ becomes the release notes on GitHub and CurseForge.
   it's you). On your target by default; can be shown on every enemy plate. Nameplates tab, *Who they're targeting*.
 
 ### Fixed
+- Positions: the drag boxes rise above the action bars and other addons' frames while unlocked. The buff reminder
+  box, which often sits just above the bars, couldn't be dragged.
 - Nameplates: on WoW Forever a player's surname showed again on its own line under their plate, as if it were a
   title (for example "Kimi Todoke" with "Todoke" below). Only real titles show there now.
 

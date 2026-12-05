@@ -70,6 +70,10 @@ local function PlaceAnchor(f)
     f.box:SetShown(unlocked)
     f.text:SetShown(unlocked)
     f:EnableMouse(unlocked)
+    -- While unlocked the box sits above the action bars and other addons' frames, which would otherwise take the
+    -- mouse first (the buff reminder box often sits just above the bars). Locked, it goes back under them.
+    f:SetFrameStrata(unlocked and "HIGH" or "MEDIUM")
+    if unlocked then f:Raise() end
 end
 V.PlaceAnchor = PlaceAnchor
 
