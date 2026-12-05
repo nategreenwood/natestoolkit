@@ -161,7 +161,7 @@ player, a mob or an item, drawn by the same code as the real ones, and redraws i
 | Guild / NPC title | Guild rank, guild colour; an NPC's `<title>` |
 | Level, race and class | Level in difficulty colours, race, class in class colours, creature type |
 | Reaction, their target, targeted by | Hostile / Friendly in colour; who they target (a red YOU for you); who in your group targets them |
-| SipCheck mana | "Mana: ~420 (8 kills)" on hostile mobs out of combat, with Drink or OK decided by the game against your hidden mana. Needs SipCheck; with SipCheck 2.2.0 and older it only shows on your target. The text is yours to set: `{cost}`, `{source}`, `{need}`, `{max}`, `{percent}` and `{name}` are filled in, and the Drink / OK word can be turned off |
+| SipCheck mana | "Mana: ~420 (8 kills)" on hostile mobs out of combat, with Drink or OK decided by the game against your hidden mana. Needs SipCheck; with SipCheck 2.3.0 and older it only shows on your target. The text is yours to set: `{cost}`, `{source}`, `{need}`, `{max}`, `{percent}` and `{name}` are filled in, and the Drink / OK word can be turned off |
 | Quests and other addons | The game's quest lines, a pet's owner, and lines other addons add, where you put them |
 | NPC ID | The mob's ID (out of combat on WoW Forever) |
 | Health and power bars | Height, colour, text (%, value or both), texture; power only for mana users |

@@ -975,7 +975,7 @@ do
 
     L:Header("SipCheck")
     L:Check{ label = "Mana cost and Drink / OK on mobs", t = sip, key = "enabled", enabledIf = on,
-        tip = "Needs the SipCheck addon: its estimate of the mana a mob costs you, out of combat. With SipCheck 2.2 " ..
+        tip = "Needs the SipCheck addon: its estimate of the mana a mob costs you, out of combat. With SipCheck 2.3 " ..
             "and older only on your target." }
 
     R:Header("Position")

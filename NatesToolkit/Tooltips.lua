@@ -293,7 +293,7 @@ local function GroupUnits()
     return list
 end
 
--- SipCheck's advice for a unit: GetAdviceFor (SipCheck after 2.2.0) works for any unit; older versions only know
+-- SipCheck's advice for a unit: GetAdviceFor (SipCheck 2.4.0 and later) works for any unit; older versions only know
 -- your target, so the line only shows when you hover your target.
 function TT.SipAdvice(unit)
     if type(SipCheck) ~= "table" or type(unit) ~= "string" then return nil end
