@@ -29,6 +29,7 @@ NP.DEFAULTS = {
     interrupt = { enabled = true },
     combo = { enabled = true },
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
+    targettarget = { enabled = true, targetOnly = true, size = 10 }, -- "» who they're targeting" under enemy plates
     sipcheck = { enabled = true, size = 10 },            -- SipCheck's mana advice under the target's plate (off: its box)
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
@@ -253,6 +254,10 @@ local function NewDecor(plate)
     d.guild = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     d.guild:SetWordWrap(false)
     d.guild:Hide()
+    -- who this enemy is targeting, under everything else
+    d.tt = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    d.tt:SetWordWrap(false)
+    d.tt:Hide()
     -- SipCheck's mana advice, under the target's plate
     d.sip = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     d.sip:SetWordWrap(false)
@@ -392,6 +397,17 @@ local function PlaceInfo(d)
     -- text moves right by half the word's width so the whole line stays centred under the plate.
     d.sip:ClearAllPoints()
     d.sip:SetPoint("TOP", d, "BOTTOM", d.sipShift or 0, y)
+    -- target of target: under the lowest line that shows
+    d.tt:ClearAllPoints()
+    if d.guild:IsShown() then
+        d.tt:SetPoint("TOP", d.guild, "BOTTOM", 0, -1)
+    elseif d.title:IsShown() then
+        d.tt:SetPoint("TOP", d.title, "BOTTOM", 0, -1)
+    elseif d.sip:IsShown() then
+        d.tt:SetPoint("TOP", d.sip, "BOTTOM", -(d.sipShift or 0), -1)
+    else
+        d.tt:SetPoint("TOP", d, "BOTTOM", 0, y)
+    end
 end
 
 -- The title part of a player's full name ("Sergeant Bob" -> "Sergeant", "Bob the Patient" -> "the Patient").
@@ -447,6 +463,42 @@ local function UpdateInfo(d)
     PlaceInfo(d)
 end
 
+-- "» Name" under an enemy's plate: who it is targeting. Red "» YOU" when it's you, class colours for players.
+-- In combat the name may be hidden from addons: it can't be tested then, only handed to the client to show.
+local function UpdateTargetTarget(d)
+    local s = Cfg().targettarget
+    d.tt:Hide()
+    if s.enabled and d.hostile and (not s.targetOnly or d.isTarget) then
+        local tu = d.unit .. "target"
+        if C.Ask(UnitExists, tu) ~= false then
+            local text, r, g, b
+            if C.Ask(UnitIsUnit, tu, "player") == true then
+                text, r, g, b = "» YOU", 1, 0.25, 0.2
+            else
+                local okN, name = pcall(UnitName, tu)
+                if okN and C.IsSecret(name) then
+                    local okF, formatted = pcall(string.format, "» %s", name)
+                    if okF then text = formatted end
+                elseif okN and type(name) == "string" and name ~= "" then
+                    text = "» " .. name
+                end
+                r, g, b = 0.9, 0.9, 0.9
+                local okC, _, class = pcall(UnitClass, tu)
+                if okC and C.Ask(UnitIsPlayer, tu) == true and not C.IsSecret(class) then
+                    local color = type(class) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
+                    if color then r, g, b = color.r, color.g, color.b end
+                end
+            end
+            if text then
+                d.tt:SetFont((GameFontNormalSmall:GetFont()), s.size, "OUTLINE")
+                d.tt:SetTextColor(r, g, b)
+                if pcall(d.tt.SetText, d.tt, text) then d.tt:Show() end
+            end
+        end
+    end
+    PlaceInfo(d)
+end
+
 local function UpdateDebuffs(d)
     local s = Cfg().debuffs
     local want = s.enabled and d.hostile
@@ -483,6 +535,7 @@ local function UpdatePlate(d)
     UpdateInterrupt(d)
     UpdateCombo(d)
     UpdateInfo(d)
+    UpdateTargetTarget(d)
 end
 
 local function Attach(unit)
@@ -510,7 +563,7 @@ local function Detach(unit)
     if NP.targetDecor == d then NP.targetDecor = nil end
     d.unit = nil
     d:Hide()
-    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.sip:Hide()
+    d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.tt:Hide(); d.sip:Hide()
     d.sipDrink:Hide(); d.sipOK:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
     if d.buffs then pcall(d.buffs.Hide, d.buffs) end
@@ -548,7 +601,7 @@ end
 local function SipShown() return ns.db and Cfg().enabled and Cfg().sipcheck.enabled end
 
 local function ShowSipCheck(advice)
-    for _, d in pairs(plates) do d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide() end
+    for _, d in pairs(plates) do d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide(); PlaceInfo(d) end
     if not (advice and SipShown()) then return false end
     local d = TargetDecor()
     if not d then return false end
@@ -573,9 +626,9 @@ local function ShowSipCheck(advice)
     else
         d.sip:SetText(tostring(advice.text or ""))
     end
-    PlaceInfo(d)
     d.sip:Show()
     if verdict then d.sipDrink:Show(); d.sipOK:Show() end
+    PlaceInfo(d)
     return true
 end
 
@@ -868,7 +921,7 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
     "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
-    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "UNIT_NAME_UPDATE", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "UNIT_NAME_UPDATE", "UNIT_TARGET", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 
@@ -888,7 +941,7 @@ ev:SetScript("OnEvent", function(_, event, unit)
                 d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
                 UpdateCombo(d)
                 UpdateBuffs(d)
-                PlaceInfo(d)
+                UpdateTargetTarget(d)
             end
             -- remember the target's decor for the "above my target's plate" totem bar
             local okT, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
@@ -908,6 +961,9 @@ ev:SetScript("OnEvent", function(_, event, unit)
         elseif event == "UNIT_NAME_UPDATE" then
             local d = plates[unit]
             if d then UpdateInfo(d) end
+        elseif event == "UNIT_TARGET" then
+            local d = plates[unit]
+            if d then UpdateTargetTarget(d) end
         elseif event == "PLAYER_TOTEM_UPDATE" then
             NP.UpdateTotems()
         elseif event == "PLAYER_REGEN_DISABLED" then

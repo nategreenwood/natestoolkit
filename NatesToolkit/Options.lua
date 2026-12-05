@@ -803,6 +803,13 @@ do
     L:Check{ label = "Title under their plate", t = ply, key = "title" }
     L:Check{ label = "Guild under their plate", t = ply, key = "guild" }
 
+    local function tgt() return ns.db.nameplates.targettarget end
+    L:Header("Who they're targeting")
+    L:Check{ label = "Show who an enemy is targeting", t = tgt, key = "enabled",
+        tip = "\194\187 Name under the plate, in class colours for players, or a red \194\187 YOU when it's you." }
+    L:Check{ label = "Only on your target", t = tgt, key = "targetOnly", indent = 20,
+        enabledIf = function() return tgt().enabled end }
+
     L:Header("SipCheck")
     -- SipCheck's own settings (on/off, margin, ...) live in SipCheck's options; here only where its advice goes
     L:Check{ label = "Show SipCheck's advice under your target", t = function() return ns.db.nameplates.sipcheck end,
