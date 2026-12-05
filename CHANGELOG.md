@@ -18,9 +18,8 @@ becomes the release notes on GitHub and CurseForge.
     quest and other addons' lines, NPC ID.
   - Health and power bars under unit tooltips; item level, item ID and icon on items; spell IDs (off by default).
   - Hide world units, unit frame tooltips or all other tooltips in combat, with Shift to show them anyway.
-  - **Work alongside another tooltip addon** leaves the look, position and lines to it and only adds Nate's
-    Toolkit's lines. When another tooltip addon is loaded on your first login with this
-    version, the tooltips start that way.
+  - **Give way to another tooltip addon** (on by default): while one is loaded, it keeps the look, position,
+    layout and bars, and only Nate's Toolkit's lines are added. With it turned off, your setup is used again.
 - SipCheck on tooltips: "Mana: ~420 (8 kills)" with Drink / OK on hostile mobs out of combat. On any mob with
   SipCheck's `GetAdviceFor` (after SipCheck 2.2.0); with older SipCheck versions, on your target only.
 

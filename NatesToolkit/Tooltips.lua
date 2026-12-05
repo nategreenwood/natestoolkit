@@ -8,8 +8,9 @@
 --   * Health and power bars under unit tooltips.
 --   * Item level, item ID and icon on item tooltips; spell IDs on spell and aura tooltips.
 --   * Hide tooltips in combat (hold Shift to see them anyway).
--- Every part has its own switch, so it can leave the look and position to another tooltip addon and only add its
--- lines ("Work alongside another tooltip addon" on the Tooltips tab).
+-- Every part has its own switch. While another tooltip addon is loaded, the look, position,
+-- layout, bars and item lines are left to it and only the lines it doesn't have are added ("giveWay"); with that
+-- addon turned off, everything comes back on its own.
 --
 -- WoW Forever hides names, health and more from addons (secret values). Such values are never compared or
 -- joined with `..` here: they are put into text with string.format and handed to SetText, or go straight to a
@@ -41,6 +42,7 @@ TT.LINE_DEF = LINE_DEF
 
 TT.DEFAULTS = {
     enabled = true,
+    giveWay = true,   -- while another tooltip addon is loaded, leave it all but the added lines
     -- parts: off leaves that part to the game (or another tooltip addon)
     skin = true,      -- background, border, font, scale
     anchor = true,    -- position
@@ -73,7 +75,7 @@ TT.DEFAULTS = {
         extra = { enabled = true },
         npcId = { enabled = false },
     },
-    health = { enabled = true, height = 6, color = "class", text = "percent", texture = "flat" },
+    health = { enabled = true, height = 10, color = "class", text = "both", texture = "flat" },
     power = { enabled = true, height = 4, manaOnly = false, text = "none", texture = "flat" },
     item = { ilvl = true, id = false, icon = true },
     spellId = false,
@@ -140,11 +142,17 @@ end
 
 function TT.Init()
     local db = ns.db
-    if type(db.tooltip) ~= "table" then
-        db.tooltip = { firstRun = true }
+    if type(db.tooltip) ~= "table" then db.tooltip = {} end
+    local cfg = db.tooltip
+    -- test builds before giving way was automatic saved "alongside" (every part off) on the first login with
+    -- another tooltip addon; that is now done while the addon is loaded, so the parts come back on
+    if cfg.firstRun ~= nil or (cfg.v == nil and cfg.skin == false and cfg.anchor == false and cfg.layout == false
+            and cfg.bars == false and cfg.items == false) then
+        cfg.skin, cfg.anchor, cfg.layout, cfg.bars, cfg.items = true, true, true, true, true
     end
-    Deep(TT.DEFAULTS, db.tooltip)
-    TT.FixOrder(db.tooltip)
+    cfg.firstRun, cfg.v = nil, 2
+    Deep(TT.DEFAULTS, cfg)
+    TT.FixOrder(cfg)
 end
 
 function TT.RestoreDefaults()
@@ -154,11 +162,18 @@ function TT.RestoreDefaults()
     TT.Reload()
 end
 
--- Look, position and layout off: only the lines the game doesn't have are added at the end.
+-- Look, position and layout off for good (whatever else is loaded): only the lines the game doesn't have are added.
 function TT.Alongside()
     local cfg = Cfg()
     cfg.enabled, cfg.skin, cfg.anchor, cfg.layout, cfg.bars, cfg.items = true, false, false, false, false, false
     TT.Reload()
+end
+
+-- The other tooltip addon NTK gives way to right now, or nil.
+function TT.GivingWayTo()
+    if not ns.db or not Cfg().giveWay then return nil end
+    if TT.other == nil then TT.other = TT.OtherTooltipAddon() or false end
+    return TT.other or nil
 end
 
 function TT.OtherTooltipAddon()
@@ -791,7 +806,9 @@ local hooked = false
 local savedFonts      -- the game's tooltip fonts before we changed them
 
 local function Active() return ns.db and Cfg().enabled end
-local function Part(key) return Active() and Cfg()[key] end
+-- A part is ours when it's switched on and we're not giving way to another tooltip addon.
+local function Part(key) return Active() and Cfg()[key] and not TT.GivingWayTo() end
+TT.Part = Part
 
 local function State(tip)
     local st = state[tip]
@@ -1033,7 +1050,7 @@ local function OnUnit(tip, data)
     local info = TT.GatherUnit(unit, cfg)
     st.unit, st.info = unit, info
     local lines, first
-    if cfg.layout and type(data) == "table" and type(data.lines) == "table" then
+    if Part("layout") and type(data) == "table" and type(data.lines) == "table" then
         local extras, npcTitle = KeptLines(tip, data)
         info.npcTitle = npcTitle
         lines = TT.BuildUnitLines(info, cfg, extras, "all")
@@ -1231,7 +1248,7 @@ local function InstallHooks()
 end
 TT.InstallHooks = InstallHooks
 
--- The game's tooltip fonts, changed in place (TipTac and others do the same). Put back exactly when unchanged.
+-- The game's tooltip fonts, changed in place (other tooltip addons do the same). Put back exactly when unchanged.
 local function FontObjects()
     return { { GameTooltipHeaderText, 2 }, { GameTooltipText, 0 }, { GameTooltipTextSmall, -2 } }
 end
@@ -1276,18 +1293,16 @@ function TT.Reload()
     if TT.Editor and TT.Editor.Refresh then pcall(TT.Editor.Refresh) end
 end
 
--- First login with this module: when another tooltip addon is loaded, only add lines and leave the rest to it.
+-- At login: is another tooltip addon loaded? While one is, only our added lines go on the tooltips (said once).
 ns.On("PLAYER_LOGIN", function()
     if not ns.db or not ns.db.tooltip then return end
     local cfg = ns.db.tooltip
-    if cfg.firstRun then
-        cfg.firstRun = nil
-        local other = TT.OtherTooltipAddon()
-        if other then
-            cfg.skin, cfg.anchor, cfg.layout, cfg.bars, cfg.items = false, false, false, false, false
-            ns.Print(other .. " is loaded, so Nate's Toolkit's tooltips only add their lines (SipCheck, target, IDs). " ..
-                "/ntk tips to change that.")
-        end
+    TT.other = TT.OtherTooltipAddon() or false
+    local other = TT.GivingWayTo()
+    if other and cfg.enabled and cfg.toldGiveWay ~= other then
+        ns.Print(other .. " is loaded, so Nate's Toolkit leaves the tooltip's look, position and layout to it and " ..
+            "only adds its lines (SipCheck, target, IDs). Turn " .. other .. " off to use yours; /ntk tips to set them up.")
     end
+    cfg.toldGiveWay = other or nil
     TT.Reload()
 end)

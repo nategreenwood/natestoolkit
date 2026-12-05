@@ -902,16 +902,19 @@ do
             "targeted by, SipCheck, NPC ID)." }
     L:Check{ label = "Health and power bars", t = tt, key = "bars", enabledIf = on }
     L:Check{ label = "Item level, ID and icon", t = tt, key = "items", enabledIf = on }
-    L:Buttons({ { "Work alongside another tooltip addon", 250, function()
-        ns.Tooltip.Alongside()
-        RefreshPage("tooltips")
-    end, "Leaves the look, position and lines to the game or your tooltip addon and only adds " ..
-        "Nate's Toolkit's own lines." } })
+    L:Check{ label = "Give way to another tooltip addon", t = tt, key = "giveWay", enabledIf = on,
+        tip = "While another tooltip addon is loaded, it keeps the look, position, layout and bars, and only " ..
+            "Nate's Toolkit's own lines are added. Turn that addon off and the parts above are used again." }
     local other = L:Note("", 3)
     Register(page, { Refresh = function()
         local name = ns.Tooltip.OtherTooltipAddon()
-        other:SetText(name and ("|cffffd200" .. name .. " is loaded.|r Two addons styling the same tooltip fight over " ..
-            "it: use the button above, or turn " .. name .. " off.") or "")
+        if not name then other:SetText("")
+        elseif ns.Tooltip.GivingWayTo() then
+            other:SetText("|cffffd200" .. name .. " is loaded|r, so only Nate's Toolkit's lines are added. Turn it off " ..
+                "to use the parts above.")
+        else
+            other:SetText("|cffffd200" .. name .. " is loaded too.|r Two addons styling the same tooltip fight over it.")
+        end
     end })
 
     L:Header("SipCheck")

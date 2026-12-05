@@ -103,6 +103,22 @@ local function SipStatus()
         "SipCheck shows it on every mob."
 end
 
+local HINT = "Click a line, the border or a bar of the sample to edit it. Drag lines to reorder them."
+
+-- What giving way means right now, for the General part and the banner.
+local function GiveWayStatus()
+    local other = TT.OtherTooltipAddon()
+    if not other then
+        return "No other tooltip addon is loaded, so the parts ticked above are Nate's Toolkit's."
+    end
+    if TT.GivingWayTo() then
+        return "|cffffd200" .. other .. " is loaded|r, so it keeps the look, position, layout and bars, and Nate's " ..
+            "Toolkit only adds its lines. Turn " .. other .. " off (or untick the box) to use the tooltip set up here."
+    end
+    return "|cffffd200" .. other .. " is loaded too.|r Two addons styling the same tooltip fight over it: tick the box " ..
+        "above, or turn " .. other .. " off."
+end
+
 local function Schema(key)
     local K = Controls()
     local cfg = Cfg
@@ -127,15 +143,8 @@ local function Schema(key)
             add(K.Check(p, "Item level, ID and icon", get(cfg, "items"), set(cfg, "items")))
             add(NoteControl(p, "With the layout off, the game (or your tooltip addon) keeps its own lines and only " ..
                 "the lines it doesn't have are added: reaction, target, targeted by, SipCheck, NPC ID."))
-            add(ButtonControl(p, "Work alongside another tooltip addon", function()
-                TT.Alongside()
-                ns.Print("Tooltips: only Nate's Toolkit's own lines are added now; the rest is left to the game or your tooltip addon.")
-            end, 250))
-            add(NoteControl(p, function()
-                local other = TT.OtherTooltipAddon()
-                return other and ("|cffffd200" .. other .. " is loaded.|r Two addons styling the same tooltip fight " ..
-                    "over it: use the button above, or turn " .. other .. " off.") or ""
-            end))
+            add(K.Check(p, "Give way to another tooltip addon while it's loaded", get(cfg, "giveWay"), set(cfg, "giveWay")))
+            add(NoteControl(p, GiveWayStatus))
         elseif key == "combat" then
             add(NoteControl(p, "Hide tooltips during a fight:"))
             add(K.Check(p, "Units in the world", get(cfg, "hideWorld"), set(cfg, "hideWorld")))
@@ -729,7 +738,8 @@ local function Build()
     title:SetText("|cff40c0ffNate's|r |cffffd200Toolkit|r  Tooltip Editor")
     local sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     sub:SetPoint("TOPLEFT", 12, -30)
-    sub:SetText("Click a line, the border or a bar of the sample to edit it. Drag lines to reorder them.")
+    sub:SetText(HINT)
+    panel.sub = sub
     local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", 2, 2)
 
@@ -797,6 +807,9 @@ end
 function E.Refresh()
     if not panel or not panel:IsShown() then return end
     panel.header:SetText(Label(E.element))
+    local other = TT.GivingWayTo()
+    panel.sub:SetText(other and ("|cffffd200" .. other .. " is loaded and styles your tooltips:|r this is how they look " ..
+        "once it's off (or untick \"Give way\" in General).") or HINT)
     for _, b in ipairs(sampleTabs) do
         local fs = b:GetFontString()
         if b.kind == E.sample then b:LockHighlight(); if fs then fs:SetTextColor(1, 0.82, 0) end

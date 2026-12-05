@@ -84,7 +84,7 @@ The game tooltip your way, set up in a **click-to-edit editor** with a live samp
 - Unit lines in the order you choose (drag them in the sample): name with title and raid icon, guild or NPC title, level, race and class, reaction, **who they're targeting**, who in your group targets them, quest lines, NPC ID.
 - With **[SipCheck](https://github.com/nategreenwood/sipcheck)**: "Mana: ~420 (8 kills)" with **Drink / OK** on mobs.
 - **Health and power bars**, item level, item ID and icon, spell IDs, and hiding tooltips in combat.
-- Works alongside another tooltip addon: one button leaves the look to it and only adds Nate's Toolkit's lines.
+- Gives way to another tooltip addon while it's loaded: that addon keeps the look and Nate's Toolkit only adds its lines.
 
 ### Totem timers (shaman)
 Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.

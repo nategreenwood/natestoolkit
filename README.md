@@ -67,7 +67,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 - **Buff Reminders:** turn the row on or off, whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, the expiry warning, hiding while resting or mounted, when to show it (always, in combat, out of combat), grow direction, icon size and spacing, and what to do in combat with a buff the game won't let it track.
 - **Unit Frames:** turn the frames on, hide Blizzard's, open the editor, quick styles.
 - **Nameplates:** your debuffs, buffs you can dispel, player titles and guilds, the SipCheck line, execute and interrupt markers, **your target's extras** (combo points, DoT marker and kill skull, range mark), totem timers, and the offset on the plate. Each has its own switch.
-- **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Work alongside another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
+- **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Give way to another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
 - **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
 - **About:** what's on which tab, how it works in combat, commands and credits.
 
@@ -167,10 +167,9 @@ player, a mob or an item, drawn by the same code as the real ones, and redraws i
 | Health and power bars | Height, colour, text (%, value or both), texture; power only for mana users |
 | Item and spell tooltips | Item level (gear), item ID, icon beside the tooltip, quality border, spell IDs |
 
-Each part can be left to the game: **Work alongside another tooltip addon** keeps the look, position and lines
-of the game (or of your tooltip addon) and only adds Nate's Toolkit's own lines (reaction, target, targeted by,
-SipCheck, NPC ID). If another tooltip addon is loaded the first time you log in with this version, that's how it
-starts. Unit names, health and power that WoW Forever hides from addons are handed straight to the game to show;
+Each part can be left to the game. **Give way to another tooltip addon** (on by default): while another tooltip
+addon is loaded, it keeps the look, position, layout and bars, and Nate's Toolkit only adds its own lines
+(reaction, target, targeted by, SipCheck, NPC ID). Turn that addon off and your tooltip setup is used again. Unit names, health and power that WoW Forever hides from addons are handed straight to the game to show;
 the tooltip never reads them.
 
 ## Releasing (automated)
