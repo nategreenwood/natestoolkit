@@ -818,6 +818,12 @@ do
     local sipOptions = L:Buttons({ { "SipCheck options", 130, function()
         if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
     end, "Turn SipCheck on or off, its safety margin, and its own box." } }, 24)
+    local function sip() return ns.db.nameplates.sipcheck end
+    local function sipOn() return sip().enabled end
+    L:Slider{ label = "Move left / right", t = sip, key = "offsetX", min = -150, max = 150, step = 1, fmt = Px,
+        enabledIf = sipOn }
+    L:Slider{ label = "Move up / down", t = sip, key = "offsetY", min = -100, max = 100, step = 1, fmt = Px,
+        enabledIf = sipOn }
     Register(page, { Refresh = function()
         local has = type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function"
         if has then sipOptions:Enable() else sipOptions:Disable() end

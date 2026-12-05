@@ -30,7 +30,7 @@ NP.DEFAULTS = {
     combo = { enabled = true },
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
     targettarget = { enabled = true, targetOnly = true, size = 10 }, -- "» who they're targeting" under enemy plates
-    sipcheck = { enabled = true, size = 10 },            -- SipCheck's mana advice under the target's plate (off: its box)
+    sipcheck = { enabled = true, size = 10, offsetX = 0, offsetY = 0 }, -- SipCheck's advice under the target's plate (off: its box)
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -396,14 +396,16 @@ local function PlaceInfo(d)
     -- SipCheck advice only shows on mobs, which have no title or guild. With a Drink / OK word in front, the cost
     -- text moves right by half the word's width so the whole line stays centred under the plate.
     d.sip:ClearAllPoints()
-    d.sip:SetPoint("TOP", d, "BOTTOM", d.sipShift or 0, y)
+    -- the user can move the SipCheck line (Nameplates tab); the target-of-target line keeps its own place
+    local sc = Cfg().sipcheck
+    d.sip:SetPoint("TOP", d, "BOTTOM", (d.sipShift or 0) + (tonumber(sc.offsetX) or 0), y + (tonumber(sc.offsetY) or 0))
     -- target of target: under the lowest line that shows
     d.tt:ClearAllPoints()
     if d.guild:IsShown() then
         d.tt:SetPoint("TOP", d.guild, "BOTTOM", 0, -1)
     elseif d.title:IsShown() then
         d.tt:SetPoint("TOP", d.title, "BOTTOM", 0, -1)
-    elseif d.sip:IsShown() then
+    elseif d.sip:IsShown() and (tonumber(sc.offsetX) or 0) == 0 and (tonumber(sc.offsetY) or 0) == 0 then
         d.tt:SetPoint("TOP", d.sip, "BOTTOM", -(d.sipShift or 0), -1)
     else
         d.tt:SetPoint("TOP", d, "BOTTOM", 0, y)

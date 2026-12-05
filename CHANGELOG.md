@@ -11,6 +11,7 @@ becomes the release notes on GitHub and CurseForge.
 ### Added
 - Nameplates: who an enemy is targeting, as "» Name" under its plate (class colours for players, a red "» YOU" when
   it's you). On your target by default; can be shown on every enemy plate. Nameplates tab, *Who they're targeting*.
+- Nameplates: sliders to move SipCheck's advice line left / right and up / down on the target's plate.
 
 ### Fixed
 - Positions: the drag boxes rise above the action bars and other addons' frames while unlocked. The buff reminder
