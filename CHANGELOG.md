@@ -6,6 +6,24 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- **Tooltips**, with a click-to-edit editor (`/ntk tips`, or the new Tooltips tab). The editor shows a sample
+  tooltip for a player, a mob and an item and redraws it as you change things; click a line, the border or a bar to
+  edit it, and drag lines to reorder them.
+  - Look: background and border colours, border size, border in class, reaction or item quality colours, shading,
+    scale, font, text size and outline.
+  - Position: units in the world and other tooltips each at the game's spot, on the cursor or at a fixed spot.
+  - Unit lines, each on or off, in any order: name (title, raid icon, AFK / DND / dead / offline), guild or NPC
+    title, level / race / class, reaction, their target, who in your group targets them, SipCheck's mana advice,
+    quest and other addons' lines, NPC ID.
+  - Health and power bars under unit tooltips; item level, item ID and icon on items; spell IDs (off by default).
+  - Hide world units, unit frame tooltips or all other tooltips in combat, with Shift to show them anyway.
+  - **Work alongside another tooltip addon** leaves the look, position and lines to it and only adds Nate's
+    Toolkit's lines. When another tooltip addon is loaded on your first login with this
+    version, the tooltips start that way.
+- SipCheck on tooltips: "Mana: ~420 (8 kills)" with Drink / OK on hostile mobs out of combat. On any mob with
+  SipCheck's `GetAdviceFor` (after SipCheck 2.2.0); with older SipCheck versions, on your target only.
+
 ## [2.4.1] - 2026-12-05
 
 ### Added

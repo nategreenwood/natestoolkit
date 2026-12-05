@@ -5,6 +5,8 @@ A combat HUD toolkit for **WoW Forever** (and the Classic clients). It includes:
 - Retail-style spell alerts: procs, reactive and execute-range abilities, glowing action buttons and Blizzard's overlay art
 - buff reminders
 - modern player and target unit frames with a click-and-drag editor
+- tooltips styled and laid out your way in a click-to-edit editor, with health and power bars, item levels and
+  [SipCheck](https://github.com/nategreenwood/sipcheck)'s mana advice on mobs
 - a silver/red auto-attack sword
 
 Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
@@ -19,6 +21,7 @@ Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
 | **Buff reminder** | Lightning Shield, Battle Shout, Arcane Intellect, armors, aspects, poisons, imbues | Buff missing or about to run out (and, optionally, while it's up) | Red "MISSING" icon, yellow countdown, live timer and charges, sound, glow on the button to recast |
 | **Unit frames** | Your player and target frames | Always (target frame while you have a target) | Health and power bars, texts, portrait, cast bar, target debuffs, status icons and combo points, all laid out in a click-and-drag editor |
 | **Nameplates** | Your Flame Shock, Corruption, Rend and so on, buffs you can dispel, execute range, interruptible casts, combo points | On enemy nameplates | Your debuffs with timers above each plate, dispellable buffs (blue edge) on your target's plate, a red skull in execute range, the cast icon when you can interrupt, combo pips under your target, players' title and guild under their plate, who an enemy is targeting, and [SipCheck](https://github.com/nategreenwood/sipcheck)'s Drink / OK mana advice under your target when that addon is installed (SipCheck's own settings stay in its options; the Nameplates tab has a **SipCheck options** button) |
+| **Tooltips** | The game tooltip on units, items and spells | Whenever a tooltip shows | Background and border (by class, reaction or item quality), font and scale; at the game's spot, on the cursor or at a fixed spot; unit lines in the order you choose (name with title and raid icon, guild or NPC title, level / race / class, reaction, their target, who in your group targets them, SipCheck's "Mana: ~420 (8 kills)" with Drink / OK, quest and other addons' lines, NPC ID); health and power bars; item level, item ID and icon; spell IDs; hide in combat |
 | **Totem timers** | Your four totems (shaman) | While a totem is down | Totem icons with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the movable bar to cancel it |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
@@ -64,6 +67,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 - **Buff Reminders:** turn the row on or off, whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, the expiry warning, hiding while resting or mounted, when to show it (always, in combat, out of combat), grow direction, icon size and spacing, and what to do in combat with a buff the game won't let it track.
 - **Unit Frames:** turn the frames on, hide Blizzard's, open the editor, quick styles.
 - **Nameplates:** your debuffs, buffs you can dispel, player titles and guilds, the SipCheck line, execute and interrupt markers, **your target's extras** (combo points, DoT marker and kill skull, range mark), totem timers, and the offset on the plate. Each has its own switch.
+- **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Work alongside another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
 - **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
 - **About:** what's on which tab, how it works in combat, commands and credits.
 
@@ -71,6 +75,8 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 |---|---|
 | `/ntk` | Open the options |
 | `/ntk test` | Preview alerts, button glows, buff reminders and the attack indicator |
+| `/ntk frames` | Unit frame editor |
+| `/ntk tips` | Tooltip editor |
 | `/ntk lock` / `unlock` | Lock everything you can drag, or show the blue boxes to move it |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom "usable now" alert |
@@ -97,6 +103,8 @@ NatesToolkit/
   Auras.lua     proc alerts (native aura display, fallback, ID learning)
   Reminders.lua buff-reminder HUD
   Attack.lua    auto-attack sword
+  UnitFrames.lua, UFEditor.lua    unit frames and their editor
+  Tooltips.lua, TooltipEditor.lua tooltips and their editor
   Options.lua   options window
 build.ps1       creates dist\NatesToolkit-<version>.zip
 install.ps1     copies the addon into WoW
@@ -132,6 +140,38 @@ Turn them on under **Options → AddOns → Nate's Toolkit → Unit Frames**, or
 There are three quick styles: Modern, Minimal and Classic. Each part and each frame can be reset on its own.
 
 The frames work in combat even though WoW Forever hides health and power from addons. The bars fill natively, the numbers are formatted by the game itself, and "color by health" uses a color curve the game evaluates.
+
+## Tooltips
+
+Type `/ntk tips` (or **Open the tooltip editor** on the Tooltips tab). The editor shows a sample tooltip for a
+player, a mob or an item, drawn by the same code as the real ones, and redraws it as you change things:
+
+- **Click** a line, the background or border, or a bar of the sample to edit it.
+- **Drag** a line up or down to move it, or use the arrows in the list on the left; tick a line in the list to
+  switch it on or off.
+- **Position:** units in the world and everything else can each stay at the game's spot, follow the cursor (above,
+  above right, below right or right of it, with an offset) or go to a fixed spot you drag into place.
+- **In combat:** hide world units, unit frame tooltips or all the rest; hold Shift to see them anyway.
+
+| Part | What you can change |
+|---|---|
+| Background and border | Colours, opacity, border size, border in class, reaction or item quality colours, shading |
+| Font and size | Scale, font, text size, outline (this is the game's tooltip font, so bags and quests use it too) |
+| Name | Class, reaction or white; title (with the surname on WoW Forever); raid icon; AFK, DND, dead or offline |
+| Guild / NPC title | Guild rank, guild colour; an NPC's `<title>` |
+| Level, race and class | Level in difficulty colours, race, class in class colours, creature type |
+| Reaction, their target, targeted by | Hostile / Friendly in colour; who they target (a red YOU for you); who in your group targets them |
+| SipCheck mana | "Mana: ~420 (8 kills)" on hostile mobs out of combat, with Drink or OK decided by the game against your hidden mana. Needs SipCheck; with SipCheck 2.2.0 and older it only shows on your target |
+| Quests and other addons | The game's quest lines, a pet's owner, and lines other addons add, where you put them |
+| NPC ID | The mob's ID (out of combat on WoW Forever) |
+| Health and power bars | Height, colour, text (%, value or both), texture; power only for mana users |
+| Item and spell tooltips | Item level (gear), item ID, icon beside the tooltip, quality border, spell IDs |
+
+Each part can be left to the game: **Work alongside another tooltip addon** keeps the look, position and lines
+of the game (or of your tooltip addon) and only adds Nate's Toolkit's own lines (reaction, target, targeted by,
+SipCheck, NPC ID). If another tooltip addon is loaded the first time you log in with this version, that's how it
+starts. Unit names, health and power that WoW Forever hides from addons are handed straight to the game to show;
+the tooltip never reads them.
 
 ## Releasing (automated)
 

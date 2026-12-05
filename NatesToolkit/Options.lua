@@ -302,13 +302,14 @@ local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
 local TAB_LIST = {
-    { key = "general",    label = "General",        width = 74,  scroll = true },
-    { key = "alerts",     label = "Alerts",         width = 64 },
-    { key = "reminders",  label = "Buff Reminders", width = 112, scroll = true },
-    { key = "frames",     label = "Unit Frames",    width = 92,  scroll = true },
-    { key = "nameplates", label = "Nameplates",     width = 90,  scroll = true },
-    { key = "attack",     label = "Attack",         width = 66,  scroll = true },
-    { key = "about",      label = "About",          width = 62,  scroll = true },
+    { key = "general",    label = "General",        width = 66,  scroll = true },
+    { key = "alerts",     label = "Alerts",         width = 56 },
+    { key = "reminders",  label = "Buff Reminders", width = 104, scroll = true },
+    { key = "frames",     label = "Unit Frames",    width = 86,  scroll = true },
+    { key = "nameplates", label = "Nameplates",     width = 84,  scroll = true },
+    { key = "tooltips",   label = "Tooltips",       width = 66,  scroll = true },
+    { key = "attack",     label = "Attack",         width = 58,  scroll = true },
+    { key = "about",      label = "About",          width = 54,  scroll = true },
 }
 
 -- The selected tab is highlighted (white text); the others stay gold and clickable.
@@ -871,6 +872,80 @@ do
 end
 
 ---------------------------------------------------------------------------
+-- Tooltips (the editor has every setting; the common ones are here too)
+---------------------------------------------------------------------------
+
+do
+    local page = pages.tooltips
+    local function tt() return ns.db.tooltip end
+    local function on() return ns.db.tooltip.enabled end
+    local function sip() return ns.db.tooltip.lines.sipcheck end
+
+    local T = Column(page, 16, -6, 610)
+    T:Note("The game tooltip your way: its look, where it shows, health and power bars, and the lines on units in " ..
+        "the order you choose, including SipCheck's mana advice on mobs. Item level and ID on items.")
+    T:Check{ label = "Use Nate's Toolkit tooltips", t = tt, key = "enabled",
+        tip = "Off: the game's tooltips (or another tooltip addon's) are left alone." }
+    T:Gap(4)
+    local open = T:Buttons({ { "Open the tooltip editor", 220, function()
+        if ns.TooltipEditor then ns.TooltipEditor.Open() end
+    end, "A sample tooltip you click to edit: lines, border, bars. Drag lines to reorder them. /ntk tips opens it too." } })
+    open:SetHeight(26)
+    T:Gap(4)
+
+    local L, R = Column(page, 16, T.y, 310), Column(page, 340, T.y, 290)
+    L:Header("Parts")
+    L:Check{ label = "Look: background, border, font", t = tt, key = "skin", enabledIf = on }
+    L:Check{ label = "Position", t = tt, key = "anchor", enabledIf = on }
+    L:Check{ label = "Unit tooltips laid out as your line list", t = tt, key = "layout", enabledIf = on,
+        tip = "Off: the game keeps its own lines and only the lines it doesn't have are added (reaction, target, " ..
+            "targeted by, SipCheck, NPC ID)." }
+    L:Check{ label = "Health and power bars", t = tt, key = "bars", enabledIf = on }
+    L:Check{ label = "Item level, ID and icon", t = tt, key = "items", enabledIf = on }
+    L:Buttons({ { "Work alongside another tooltip addon", 250, function()
+        ns.Tooltip.Alongside()
+        RefreshPage("tooltips")
+    end, "Leaves the look, position and lines to the game or your tooltip addon and only adds " ..
+        "Nate's Toolkit's own lines." } })
+    local other = L:Note("", 3)
+    Register(page, { Refresh = function()
+        local name = ns.Tooltip.OtherTooltipAddon()
+        other:SetText(name and ("|cffffd200" .. name .. " is loaded.|r Two addons styling the same tooltip fight over " ..
+            "it: use the button above, or turn " .. name .. " off.") or "")
+    end })
+
+    L:Header("SipCheck")
+    L:Check{ label = "Mana cost and Drink / OK on mobs", t = sip, key = "enabled", enabledIf = on,
+        tip = "Needs the SipCheck addon: its estimate of the mana a mob costs you, out of combat. With SipCheck 2.2 " ..
+            "and older only on your target." }
+
+    R:Header("Position")
+    R:Choice{ label = "Units in the world", t = tt, key = "anchorWorld", step = 92, enabledIf = on,
+        choices = { { "Game's spot", "default" }, { "Cursor", "cursor" }, { "Fixed", "fixed" } } }
+    R:Choice{ label = "Everything else", t = tt, key = "anchorFrames", step = 92, enabledIf = on,
+        choices = { { "Game's spot", "default" }, { "Cursor", "cursor" }, { "Fixed", "fixed" } } }
+    R:Note("Move the fixed spot in the editor (Position).")
+
+    R:Header("In combat")
+    R:Check{ label = "Hide units in the world", t = tt, key = "hideWorld", enabledIf = on }
+    R:Check{ label = "Hide unit frame tooltips", t = tt, key = "hideFrames", enabledIf = on }
+    R:Check{ label = "Hide all other tooltips", t = tt, key = "hideOther", enabledIf = on }
+    R:Check{ label = "Hold Shift to see them anyway", t = tt, key = "shiftShows", indent = 20, enabledIf = function()
+        local c = ns.db.tooltip
+        return c.enabled and (c.hideWorld or c.hideFrames or c.hideOther)
+    end }
+
+    local B = Column(page, 16, Below(L, R) - 8, 610)
+    B:Buttons({
+        { "Restore defaults", 130, function()
+            ns.Tooltip.RestoreDefaults()
+            RefreshPage("tooltips")
+        end, "Resets every tooltip setting, the line order included." },
+    })
+    Finish(page, B.y)
+end
+
+---------------------------------------------------------------------------
 -- Attack indicator
 ---------------------------------------------------------------------------
 
@@ -978,6 +1053,7 @@ do
         "|cffffd200Buff Reminders|r  the row of buffs to keep up",
         "|cffffd200Unit Frames|r  player and target frames and their editor",
         "|cffffd200Nameplates|r  your debuffs, dispellable buffs, markers, your target's extras, totem timers",
+        "|cffffd200Tooltips|r  the game tooltip's look, position, bars and lines, and its editor",
         "|cffffd200Attack|r  the auto-attack sword",
     }, "\n"))
     T:Header("How it works in combat")
@@ -987,6 +1063,7 @@ do
     T:Header("Slash commands")
     Para(table.concat({
         "/ntk  options          /ntk test  preview everything          /ntk frames  unit frame editor",
+        "/ntk tips  tooltip editor",
         "/ntk lock | unlock  move things          /ntk reset  default positions",
         "/ntk add | addreactive | addreminder <spell>          /ntk custom          /ntk remove <name>",
         "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator",
