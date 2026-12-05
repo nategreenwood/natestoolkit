@@ -6,11 +6,13 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-05
+
 ### Added
 - Nameplates tab: a **SipCheck options** button under the SipCheck line. SipCheck's own settings (on or off,
   safety margin, its box) live in SipCheck's options; Nate's Toolkit only decides whether the line under your
-  target's plate is used. SipCheck's options show where its advice is going and link back to this tab (needs a
-  SipCheck newer than 2.0.0; older ones ignore the extra details).
+  target's plate is used. SipCheck's options show where its advice is going and link back to this tab (needs
+  SipCheck 2.1.0 or later; older ones ignore the extra details).
 
 ### Changed
 - Nameplates: the SipCheck line is centred as a whole under your target's plate, with the Drink / OK word in
