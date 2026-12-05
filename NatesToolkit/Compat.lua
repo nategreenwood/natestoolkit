@@ -258,3 +258,58 @@ function C.ButtonSpell(button)
     end
     return nil
 end
+
+---------------------------------------------------------------------------
+-- SipCheck's advice in your own words (nameplate line and tooltip line)
+---------------------------------------------------------------------------
+
+-- Placeholders for the text templates, with what each becomes.
+ns.SIP_TOKENS = {
+    { "{cost}", "expected mana, 420" },
+    { "{source}", "where it comes from: 8 kills, guess" },
+    { "{need}", "mana wanted with your margin, 504" },
+    { "{max}", "your max mana, 1100" },
+    { "{percent}", "that share of your max, 46%" },
+    { "{name}", "the mob's name" },
+}
+
+function ns.SipTokenHelp()
+    local parts = {}
+    for _, t in ipairs(ns.SIP_TOKENS) do parts[#parts + 1] = t[1] .. " " .. t[2] end
+    return table.concat(parts, ", ")
+end
+
+-- The advice (SipCheck's table) through a template such as "~{cost} mana ({source})". With no estimate yet the
+-- text before the first placeholder is kept and SipCheck's own words follow ("Mana: no kills yet"). An empty
+-- template gives "" (the line shows only the Drink / OK word, if that's on). Unknown placeholders stay as typed.
+function ns.SipFormat(template, a)
+    if type(template) ~= "string" or type(a) ~= "table" then return "" end
+    if template:match("^%s*$") then return "" end
+    local est = type(a.estimate) == "number" and a.estimate or nil
+    if not est then
+        local prefix = (template:match("^(.-){") or template):gsub("[%s~]+$", "")
+        local words = type(a.text) == "string" and a.text ~= "" and a.text or "no kills yet"
+        return prefix ~= "" and (prefix .. " " .. words) or words
+    end
+    local source = type(a.text) == "string" and a.text:match("%((.+)%)%s*$")
+    if not source then
+        local n = tonumber(a.kills) or 0
+        source = n .. (n == 1 and " kill" or " kills")
+        if a.similar then source = "similar mobs, " .. source end
+    end
+    local want, max = tonumber(a.want), tonumber(a.maxMana)
+    local percent = ""
+    if type(a.threshold) == "number" and not a.tight then
+        percent = math.floor(a.threshold * 100 + 0.5) .. "%"
+    elseif want and max and max > 0 then
+        percent = math.floor(want / max * 100 + 0.5) .. "%"
+    end
+    local values = {
+        cost = tostring(math.floor(est + 0.5)), source = source,
+        need = want and tostring(want) or "", max = max and tostring(max) or "", percent = percent,
+        name = type(a.name) == "string" and a.name or "",
+    }
+    local out = template:gsub("{(%a+)}", function(k) return values[k] end)
+    out = out:gsub("%(%s*%)", ""):gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
+    return out
+end

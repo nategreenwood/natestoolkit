@@ -30,7 +30,9 @@ NP.DEFAULTS = {
     combo = { enabled = true },
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
     targettarget = { enabled = true, targetOnly = true, size = 10 }, -- "» who they're targeting" under enemy plates
-    sipcheck = { enabled = true, size = 10, offsetX = 0, offsetY = 0 }, -- SipCheck's advice under the target's plate (off: its box)
+    -- SipCheck's advice under the target's plate. mode (set on first use, from the old on/off): "plate", "box"
+    -- (SipCheck's own box) or "hide" (nowhere). format: the text, see ns.SipFormat. words: the Drink / OK word.
+    sipcheck = { enabled = true, size = 10, offsetX = 0, offsetY = 0, format = "~{cost} mana ({source})", words = true },
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -600,18 +602,31 @@ end
 -- advice: SipCheck's table ({ kind = "CHECK", title, text = "~420 mana (8 kills)", r, g, b, ... }) or nil to hide.
 -- kind "CHECK" (WoW Forever hides your mana): SipCheck.ApplyVerdict lets the game show "Drink" or "OK";
 -- other kinds carry their word in advice.title.
-local function SipShown() return ns.db and Cfg().enabled and Cfg().sipcheck.enabled end
+-- Where SipCheck's advice goes: "plate", "box" or "hide". Before 2.5 there was only on (plate) or off (box).
+function NP.SipMode()
+    local s = Cfg().sipcheck
+    if s.mode ~= "plate" and s.mode ~= "box" and s.mode ~= "hide" then
+        s.mode = s.enabled == false and "box" or "plate"
+    end
+    return s.mode
+end
+
+local function SipShown() return ns.db and Cfg().enabled and NP.SipMode() == "plate" end
 
 local function ShowSipCheck(advice)
     for _, d in pairs(plates) do d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide(); PlaceInfo(d) end
+    if not ns.db or not Cfg().enabled then return false end
+    if NP.SipMode() == "hide" then return advice ~= nil end -- taken, and shown nowhere: SipCheck's box stays hidden
     if not (advice and SipShown()) then return false end
     local d = TargetDecor()
     if not d then return false end
-    local font, size = (GameFontNormalSmall:GetFont()), Cfg().sipcheck.size
+    local s = Cfg().sipcheck
+    local text = ns.SipFormat(s.format, advice)
+    local font, size = (GameFontNormalSmall:GetFont()), s.size
     d.sip:SetFont(font, size, "OUTLINE")
     d.sip:SetTextColor(0.85, 0.85, 0.85)
     local verdict = false
-    if advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function" then
+    if s.words and advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function" then
         local colors = type(SipCheck.COLORS) == "table" and SipCheck.COLORS or {}
         Word(d.sipDrink, "Drink", colors.DRINK, font, size)
         Word(d.sipOK, "OK", colors.OK, font, size)
@@ -619,14 +634,15 @@ local function ShowSipCheck(advice)
     end
     d.sipShift = 0
     if verdict then
-        d.sip:SetText(tostring(advice.text or ""))
+        d.sip:SetText(text)
         local w = math.max(tonumber(d.sipDrink:GetStringWidth()) or 0, tonumber(d.sipOK:GetStringWidth()) or 0)
-        d.sipShift = math.floor((w + 4) / 2 + 0.5)
-    elseif (advice.title or "") ~= "" then
-        d.sip:SetText(string.format("|cff%02x%02x%02x%s|r  %s", Hex(advice.r), Hex(advice.g), Hex(advice.b),
-            tostring(advice.title), tostring(advice.text or "")))
+        d.sipShift = text ~= "" and math.floor((w + 4) / 2 + 0.5) or 0
+    elseif s.words and (advice.title or "") ~= "" then
+        local word = string.format("|cff%02x%02x%02x%s|r", Hex(advice.r), Hex(advice.g), Hex(advice.b),
+            tostring(advice.title))
+        d.sip:SetText(text ~= "" and (word .. "  " .. text) or word)
     else
-        d.sip:SetText(tostring(advice.text or ""))
+        d.sip:SetText(text)
     end
     d.sip:Show()
     if verdict then d.sipDrink:Show(); d.sipOK:Show() end
@@ -634,14 +650,15 @@ local function ShowSipCheck(advice)
     return true
 end
 
-local function RegisterWithSipCheck()
-    if sipRegistered then return end
+local function RegisterWithSipCheck(again)
+    if sipRegistered and not again then return end
     if type(SipCheck) ~= "table" or type(SipCheck.RegisterDisplay) ~= "function" then return end
     -- the third argument (ignored by SipCheck 2.0.0 and older) lets SipCheck's options say where its advice
     -- goes and link back to our Nameplates tab
+    local hidden = ns.db and NP.SipMode() == "hide"
     local ok, done = pcall(SipCheck.RegisterDisplay, "Nate's Toolkit", ShowSipCheck, {
-        where = "under your target's nameplate",
-        shows = function() return SipShown() and true or false end,
+        where = hidden and "nowhere (hidden on Nate's Toolkit's Nameplates tab)" or "under your target's nameplate",
+        shows = function() return (SipShown() or (ns.db and NP.SipMode() == "hide")) and true or false end,
         options = function() if ns.OpenOptions then ns.OpenOptions("nameplates") end end,
     })
     sipRegistered = ok and done == true
@@ -650,6 +667,14 @@ end
 -- Ask SipCheck to hand its advice over again: the target or its plate changed, or our settings did.
 function NP.RefreshSipCheck()
     if sipRegistered and not InCombatLockdown() then pcall(SipCheck.Refresh) end
+end
+
+-- Where the advice goes, its text or its word changed: tell SipCheck (its options say where it shows) and redraw.
+function NP.SipSettingsChanged()
+    if not ns.db then return end
+    NP.SipMode()
+    pcall(RegisterWithSipCheck, true)
+    NP.RefreshSipCheck()
 end
 
 ns.On("PLAYER_LOGIN", function() pcall(RegisterWithSipCheck) end)

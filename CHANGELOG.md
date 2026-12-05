@@ -25,6 +25,15 @@ becomes the release notes on GitHub and CurseForge.
     layout and bars, and only Nate's Toolkit's lines are added. With it turned off, your setup is used again.
 - SipCheck on tooltips: "Mana: ~420 (8 kills)" with Drink / OK on hostile mobs out of combat. On any mob with
   SipCheck's `GetAdviceFor` (after SipCheck 2.2.0); with older SipCheck versions, on your target only.
+- SipCheck's text in your own words, on the nameplate (Nameplates tab) and on the tooltip (the line's settings in
+  the tooltip editor). Placeholders: `{cost}`, `{source}` (8 kills, guess), `{need}`, `{max}`, `{percent}`,
+  `{name}`; for example `{cost}/{max} ({percent})`. The Drink / OK word can be turned off, and an empty text leaves
+  just the word. **Default text** puts it back.
+
+### Changed
+- Nameplates tab: SipCheck's advice goes **under the plate**, in SipCheck's **own box**, or is **hidden**
+  everywhere (SipCheck keeps learning). It used to be on or off, with off meaning SipCheck's box; that setting
+  carries over.
 
 ## [2.4.1] - 2026-12-05
 

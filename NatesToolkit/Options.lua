@@ -284,6 +284,42 @@ end
 
 function Col:Gap(n) self.y = self.y - (n or 8) end
 
+-- A labelled text box. Saved on Enter or when it loses focus; Escape puts the saved text back.
+function Col:Input(o)
+    local x = self.x + 4 + (o.indent or 0)
+    local label
+    if o.label then
+        label = Text(self.page, "GameFontHighlight", x, self.y - 4, o.label)
+        self.y = self.y - 20
+    end
+    local box = CreateFrame("EditBox", nil, self.page, "InputBoxTemplate")
+    box:SetSize(o.width or (self.w - 30 - (o.indent or 0)), 20)
+    box:SetPoint("TOPLEFT", x + 6, self.y - 2)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(o.max or 120)
+    if o.tip then Tooltip(box, o.label or "", o.tip) end
+    local function Save(b)
+        local v = b:GetText() or ""
+        if o.t()[o.key] == v then return end
+        o.t()[o.key] = v
+        if o.onChange then o.onChange() else Changed(true) end
+    end
+    box:SetScript("OnEnterPressed", function(b) Save(b); b:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(b) b:SetText(o.t()[o.key] or ""); b:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", Save)
+    function box:Refresh()
+        if not self:HasFocus() then self:SetText(o.t()[o.key] or "") end
+        local on = Active(o)
+        if self.SetEnabled then pcall(self.SetEnabled, self, on) end
+        local c = on and 1 or GREY
+        self:SetTextColor(c, c, c)
+        if label then label:SetTextColor(c, c, c) end
+    end
+    self.y = self.y - 28
+    self.used = true
+    return Register(self.page, box)
+end
+
 local function Below(...)
     local y = 0
     for _, col in ipairs({ ... }) do y = math.min(y, col.y) end
@@ -812,15 +848,29 @@ do
         enabledIf = function() return tgt().enabled end }
 
     L:Header("SipCheck")
-    -- SipCheck's own settings (on/off, margin, ...) live in SipCheck's options; here only where its advice goes
-    L:Check{ label = "Show SipCheck's advice under your target", t = function() return ns.db.nameplates.sipcheck end,
-        key = "enabled", tip = "Needs the SipCheck addon. Drink / OK / Learning and the mana cost, under your target's plate, out " ..
-        "of combat. Off, or when the target has no plate on screen, SipCheck uses its own box." }
-    local sipOptions = L:Buttons({ { "SipCheck options", 130, function()
-        if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
-    end, "Turn SipCheck on or off, its safety margin, and its own box." } }, 24)
+    -- SipCheck's own settings (on/off, margin, ...) live in SipCheck's options; here where its advice goes and how
+    -- it reads on the plate
     local function sip() return ns.db.nameplates.sipcheck end
-    local function sipOn() return sip().enabled end
+    local function sipOn() return ns.Nameplates.SipMode() == "plate" end
+    local function sipChanged() Changed(true); ns.Nameplates.SipSettingsChanged() end
+    ns.Nameplates.SipMode() -- older settings (on / off) become a choice before the buttons read it
+    L:Choice{ label = "Your target's mana advice", t = sip, key = "mode", step = 96, onChange = sipChanged,
+        choices = { { "Under plate", "plate" }, { "Own box", "box" }, { "Hidden", "hide" } } }
+    L:Note("Needs the SipCheck addon. Own box: SipCheck's box beside the target frame (also when the target has no " ..
+        "plate on screen). Hidden: shown nowhere; SipCheck still learns.")
+    L:Input{ label = "Text", t = sip, key = "format", enabledIf = sipOn, onChange = sipChanged,
+        tip = "Placeholders: " .. ns.SipTokenHelp() .. ". Leave it empty to show only the Drink / OK word." }
+    L:Note("For example ~{cost} mana ({source}), or {cost}/{max}. Empty: just the word.", nil, 0)
+    L:Check{ label = "Drink / OK word in front", t = sip, key = "words", enabledIf = sipOn, onChange = sipChanged,
+        tip = "Drink or OK (the game picks which, since your mana is hidden from addons), or Learning." }
+    local _, sipOptions = L:Buttons({
+        { "Default text", 100, function()
+            sip().format, sip().words = "~{cost} mana ({source})", true
+            sipChanged(); RefreshPage("nameplates")
+        end, "~{cost} mana ({source}) with the Drink / OK word." },
+        { "SipCheck options", 130, function()
+            if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
+        end, "Turn SipCheck on or off, its safety margin, and its own box." } }, 4)
     L:Slider{ label = "Move left / right", t = sip, key = "offsetX", min = -150, max = 150, step = 1, fmt = Px,
         enabledIf = sipOn }
     L:Slider{ label = "Move up / down", t = sip, key = "offsetY", min = -100, max = 100, step = 1, fmt = Px,

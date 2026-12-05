@@ -71,7 +71,8 @@ TT.DEFAULTS = {
         reaction = { enabled = false },
         target = { enabled = true },
         targetedBy = { enabled = false },
-        sipcheck = { enabled = true },
+        -- format: the text (see ns.SipFormat); words: Drink / OK (or Learning) on the right
+        sipcheck = { enabled = true, format = "Mana: ~{cost} ({source})", words = true },
         extra = { enabled = true },
         npcId = { enabled = false },
     },
@@ -402,23 +403,27 @@ local function Right(line, text, r, g, b)
     return line
 end
 
--- "Mana: ~420 (8 kills)" and the word for the right side: "Drink" / "OK" by the game (CHECK), or the advice's own.
+TT.SIP_FORMAT = "Mana: ~{cost} ({source})"
+
+local function SipCfg()
+    local lines = ns.db and ns.db.tooltip and ns.db.tooltip.lines
+    return type(lines) == "table" and type(lines.sipcheck) == "table" and lines.sipcheck or {}
+end
+
+-- The line's text, "Mana: ~420 (8 kills)" by default, in the words set in the editor. The source keeps SipCheck's
+-- own wording ("8 kills", "guess", "1 kill + guess", ...).
 function TT.SipText(a)
-    local est = type(a.estimate) == "number" and a.estimate or nil
-    if not est then return "Mana: no kills yet" end
-    -- SipCheck's own wording of where the estimate comes from ("8 kills", "guess", "1 kill + guess", ...)
-    local source = type(a.text) == "string" and a.text:match("^~%d+ mana %((.+)%)$")
-    if source then return string.format("Mana: ~%d (%s)", math.floor(est + 0.5), source) end
-    local n = tonumber(a.kills) or 0
-    local kills = n .. (n == 1 and " kill" or " kills")
-    if a.similar then kills = "similar mobs, " .. kills end
-    return string.format("Mana: ~%d (%s)", math.floor(est + 0.5), kills)
+    local format = SipCfg().format
+    if type(format) ~= "string" then format = TT.SIP_FORMAT end
+    return ns.SipFormat(format, a)
 end
 
 local function SipLine(a)
     local line = Line("sipcheck", TT.SipText(a), MANA_TEXT[1], MANA_TEXT[2], MANA_TEXT[3])
     line.sip = a
-    if a.kind == "CHECK" then
+    if SipCfg().words == false then
+        -- no word: just the text
+    elseif a.kind == "CHECK" then
         -- the game decides which word shows (see the verdict overlay); this reserves the room
         Right(line, "Drink", DRINK[1], DRINK[2], DRINK[3])
         line.verdict = true

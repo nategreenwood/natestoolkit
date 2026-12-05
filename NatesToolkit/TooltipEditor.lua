@@ -67,6 +67,30 @@ local function ButtonControl(parent, text, onClick, width)
     return f
 end
 
+-- A text box: saved on Enter or when it loses focus, Escape puts the saved text back.
+local function InputControl(parent, label, get, set)
+    local W = Controls().WIDTH
+    local f = CreateFrame("Frame", nil, parent)
+    f:SetSize(W, 40)
+    local title = Controls().Label(f, label)
+    title:SetPoint("TOPLEFT")
+    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+    box:SetSize(W - 12, 20)
+    box:SetPoint("TOPLEFT", 6, -16)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(120)
+    local function Save(b)
+        local v = b:GetText() or ""
+        if get() ~= v then set(v) end
+    end
+    box:SetScript("OnEnterPressed", function(b) Save(b); b:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(b) b:SetText(get() or ""); b:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", Save)
+    function f:Refresh() if not box:HasFocus() then box:SetText(get() or "") end end
+    f.box = box
+    return f
+end
+
 local function NoteControl(parent, text)
     local f = CreateFrame("Frame", nil, parent)
     local W = Controls().WIDTH
@@ -233,6 +257,14 @@ local function Schema(key)
                 add(NoteControl(p, "Members of your party or raid who have them targeted."))
             elseif key == "sipcheck" then
                 add(NoteControl(p, SipStatus))
+                add(InputControl(p, "Text", get(line, "format"), set(line, "format")))
+                add(NoteControl(p, "Placeholders: " .. ns.SipTokenHelp() .. ". Empty: only the word."))
+                add(K.Check(p, "Drink / OK word on the right", get(line, "words"), set(line, "words")))
+                add(ButtonControl(p, "Default text", function()
+                    set(line, "format")(TT.SIP_FORMAT)
+                    set(line, "words")(true)
+                    E.RefreshControls()
+                end, 150))
                 local b = ButtonControl(p, "SipCheck options", function()
                     if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
                 end, 150)
