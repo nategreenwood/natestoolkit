@@ -391,6 +391,9 @@ end
 function TT.SipText(a)
     local est = type(a.estimate) == "number" and a.estimate or nil
     if not est then return "Mana: no kills yet" end
+    -- SipCheck's own wording of where the estimate comes from ("8 kills", "guess", "1 kill + guess", ...)
+    local source = type(a.text) == "string" and a.text:match("^~%d+ mana %((.+)%)$")
+    if source then return string.format("Mana: ~%d (%s)", math.floor(est + 0.5), source) end
     local n = tonumber(a.kills) or 0
     local kills = n .. (n == 1 and " kill" or " kills")
     if a.similar then kills = "similar mobs, " .. kills end
