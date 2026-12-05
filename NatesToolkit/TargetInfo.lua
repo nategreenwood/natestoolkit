@@ -595,8 +595,9 @@ function TI.Status()
     p("  learned tick sizes: " .. (#learned > 0 and table.concat(learned, ", ") or "none yet"))
     local uf = ns.UF and ns.UF.frames
     if not (ns.db.unitframes and ns.db.unitframes.enabled and uf and uf.target) then
-        p("  the marker and skull need Nate's Toolkit unit frames (Unit Frames tab)")
+        p("  on the target frame, the marker and skull need Nate's Toolkit unit frames (Unit Frames tab)")
     end
+    if not (Cfg().dots.enabled and Cfg().dots.plate) then p("  on the nameplate: off (Nameplates tab, Your target)") end
     p(string.format("Range mark: %s, measured with %s: %s", Cfg().range.enabled and "on" or "off",
         tostring(TI.rangeSpell or "no known spell"),
         TI.rangeState == nil and "unknown" or TI.rangeState and "in range" or "out of range"))

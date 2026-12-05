@@ -122,8 +122,9 @@ local function RefreshOwned(button)
 end
 
 -- Switch the glow for `key` on or off. With hasAlpha, alpha (possibly a secret value) sets its opacity.
-function Glow.Set(key, names, on, alpha, hasAlpha)
-    local wanted = (on and G().glow) and ButtonsFor(names) or {}
+-- Alert glows also need the General tab's switch; ownSwitch is for features that have their own (buff reminders).
+function Glow.Set(key, names, on, alpha, hasAlpha, ownSwitch)
+    local wanted = (on and (ownSwitch or G().glow)) and ButtonsFor(names) or {}
     local keep = {}
     for _, button in ipairs(wanted) do
         keep[button] = true
@@ -224,13 +225,14 @@ function Glow.Reload()
 end
 
 function Glow.ShowTest(seconds)
-    if not G().glow then return end
     local keys = {}
+    local rd = ns.db.reminders
     for _, alert in ipairs(ns.alerts) do
-        if ns.Pref(alert, "enabled") and #alert.glow > 0 then
+        local wanted = (alert.reminder and rd.enabled and rd.glow) or (not alert.reminder and G().glow)
+        if wanted and ns.Pref(alert, "enabled") and ns.Pref(alert, "glow") and #alert.glow > 0 then
             local key = "test_" .. alert.key
             keys[#keys + 1] = key
-            Glow.Set(key, alert.glow, true)
+            Glow.Set(key, alert.glow, true, nil, nil, true)
         end
     end
     C_Timer.After(seconds, function()

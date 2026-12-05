@@ -21,7 +21,7 @@ ns.GENERAL_DEFAULTS = {
     art        = true,       -- Retail-style overlay art around the screen centre
     artScale   = 1,
     artAlpha   = 0.75,
-    glow       = true,       -- glow action buttons
+    glow       = true,       -- glow action buttons for alerts (buff reminders have their own switch)
     glowStyle  = "blizzard", -- blizzard | border
     combatOnly = false,
     executePct = 20,
@@ -50,7 +50,7 @@ ns.ANCHOR_DEFAULTS = {
     totems    = { "CENTER", "UIParent", "CENTER", -300, -260 },
 }
 
-local DB_VERSION = 2
+local DB_VERSION = 3
 
 local function CopyDefaults(src, dst)
     for k, v in pairs(src) do
@@ -171,13 +171,29 @@ end
 function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
-    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates, ns.TargetInfo }) do
+    for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates, ns.TargetInfo,
+        ns.Attack }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok then ns.Report("reload", err) end
         end
     end
     if ns.RefreshOptions then ns.RefreshOptions() end
+end
+
+-- One lock for everything that can be dragged: the alert, overlay-art, buff-reminder and totem boxes and the
+-- attack indicator. (Unit frames move with Alt + drag or in their editor.)
+function ns.SetLocked(locked)
+    ns.db.general.locked = locked and true or false
+    ns.Reload()
+    ns.Print(ns.db.general.locked and "Positions locked."
+        or "Positions unlocked: drag the blue boxes, then /ntk lock. Right-click a box for its options.")
+end
+
+function ns.ResetPositions()
+    for k, v in pairs(ns.ANCHOR_DEFAULTS) do ns.db.anchors[k] = CopyDefaults(v, {}) end
+    if ns.Attack and ns.Attack.ResetPosition then ns.Attack.ResetPosition() end
+    ns.Reload()
 end
 
 ---------------------------------------------------------------------------
@@ -271,11 +287,39 @@ ns.On("ADDON_LOADED", function(_, name)
     if ns.UF and ns.UF.Init then ns.UF.Init() end
     if ns.Nameplates and ns.Nameplates.Init then ns.Nameplates.Init() end
     if ns.TargetInfo and ns.TargetInfo.Init then ns.TargetInfo.Init() end
+    if db.version < 3 then
+        ns.MigrateV3(db)
+        db.version = 3
+    end
 end)
+
+-- 2.4 (DB version 3) put each setting in one place. Older settings carry over:
+--   * the attack indicator's own lock (attack.locked) joins the one lock (general.locked); if either was
+--     unlocked, things stay unlocked so they can be placed and locked again;
+--   * General's button-glow switch used to switch buff-reminder glows off too; reminders now have their own,
+--     so it starts off where the General one was off;
+--   * the nameplate master switch (nameplates.enabled) is gone: if it was off, each nameplate feature it covered
+--     is switched off instead. The key stays, always true, because the SipCheck line still reads it.
+function ns.MigrateV3(db)
+    local atk = db.attack
+    if type(atk) == "table" and atk.locked ~= nil then
+        if atk.locked == false then db.general.locked = false end
+        atk.locked = nil
+    end
+    if db.general.glow == false and type(db.reminders) == "table" then db.reminders.glow = false end
+    local np = db.nameplates
+    if type(np) == "table" and np.enabled == false then
+        for _, k in ipairs({ "debuffs", "buffs", "execute", "interrupt", "combo", "totems", "sipcheck" }) do
+            if type(np[k]) == "table" then np[k].enabled = false end
+        end
+        if type(np.players) == "table" then np.players.title, np.players.guild = false, false end
+        np.enabled = true
+    end
+end
 
 ns.On("PLAYER_LOGIN", function()
     ns.Reload()
-    ns.Print("v" .. ns.VERSION .. " loaded - |cffffd200/ntk|r for options.")
+    ns.Print("v" .. ns.VERSION .. " loaded. |cffffd200/ntk|r for options.")
 end)
 
 ---------------------------------------------------------------------------
@@ -286,6 +330,7 @@ function ns.Test(seconds)
     if ns.Visuals and ns.Visuals.ShowTest then ns.Visuals.ShowTest(seconds or 6) end
     if ns.Glow and ns.Glow.ShowTest then ns.Glow.ShowTest(seconds or 6) end
     if ns.Reminders and ns.Reminders.ShowTest then ns.Reminders.ShowTest(seconds or 6) end
+    if ns.Attack and ns.Attack.StartTest then ns.Attack.StartTest(seconds or 6) end
 end
 
 function ns.Status()
@@ -332,20 +377,21 @@ end
 ---------------------------------------------------------------------------
 
 local function Help()
-    ns.Print("/ntk - options")
-    ns.Print("/ntk test - preview alerts, button glows and buff reminders")
-    ns.Print("/ntk frames - edit your player and target unit frames")
-    ns.Print("/ntk lock | unlock - move the alert and overlay anchors")
-    ns.Print("/ntk add <spell name or ID> - add a custom proc (buff) alert")
-    ns.Print("/ntk addreactive <spell> - add a custom 'usable now' alert")
-    ns.Print("/ntk addreminder <spell> - add a custom buff reminder")
-    ns.Print("/ntk custom - list the alerts you added")
-    ns.Print("/ntk remove <name or number> - remove an alert you added")
-    ns.Print("/ntk buffs - list your current buffs with IDs")
-    ns.Print("/ntk status - what Nate's Toolkit can see on this client")
-    ns.Print("/ntk dots - your DoTs tracked on the target, and the range mark")
-    ns.Print("/ntk reset - reset positions")
-    ns.Print("/aa - attack indicator options")
+    ns.Print("Commands:")
+    ns.Print("  /ntk - options")
+    ns.Print("  /ntk test - preview alerts, button glows, buff reminders and the attack indicator")
+    ns.Print("  /ntk frames - unit frame editor")
+    ns.Print("  /ntk lock | unlock - lock or move everything you can drag")
+    ns.Print("  /ntk reset - put everything back in its default place")
+    ns.Print("  /ntk add <spell name or ID> - add a proc alert")
+    ns.Print("  /ntk addreactive <spell> - add a 'usable now' alert")
+    ns.Print("  /ntk addreminder <spell> - add a buff reminder")
+    ns.Print("  /ntk custom - list the alerts you added")
+    ns.Print("  /ntk remove <name or number> - remove one of them")
+    ns.Print("  /ntk buffs - your buffs and their spell IDs")
+    ns.Print("  /ntk status - what Nate's Toolkit can see on this client")
+    ns.Print("  /ntk dots - DoTs tracked on your target, and the range mark")
+    ns.Print("  /aa - attack indicator options")
 end
 
 SLASH_NATESTOOLKIT1 = "/ntk"
@@ -365,15 +411,13 @@ SlashCmdList.NATESTOOLKIT = function(input)
     elseif cmd == "frames" or cmd == "uf" then
         if ns.UFEditor then ns.UFEditor.Open() end
     elseif cmd == "lock" or cmd == "unlock" then
-        ns.db.general.locked = (cmd == "lock")
-        ns.Reload()
-        ns.Print(cmd == "lock" and "anchors locked" or "anchors unlocked - drag the boxes, then /ntk lock")
+        ns.SetLocked(cmd == "lock")
     elseif cmd == "add" or cmd == "addproc" or cmd == "addreactive" then
         local name, err = ns.AddCustom(arg, cmd == "addreactive" and "usable" or "aura")
-        ns.Print(name and ("added " .. name) or err)
+        ns.Print(name and ("Added " .. name .. ".") or err)
     elseif cmd == "addreminder" then
         local name, err = ns.AddCustom(arg, "buff")
-        ns.Print(name and ("added reminder " .. name) or err)
+        ns.Print(name and ("Added the reminder " .. name .. ".") or err)
     elseif cmd == "custom" or cmd == "remove" then
         local list = ns.CustomList()
         if cmd == "remove" and arg ~= "" then
@@ -386,14 +430,14 @@ SlashCmdList.NATESTOOLKIT = function(input)
             end
             if target then
                 ns.RemoveCustom(target.key)
-                ns.Print("removed " .. target.name)
+                ns.Print("Removed " .. target.name .. ".")
             else
-                ns.Print("no added alert called '" .. arg .. "' - see /ntk custom")
+                ns.Print("You haven't added an alert called '" .. arg .. "'. /ntk custom lists them.")
             end
             return
         end
-        if #list == 0 then ns.Print("you haven't added any alerts") return end
-        ns.Print("alerts you added (remove with /ntk remove <number>):")
+        if #list == 0 then ns.Print("You haven't added any alerts.") return end
+        ns.Print("Alerts you added (remove one with /ntk remove <number>):")
         for i, def in ipairs(list) do
             ns.Print(string.format("  %d. %s [%s, %s]", i, def.name,
                 def.kind == "buff" and "reminder" or def.kind == "usable" and "reactive" or "proc", def.class))
@@ -405,12 +449,11 @@ SlashCmdList.NATESTOOLKIT = function(input)
     elseif cmd == "dots" or cmd == "range" then
         if ns.TargetInfo then ns.TargetInfo.Status() end
     elseif cmd == "reset" then
-        for k, v in pairs(ns.ANCHOR_DEFAULTS) do ns.db.anchors[k] = CopyDefaults(v, {}) end
-        ns.Reload()
-        ns.Print("positions reset")
+        ns.ResetPositions()
+        ns.Print("Everything is back in its default place.")
     elseif cmd == "debug" then
         ns.debug = not ns.debug
-        ns.Print("debug " .. (ns.debug and "on" or "off"))
+        ns.Print("Debug " .. (ns.debug and "on." or "off."))
     else
         Help()
     end

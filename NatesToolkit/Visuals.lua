@@ -27,7 +27,9 @@ local function G() return ns.db.general end
 -- Anchors
 ---------------------------------------------------------------------------
 
-local function MakeAnchor(key, label, w, h)
+-- A box that shows while positions are unlocked: drag it to move what hangs on it, right-click for the options
+-- tab that belongs to it (`tab`, default General).
+local function MakeAnchor(key, label, w, h, tab)
     local f = CreateFrame("Frame", "NatesToolkit" .. key .. "Anchor", UIParent)
     f:SetSize(w, h)
     f:SetFrameStrata("MEDIUM")
@@ -51,14 +53,14 @@ local function MakeAnchor(key, label, w, h)
         ns.db.anchors[key] = { p, "UIParent", rp, x, y }
     end)
     f:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and ns.OpenOptions then ns.OpenOptions("general") end
+        if button == "RightButton" and ns.OpenOptions then ns.OpenOptions(tab or "general") end
     end)
     return f
 end
 
 V.MakeAnchor = MakeAnchor
-V.anchor = MakeAnchor("alerts", "Nate's Toolkit alerts", 56, 56)
-V.artAnchor = MakeAnchor("art", "Nate's Toolkit overlay art", 256, 128)
+V.anchor = MakeAnchor("alerts", "Alerts", 56, 56)
+V.artAnchor = MakeAnchor("art", "Overlay art", 256, 128)
 
 local function PlaceAnchor(f)
     local p = ns.db.anchors[f.key]
@@ -371,7 +373,7 @@ function V.ShowTest(seconds)
                 count = alert.kind == "aura" and n == 2 and 3 or nil, order = n })
         end
     end
-    if n == 0 then ns.Print("No alerts are enabled for your class - turn some on under Alerts.") end
+    if n == 0 then ns.Print("No alerts are ticked for your class. Tick some on the Alerts tab.") end
     C_Timer.After(seconds, function()
         if token ~= testToken then return end
         testing = false

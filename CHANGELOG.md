@@ -16,6 +16,33 @@ becomes the release notes on GitHub and CurseForge.
 - Nameplates: the SipCheck line is centred as a whole under your target's plate, with the Drink / OK word in
   front of the cost instead of hanging off to the left. Advice without a word no longer starts with spaces.
 - Nameplates tab: the option reads "Show SipCheck's advice under your target", with a shorter tooltip.
+- Options: each setting now lives in one place. Your settings carry over.
+  - **One lock and one reset** for everything you can drag. The attack indicator's own *Lock position* and *Reset
+    position*, and the Buff Reminders tab's *Reset position*, are gone: *Lock positions* and *Reset positions* on
+    the General tab (and `/ntk lock`, `/ntk unlock`, `/ntk reset`) now cover the alerts, overlay art, buff
+    reminders, totem bar and the attack indicator. `/aa lock`, `/aa unlock` and `/aa reset` do the same.
+  - **No nameplate master switch.** *Use Nate's Toolkit nameplate tracking* also hid the totem bar (which isn't
+    on a plate) but not the DoT marker or range mark (which are). Each nameplate feature keeps its own switch; if
+    the master was off, those features start off.
+  - **Buff reminders own their button glow.** The General tab's glow switch used to silently switch off the
+    reminder glow too, while the reminder sound ignored the General sound switch. Now each has its own switch;
+    the sound choice and glow style stay shared on the General tab.
+  - **Your target's extras moved to the Nameplates tab:** the DoT marker, kill skull and range mark (they were
+    under *Target extras* on the Unit Frames tab, though Unit Frames are off by default).
+- Options look: even spacing and section headings on every tab, pages that scroll instead of running off the
+  bottom, the selected tab highlighted rather than greyed out, shorter labels and tooltips, and options that only
+  matter while another one is on greyed out while it's off (including an alert's Sound, Glow and Art ticks).
+  The Buff Reminders tab is named that on its tab; the in-combat tracking choice moved to the bottom.
+- `/ntk test` (and *Preview* on the General tab) previews the attack indicator too.
+- Right-clicking a box while positions are unlocked opens that box's tab (Buff Reminders, Nameplates for the
+  totem bar). The boxes are labelled *Alerts*, *Overlay art*, *Buff reminders*, *Totem timers* and *Attack
+  indicator*.
+- Chat messages and `/ntk help` reworded as plain sentences.
+- *Restore defaults* on the Attack tab keeps the sword where you put it, like the other tabs.
+
+### Fixed
+- Nameplates tab: the *How many* and offset sliders had no number format, which raised a Lua error when the tab
+  was shown.
 
 ## [2.3.1] - 2026-12-05
 

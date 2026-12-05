@@ -30,7 +30,7 @@ R.sentinelWorks = false
 local function RD() return ns.db.reminders end
 local function Report(where, err) if ns.Report then ns.Report(where, err) end end
 
-R.anchor = ns.Visuals.MakeAnchor("reminders", "Buff reminders", 40, 40)
+R.anchor = ns.Visuals.MakeAnchor("reminders", "Buff reminders", 40, 40, "reminders")
 
 -- Native containers live here (not inside the slots) so hiding a slot never hides them: their show/hide
 -- must only ever mean "buff up / buff gone". Their visibility to the eye is controlled with alpha.
@@ -527,7 +527,7 @@ local function Layout()
 end
 
 local function SetGlow(alert, on)
-    ns.Glow.Set("reminder:" .. alert.key, alert.glow, on and RD().glow and ns.Pref(alert, "glow"))
+    ns.Glow.Set("reminder:" .. alert.key, alert.glow, on and RD().glow and ns.Pref(alert, "glow"), nil, nil, true)
 end
 
 local function Hide(f)
@@ -693,7 +693,7 @@ R.Reload = R.Rebuild
 function R.ShowTest(seconds)
     seconds = seconds or 6
     if not RD().enabled then
-        ns.Print("Buff reminders are switched off (Buff Reminders tab).")
+        ns.Print("Buff reminders are off. Turn them on on the Buff Reminders tab.")
         return
     end
     testToken = testToken + 1
@@ -723,7 +723,7 @@ function R.ShowTest(seconds)
             end
         end
         Layout()
-        if n == 0 then ns.Print("No buff reminders are ticked for your class - turn some on under Alerts.") end
+        if n == 0 then ns.Print("No buff reminders are ticked for your class. Tick some on the Alerts tab.") end
     end)
     if not ok then Report("reminder preview", err) end
 end

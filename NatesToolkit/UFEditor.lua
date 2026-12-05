@@ -760,7 +760,7 @@ function E.Open()
     local cfg = ns.db.unitframes
     if not cfg.enabled then
         cfg.enabled = true
-        ns.Print("Nate's Toolkit unit frames turned on (Blizzard's player/target frames are hidden). Turn them off on the Unit Frames tab.")
+        ns.Print("Unit frames turned on. You can turn them off on the Unit Frames tab (/ntk).")
     end
     ns.UF.Apply()
     ns.UF.SetPreview(true)

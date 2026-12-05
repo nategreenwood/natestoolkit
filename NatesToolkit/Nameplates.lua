@@ -20,7 +20,7 @@ local NP = {}
 ns.Nameplates = NP
 
 NP.DEFAULTS = {
-    enabled = true,
+    enabled = true, -- the old master switch: no longer in the options (2.4), always true; the SipCheck line reads it
     offsetX = 0, offsetY = 4,
     debuffs = { enabled = true, mode = "mine", size = 20, max = 6 },
     buffs = { enabled = true, targetOnly = true, size = 22, max = 4 }, -- dispellable buffs (Purge, Dispel Magic, ...)
@@ -479,7 +479,6 @@ local function UpdatePlate(d)
 end
 
 local function Attach(unit)
-    if not Cfg().enabled then return end
     local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, unit)
     if not ok or not plate then return end
     if plate.IsForbidden and plate:IsForbidden() then return end
@@ -630,11 +629,11 @@ for i = 1, 4 do
 end
 totemBar:Hide()
 
-local totemAnchor = ns.Visuals.MakeAnchor("totems", "Totem timers", 120, 28)
+local totemAnchor = ns.Visuals.MakeAnchor("totems", "Totem timers", 120, 28, "nameplates")
 
 local function TotemsWanted()
     local s = Cfg().totems
-    return Cfg().enabled and s.enabled and PlayerClass() == "SHAMAN" and type(GetTotemInfo) == "function"
+    return s.enabled and PlayerClass() == "SHAMAN" and type(GetTotemInfo) == "function"
 end
 
 -- Right-click to cancel. Destroying a totem is protected, so it goes through secure buttons using the
@@ -836,25 +835,21 @@ function NP.Reload()
     ns.Visuals.PlaceAnchor(totemAnchor)
     totemAnchor:SetSize(4 * (Cfg().totems.size + 3), Cfg().totems.size)
     totemAnchor:SetShown(TotemsWanted() and Cfg().totems.where == "frame")
-    if not Cfg().enabled then
-        for unit in pairs(plates) do Detach(unit) end
-    else
-        -- rebuild debuff containers whose settings changed, re-place everything
-        for unit, d in pairs(plates) do
-            if d.debuffs and d.debuffSig ~= DebuffSignature() then
-                pcall(d.debuffs.SetEnabled, d.debuffs, false); pcall(d.debuffs.Hide, d.debuffs); d.debuffs = nil
-            end
-            if d.buffs and d.buffSig ~= BuffSignature() then
-                pcall(d.buffs.SetEnabled, d.buffs, false); pcall(d.buffs.Hide, d.buffs); d.buffs = nil
-            end
-            Attach(unit)
+    -- rebuild debuff containers whose settings changed, re-place everything
+    for unit, d in pairs(plates) do
+        if d.debuffs and d.debuffSig ~= DebuffSignature() then
+            pcall(d.debuffs.SetEnabled, d.debuffs, false); pcall(d.debuffs.Hide, d.debuffs); d.debuffs = nil
         end
-        -- catch plates that were already up
-        if C_NamePlate and C_NamePlate.GetNamePlates then
-            for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
-                local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-                if unit and not plates[unit] then Attach(unit) end
-            end
+        if d.buffs and d.buffSig ~= BuffSignature() then
+            pcall(d.buffs.SetEnabled, d.buffs, false); pcall(d.buffs.Hide, d.buffs); d.buffs = nil
+        end
+        Attach(unit)
+    end
+    -- catch plates that were already up
+    if C_NamePlate and C_NamePlate.GetNamePlates then
+        for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
+            local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+            if unit and not plates[unit] then Attach(unit) end
         end
     end
     NP.UpdateTotems()
@@ -871,7 +866,7 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
 end
 
 ev:SetScript("OnEvent", function(_, event, unit)
-    if not ns.db or not Cfg().enabled then return end
+    if not ns.db then return end
     local ok, err = pcall(function()
         if event == "NAME_PLATE_UNIT_ADDED" then
             Attach(unit)

@@ -57,19 +57,21 @@ Or extract `dist\NatesToolkit-<version>.zip` into `World of Warcraft\_forever_\I
 
 ## Options
 
-Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the addon-compartment button by the minimap. They have five tabs:
+Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the addon-compartment button by the minimap. Each setting lives on one tab, and an option that only matters while another is on is greyed out while that one is off.
 
-- **General:** lock or unlock the anchors (drag the blue boxes), icon size, spacing, grow direction, max time on screen (or "while active"), alert opacity, spell names, timer numbers, proc ring, pop-in animation, combat-only, sound and sound choice, overlay art on/off plus size and opacity, button glow style (Blizzard proc glow or pulsing border), the execute threshold, preview, and reset.
-- **Alerts:** each class's list. Tick alerts and reminders on or off, and turn off sound, glow or art for a single one. Here you can also add custom proc, reactive or reminder alerts and list your current buffs with their IDs.
-- **Buff Reminders:** turn the HUD on or off, choose whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, when to show it (always, only in combat, or only out of combat), hiding while resting or mounted, grow direction, icon size, spacing, the expiry warning time, and a preview.
-- **Attack Indicator:** sword style (7 to choose from), lock, size, idle opacity, when to show it, pulse, Auto Shot, and sound.
-- **About:** what Nate's Toolkit does, plus credits.
+- **General:** one **Lock positions** switch and one **Reset positions** button for everything you can drag (alerts, overlay art, buff reminders, totem bar, attack indicator); how alerts look (names, timers, proc ring, pop-in, combat-only, grow direction, icon size, spacing, time on screen, opacity); the alert sound and sound choice; overlay art and its size and opacity; button glow for alerts and the glow style; the execute threshold; preview and restore defaults.
+- **Alerts:** each class's list. Tick alerts and reminders on or off, and turn off sound, glow or art for a single one (greyed out while that part is off for all of them). Here you can also add your own proc, reactive or reminder alerts and list your current buffs with their IDs.
+- **Buff Reminders:** turn the row on or off, whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, the expiry warning, hiding while resting or mounted, when to show it (always, in combat, out of combat), grow direction, icon size and spacing, and what to do in combat with a buff the game won't let it track.
+- **Unit Frames:** turn the frames on, hide Blizzard's, open the editor, quick styles.
+- **Nameplates:** your debuffs, buffs you can dispel, player titles and guilds, the SipCheck line, execute and interrupt markers, **your target's extras** (combo points, DoT marker and kill skull, range mark), totem timers, and the offset on the plate. Each has its own switch.
+- **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
+- **About:** what's on which tab, how it works in combat, commands and credits.
 
 | Command | Effect |
 |---|---|
 | `/ntk` | Open the options |
-| `/ntk test` | Preview alerts, button glows and buff reminders |
-| `/ntk lock` / `unlock` | Lock or unlock the alert and overlay anchors |
+| `/ntk test` | Preview alerts, button glows, buff reminders and the attack indicator |
+| `/ntk lock` / `unlock` | Lock everything you can drag, or show the blue boxes to move it |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom "usable now" alert |
 | `/ntk addreminder <spell>` | Add a custom buff reminder |
@@ -77,8 +79,8 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 | `/ntk remove <name or number>` | Remove an alert you added (or use its Remove button on the Alerts tab) |
 | `/ntk buffs` | List your buffs with their IDs (out of combat) |
 | `/ntk status` | Diagnostics |
-| `/ntk reset` | Reset positions |
-| `/aa` | Attack Indicator options (`/aa lock`, `unlock`, `test` also work) |
+| `/ntk reset` | Put everything back in its default place |
+| `/aa` | Attack indicator options (`/aa test` previews it; `/aa lock`, `unlock`, `reset` are the same as `/ntk`'s) |
 
 ## Files
 
@@ -113,7 +115,7 @@ Turn them on under **Options → AddOns → Nate's Toolkit → Unit Frames**, or
 - **Esc** or **Done** closes the editor. It also closes automatically when combat starts, because the frames are secure.
 - The **target frame** shows what your DoTs will still take off its health (a highlighted stretch at the end of the
   bar) and a **skull** when they'll kill it, on the frame and on the target's nameplate. A **range mark** (green check / red X) sits beside the target's nameplate.
-  Both are under *Target extras* on the Unit Frames tab; `/ntk dots` shows what's tracked.
+  Both are under *Your target* on the Nameplates tab; `/ntk dots` shows what's tracked.
 - With **DoesItDiePlus** installed, its DoT kill marks, kill skull, cast damage, heals and shields show on these frames.
 
 | Part | What you can change |

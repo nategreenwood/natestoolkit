@@ -88,7 +88,7 @@ A sword that stays **silver** while you're idle and turns **red** while you auto
 - **Per-alert switches:** turn each alert on or off, and its sound, glow and art separately.
 - **Your own alerts:** add any proc, reactive ability or buff reminder by spell name or ID.
 - **Look and layout:** icon size, spacing, grow direction, time on screen, opacity, sounds, overlay art size and opacity, button glow style (Blizzard proc glow or pulsing border), combat-only mode, and drag-to-place anchors.
-- **Where to change it:** Options → AddOns → Nate's Toolkit, the addon-compartment button, or `/ntk`.
+- **One place for each setting:** Options → AddOns → Nate's Toolkit, the addon-compartment button, or `/ntk`. One lock and one reset for everything you can move.
 
 ## How it works in combat
 WoW Forever hides buff data and enemy health from addons during a fight. Nate's Toolkit never reads those hidden values:
@@ -103,8 +103,8 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | Command | |
 |---|---|
 | `/ntk` | Options |
-| `/ntk test` | Preview alerts, glows and reminders |
-| `/ntk lock` / `unlock` | Move the alerts, overlay art and reminder HUD |
+| `/ntk test` | Preview alerts, glows, reminders and the attack sword |
+| `/ntk lock` / `unlock` | Move anything: alerts, overlay art, reminders, totem bar, attack sword |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom reactive alert |
 | `/ntk addreminder <spell>` | Add a custom buff reminder |
@@ -112,6 +112,7 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | `/ntk buffs` | List your buffs with their spell IDs |
 | `/ntk frames` | Unit frame editor |
 | `/ntk dots` | What the DoT marker tracks, and which spell measures range |
+| `/ntk reset` | Put everything back in its default place |
 | `/ntk status` | Diagnostics |
 | `/aa` | Attack indicator options |
 

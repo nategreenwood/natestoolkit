@@ -16,7 +16,6 @@ Attack.DEFAULTS = {
     style         = "blade",
     size          = 64,
     point         = { "CENTER", "UIParent", "CENTER", 0, -160 },
-    locked        = true,
     visibility    = "always",   -- always | combat | attacking
     pulse         = true,
     includeRanged = true,
@@ -28,6 +27,9 @@ local state = { melee = false, ranged = false, combat = false, test = false }
 local wasAttacking = false
 local testToken = 0
 local db
+
+-- Moving it follows the one lock for everything (General tab, /ntk lock).
+local function Locked() return not ns.db or ns.db.general.locked end
 
 local sword = ns.CreateSword(UIParent, "NatesToolkitAttackIndicator")
 local frame = sword.frame
@@ -49,10 +51,10 @@ moverBg:SetPoint("BOTTOMRIGHT", 4, -4)
 moverBg:SetColorTexture(0.2, 0.55, 1, 0.25)
 local moverText = mover:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 moverText:SetPoint("TOP", frame, "BOTTOM", 0, -6)
-moverText:SetText("Drag to move  -  /aa lock")
+moverText:SetText("Attack indicator\n|cffffffffdrag to move|r") -- like the other boxes (Visuals.MakeAnchor)
 mover:Hide()
 
-frame:SetScript("OnDragStart", function(self) if not db.locked then self:StartMoving() end end)
+frame:SetScript("OnDragStart", function(self) if not Locked() then self:StartMoving() end end)
 frame:SetScript("OnDragStop", function(self)
     self:StopMovingOrSizing()
     local point, _, relPoint, x, y = self:GetPoint()
@@ -62,10 +64,10 @@ frame:SetScript("OnMouseUp", function(_, button)
     if button == "RightButton" and ns.OpenOptions then ns.OpenOptions("attack") end
 end)
 frame:SetScript("OnEnter", function(self)
-    if db.locked then return end
+    if Locked() then return end
     GameTooltip:SetOwner(self, "ANCHOR_TOP")
-    GameTooltip:AddLine("Nate's Toolkit attack indicator")
-    GameTooltip:AddLine("Left-drag to move, right-click for options", 1, 1, 1)
+    GameTooltip:AddLine("Attack indicator")
+    GameTooltip:AddLine("Drag to move, right-click for options", 1, 1, 1)
     GameTooltip:Show()
 end)
 frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -79,7 +81,7 @@ end
 function Attack.Refresh()
     if not db then return end
     local attacking = (state.test or state.melee or (db.includeRanged and state.ranged)) and true or false
-    local unlocked = not db.locked
+    local unlocked = not Locked()
     local show = db.enabled and (unlocked or attacking or db.visibility == "always"
         or (db.visibility == "combat" and state.combat))
 
@@ -104,14 +106,19 @@ function Attack.Apply()
     Attack.Refresh()
 end
 
+Attack.Reload = Attack.Apply -- ns.Reload, after any settings change
+
 function Attack.ResetPosition()
     db.point = ns.CopyDefaults(Attack.DEFAULTS.point, {})
     ApplyPosition()
 end
 
+-- Settings back to the defaults; the position stays (Reset positions on the General tab moves it).
 function Attack.RestoreDefaults()
+    local point = db.point
     wipe(db)
     ns.CopyDefaults(Attack.DEFAULTS, db)
+    db.point = point
     Attack.Apply()
 end
 
@@ -154,7 +161,7 @@ ns.On("PLAYER_REGEN_DISABLED",  function() state.combat = true;  Attack.Refresh(
 ns.On("PLAYER_REGEN_ENABLED",   function() state.combat = false; Attack.Refresh() end)
 ns.On("PLAYER_DEAD", function() state.melee, state.ranged = false, false; Attack.Refresh() end)
 
--- /aa keeps working for the attack indicator
+-- /aa keeps working for the attack indicator. lock, unlock and reset are the same as /ntk's.
 SLASH_SPELLBEACONATTACK1 = "/aa"
 SlashCmdList.SPELLBEACONATTACK = function(input)
     if not db then return end
@@ -163,13 +170,15 @@ SlashCmdList.SPELLBEACONATTACK = function(input)
         ns.OpenOptions("attack")
         return
     elseif cmd == "lock" or cmd == "unlock" then
-        db.locked = (cmd == "lock")
-        ns.Print(cmd == "lock" and "sword locked" or "sword unlocked - drag it, then /aa lock")
+        ns.SetLocked(cmd == "lock")
+        return
     elseif cmd == "test" then
         Attack.StartTest(5)
         return
     elseif cmd == "reset" then
-        Attack.ResetPosition()
+        ns.ResetPositions()
+        ns.Print("Everything is back in its default place.")
+        return
     elseif cmd == "style" then
         local n = tonumber(arg)
         if n and ns.STYLES[n] then db.style = ns.STYLES[n].key end
@@ -177,7 +186,8 @@ SlashCmdList.SPELLBEACONATTACK = function(input)
         local n = tonumber(arg)
         if n and n >= 24 and n <= 160 then db.size = math.floor(n + 0.5) end
     else
-        ns.Print("/aa (options) | lock | unlock | test | reset | style 1-" .. #ns.STYLES .. " | size 24-160")
+        ns.Print("/aa - attack indicator options. Also: /aa test, /aa style 1-" .. #ns.STYLES .. ", /aa size 24-160, " ..
+            "/aa lock | unlock | reset (same as /ntk).")
         return
     end
     Attack.Apply()
