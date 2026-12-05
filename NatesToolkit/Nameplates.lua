@@ -395,14 +395,21 @@ local function PlaceInfo(d)
 end
 
 -- The title part of a player's full name ("Sergeant Bob" -> "Sergeant", "Bob the Patient" -> "the Patient").
+-- On WoW Forever UnitName's second value is the surname, and UnitPVPName includes it ("Kimi Todoke"): the surname
+-- is part of the name the plate already shows, not a title, so it is taken out too.
 local function TitleOf(unit)
     local okP, full = pcall(UnitPVPName, unit)
-    local okN, name = pcall(UnitName, unit)
+    local okN, name, extra = pcall(UnitName, unit)
     if not okP or not okN or C.IsSecret(full) or C.IsSecret(name) then return nil end
     if type(full) ~= "string" or type(name) ~= "string" or name == "" or full == name then return nil end
     local first, last = full:find(name, 1, true)
     if not first then return nil end
-    local title = (full:sub(1, first - 1) .. full:sub(last + 1)):gsub("^[%s,]+", ""):gsub("[%s,]+$", "")
+    local rest = full:sub(1, first - 1) .. full:sub(last + 1)
+    if not C.IsSecret(extra) and type(extra) == "string" and extra ~= "" then
+        local a, b = rest:find(extra, 1, true)
+        if a then rest = rest:sub(1, a - 1) .. rest:sub(b + 1) end
+    end
+    local title = rest:gsub("^[%s,]+", ""):gsub("[%s,]+$", ""):gsub("%s%s+", " ")
     if title == "" then return nil end
     return title
 end

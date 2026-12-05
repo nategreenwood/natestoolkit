@@ -6,6 +6,10 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Fixed
+- Nameplates: on WoW Forever a player's surname showed again on its own line under their plate, as if it were a
+  title (for example "Kimi Todoke" with "Todoke" below). Only real titles show there now.
+
 ## [2.4.0] - 2026-12-05
 
 ### Added
