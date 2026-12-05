@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.3.1] - 2026-12-05
+
 ### Changed
 - Nameplates: works with SipCheck 2.0, which can't read your mana on WoW Forever and lets the game decide between
   Drink and OK instead. The line under your target's plate shows both words and the game shows the right one; the
