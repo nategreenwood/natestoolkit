@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-05
+
 ### Added
 - Nameplates: who an enemy is targeting, as "» Name" under its plate (class colours for players, a red "» YOU" when
   it's you). On your target by default; can be shown on every enemy plate. Nameplates tab, *Who they're targeting*.
