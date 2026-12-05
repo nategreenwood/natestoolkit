@@ -642,9 +642,17 @@ do
         "enabled", "Magic buffs and enrages on enemies, above the right end of the plate. On your target's plate only; " ..
         "untick 'Only on my target' below to show them on every enemy.")
     Checkbox(page, 36, -294, "Only on my target", function() return ns.db.nameplates.buffs end, "targetOnly")
-    Checkbox(page, 16, -318, "SipCheck mana advice under your target", function() return ns.db.nameplates.sipcheck end,
-        "enabled", "Needs the SipCheck addon. Shows Drink / OK / Learning with the expected mana cost under your target's " ..
-        "plate, out of combat. Off, or when the target has no plate on screen, SipCheck shows its own box instead.")
+    -- SipCheck's own settings (on/off, margin, ...) live in SipCheck's options; here only where its advice goes
+    Checkbox(page, 16, -318, "Show SipCheck's advice under your target", function() return ns.db.nameplates.sipcheck end,
+        "enabled", "Needs the SipCheck addon. Drink / OK / Learning and the mana cost, under your target's plate, out " ..
+        "of combat. Off, or when the target has no plate on screen, SipCheck uses its own box.")
+    local sipOptions = Button(page, 40, -344, 130, "SipCheck options", function()
+        if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
+    end, "Turn SipCheck on or off, its safety margin, and its own box.")
+    Register(page, { Refresh = function()
+        local has = type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function"
+        if has then sipOptions:Enable() else sipOptions:Disable() end
+    end })
 
     Text(page, "GameFontNormal", 340, -56, "Highlights")
     Checkbox(page, 340, -74, "Execute range (red skull)", ex, "enabled",
@@ -668,11 +676,11 @@ do
         "Works in the movable bar while positions are locked. The bar above your target's nameplate only shows timers, " ..
         "because the game doesn't let addons move clickable buttons during a fight.")
 
-    Text(page, "GameFontNormal", 16, -352, "Position on the plate")
-    Slider(page, 20, -372, "Horizontal offset", np, "offsetX", -60, 60, 1)
-    Slider(page, 20, -420, "Vertical offset", np, "offsetY", -40, 60, 1)
+    Text(page, "GameFontNormal", 16, -380, "Position on the plate")
+    Slider(page, 20, -400, "Horizontal offset", np, "offsetX", -60, 60, 1)
+    Slider(page, 20, -448, "Vertical offset", np, "offsetY", -40, 60, 1)
 
-    Text(page, "GameFontDisableSmall", 16, -470,
+    Text(page, "GameFontDisableSmall", 16, -496,
         "To move the totem bar, untick Lock positions on the General tab and drag the 'Totem timers' box.\n" ..
         "Debuffs, execute range and interruptible casts are drawn by the game from data it hides from addons, so they work in combat.", 620)
 end

@@ -6,6 +6,17 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Nameplates tab: a **SipCheck options** button under the SipCheck line. SipCheck's own settings (on or off,
+  safety margin, its box) live in SipCheck's options; Nate's Toolkit only decides whether the line under your
+  target's plate is used. SipCheck's options show where its advice is going and link back to this tab (needs a
+  SipCheck newer than 2.0.0; older ones ignore the extra details).
+
+### Changed
+- Nameplates: the SipCheck line is centred as a whole under your target's plate, with the Drink / OK word in
+  front of the cost instead of hanging off to the left. Advice without a word no longer starts with spaces.
+- Nameplates tab: the option reads "Show SipCheck's advice under your target", with a shorter tooltip.
+
 ## [2.3.1] - 2026-12-05
 
 ### Changed

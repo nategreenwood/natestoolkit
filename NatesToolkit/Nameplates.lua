@@ -9,7 +9,8 @@
 --   * Combo points under your target's plate (rogues, druids).
 --   * Totem timers: your four totems with countdowns, in a movable bar or above your target's plate.
 --     Right-click a totem in the movable bar to cancel it (secure "destroytotem" buttons).
---   * SipCheck (a separate addon): its Drink / OK mana advice under your target's plate, out of combat.
+--   * SipCheck (a separate addon): its Drink / OK mana advice under your target's plate, out of combat. Its
+--     settings live in SipCheck's own options; NP only owns whether the plate line is used.
 -- Works alongside nameplate addons: everything hangs on Blizzard's nameplate frame with adjustable offsets.
 
 local _, ns = ...
@@ -28,7 +29,7 @@ NP.DEFAULTS = {
     interrupt = { enabled = true },
     combo = { enabled = true },
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
-    sipcheck = { enabled = true, size = 10 },            -- SipCheck's mana advice under the target's plate
+    sipcheck = { enabled = true, size = 10 },            -- SipCheck's mana advice under the target's plate (off: its box)
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -387,9 +388,10 @@ local function PlaceInfo(d)
     else
         d.guild:SetPoint("TOP", d, "BOTTOM", 0, y)
     end
-    -- SipCheck advice only shows on mobs, which have no title or guild
+    -- SipCheck advice only shows on mobs, which have no title or guild. With a Drink / OK word in front, the cost
+    -- text moves right by half the word's width so the whole line stays centred under the plate.
     d.sip:ClearAllPoints()
-    d.sip:SetPoint("TOP", d, "BOTTOM", 0, y)
+    d.sip:SetPoint("TOP", d, "BOTTOM", d.sipShift or 0, y)
 end
 
 -- The title part of a player's full name ("Sergeant Bob" -> "Sergeant", "Bob the Patient" -> "the Patient").
@@ -510,9 +512,11 @@ end
 
 ---------------------------------------------------------------------------
 -- SipCheck (a separate addon, optional): it learns how much mana each mob costs you and works out "Drink" or "OK"
--- for your target out of combat (on WoW Forever the game itself makes that call, see ShowSipCheck). It hands that advice to us through its public API; we show it under the
--- target's plate. When we can't (no plate on screen for the target, option off) we return false and SipCheck
--- shows its own box instead.
+-- for your target out of combat (on WoW Forever the game itself makes that call, see ShowSipCheck). It hands that
+-- advice to us through its public API; we show it under the target's plate. When we can't (no plate on screen for
+-- the target, option off) we return false and SipCheck shows its own box instead.
+-- One line, centred: [Drink|OK] ~300 mana (3 kills), or "Learning  no kills yet". The word is coloured, the cost
+-- light grey, both outlined like the rest of the plate text.
 ---------------------------------------------------------------------------
 
 local sipRegistered = false
@@ -535,14 +539,16 @@ end
 -- advice: SipCheck's table ({ kind = "CHECK", title, text = "~420 mana (8 kills)", r, g, b, ... }) or nil to hide.
 -- kind "CHECK" (WoW Forever hides your mana): SipCheck.ApplyVerdict lets the game show "Drink" or "OK";
 -- other kinds carry their word in advice.title.
+local function SipShown() return ns.db and Cfg().enabled and Cfg().sipcheck.enabled end
+
 local function ShowSipCheck(advice)
     for _, d in pairs(plates) do d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide() end
-    if not (advice and ns.db and Cfg().enabled and Cfg().sipcheck.enabled) then return false end
+    if not (advice and SipShown()) then return false end
     local d = TargetDecor()
     if not d then return false end
     local font, size = (GameFontNormalSmall:GetFont()), Cfg().sipcheck.size
     d.sip:SetFont(font, size, "OUTLINE")
-    d.sip:SetTextColor(0.9, 0.9, 0.9)
+    d.sip:SetTextColor(0.85, 0.85, 0.85)
     local verdict = false
     if advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function" then
         local colors = type(SipCheck.COLORS) == "table" and SipCheck.COLORS or {}
@@ -550,11 +556,16 @@ local function ShowSipCheck(advice)
         Word(d.sipOK, "OK", colors.OK, font, size)
         verdict = SipCheck.ApplyVerdict(advice, d.sipDrink, d.sipOK) == true
     end
+    d.sipShift = 0
     if verdict then
         d.sip:SetText(tostring(advice.text or ""))
-    else
+        local w = math.max(tonumber(d.sipDrink:GetStringWidth()) or 0, tonumber(d.sipOK:GetStringWidth()) or 0)
+        d.sipShift = math.floor((w + 4) / 2 + 0.5)
+    elseif (advice.title or "") ~= "" then
         d.sip:SetText(string.format("|cff%02x%02x%02x%s|r  %s", Hex(advice.r), Hex(advice.g), Hex(advice.b),
-            tostring(advice.title or ""), tostring(advice.text or "")))
+            tostring(advice.title), tostring(advice.text or "")))
+    else
+        d.sip:SetText(tostring(advice.text or ""))
     end
     PlaceInfo(d)
     d.sip:Show()
@@ -565,7 +576,13 @@ end
 local function RegisterWithSipCheck()
     if sipRegistered then return end
     if type(SipCheck) ~= "table" or type(SipCheck.RegisterDisplay) ~= "function" then return end
-    local ok, done = pcall(SipCheck.RegisterDisplay, "Nate's Toolkit", ShowSipCheck)
+    -- the third argument (ignored by SipCheck 2.0.0 and older) lets SipCheck's options say where its advice
+    -- goes and link back to our Nameplates tab
+    local ok, done = pcall(SipCheck.RegisterDisplay, "Nate's Toolkit", ShowSipCheck, {
+        where = "under your target's nameplate",
+        shows = function() return SipShown() and true or false end,
+        options = function() if ns.OpenOptions then ns.OpenOptions("nameplates") end end,
+    })
     sipRegistered = ok and done == true
 end
 

@@ -75,6 +75,7 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 - The **DoT marker and kill skull** on your target's plate.
 - A **red skull in execute range**, the cast icon when you can **interrupt**, and combo points under your target.
 - Players' **title** and **&lt;guild&gt;** under their plate.
+- With **[SipCheck](https://github.com/nategreenwood/sipcheck)** installed, its Drink / OK mana advice on one line under your target's plate.
 
 ### Totem timers (shaman)
 Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.
