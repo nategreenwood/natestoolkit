@@ -172,7 +172,7 @@ function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
     for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates, ns.TargetInfo,
-        ns.Attack }) do
+        ns.Attack, ns.Tooltip }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok then ns.Report("reload", err) end
@@ -287,6 +287,7 @@ ns.On("ADDON_LOADED", function(_, name)
     if ns.UF and ns.UF.Init then ns.UF.Init() end
     if ns.Nameplates and ns.Nameplates.Init then ns.Nameplates.Init() end
     if ns.TargetInfo and ns.TargetInfo.Init then ns.TargetInfo.Init() end
+    if ns.Tooltip and ns.Tooltip.Init then ns.Tooltip.Init() end
     if db.version < 3 then
         ns.MigrateV3(db)
         db.version = 3
@@ -381,6 +382,7 @@ local function Help()
     ns.Print("  /ntk - options")
     ns.Print("  /ntk test - preview alerts, button glows, buff reminders and the attack indicator")
     ns.Print("  /ntk frames - unit frame editor")
+    ns.Print("  /ntk tips - tooltip editor")
     ns.Print("  /ntk lock | unlock - lock or move everything you can drag")
     ns.Print("  /ntk reset - put everything back in its default place")
     ns.Print("  /ntk add <spell name or ID> - add a proc alert")
@@ -410,6 +412,8 @@ SlashCmdList.NATESTOOLKIT = function(input)
         ns.Test(6)
     elseif cmd == "frames" or cmd == "uf" then
         if ns.UFEditor then ns.UFEditor.Open() end
+    elseif cmd == "tips" or cmd == "tip" or cmd == "tooltip" or cmd == "tooltips" then
+        if ns.TooltipEditor then ns.TooltipEditor.Open() end
     elseif cmd == "lock" or cmd == "unlock" then
         ns.SetLocked(cmd == "lock")
     elseif cmd == "add" or cmd == "addproc" or cmd == "addreactive" then

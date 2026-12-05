@@ -77,6 +77,15 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 - Players' **title** and **&lt;guild&gt;** under their plate.
 - With **[SipCheck](https://github.com/nategreenwood/sipcheck)** installed, its Drink / OK mana advice on one line under your target's plate.
 
+### Tooltips
+The game tooltip your way, set up in a **click-to-edit editor** with a live sample of a player, a mob and an item:
+- Background, border (in class, reaction or item quality colours), font and scale.
+- At the game's spot, **following the cursor**, or at a fixed spot you drag into place.
+- Unit lines in the order you choose (drag them in the sample): name with title and raid icon, guild or NPC title, level, race and class, reaction, **who they're targeting**, who in your group targets them, quest lines, NPC ID.
+- With **[SipCheck](https://github.com/nategreenwood/sipcheck)**: "Mana: ~420 (8 kills)" with **Drink / OK** on mobs.
+- **Health and power bars**, item level, item ID and icon, spell IDs, and hiding tooltips in combat.
+- Gives way to another tooltip addon while it's loaded: that addon keeps the look and Nate's Toolkit only adds its lines.
+
 ### Totem timers (shaman)
 Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.
 
@@ -111,6 +120,7 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | `/ntk custom` / `remove <name>` | List or remove alerts you added |
 | `/ntk buffs` | List your buffs with their spell IDs |
 | `/ntk frames` | Unit frame editor |
+| `/ntk tips` | Tooltip editor |
 | `/ntk dots` | What the DoT marker tracks, and which spell measures range |
 | `/ntk reset` | Put everything back in its default place |
 | `/ntk status` | Diagnostics |

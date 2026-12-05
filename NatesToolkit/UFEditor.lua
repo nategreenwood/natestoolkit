@@ -183,6 +183,10 @@ local function ColorControl(parent, label, get, set)
     return f
 end
 
+-- the tooltip editor builds its settings from the same controls
+E.Controls = { Label = Label, Check = CheckControl, Slider = SliderControl, Choice = ChoiceControl, Color = ColorControl,
+    WIDTH = W }
+
 local POINTS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 local function AnchorControl(parent, label, get, set)
     local f = NewControl(parent, 58)

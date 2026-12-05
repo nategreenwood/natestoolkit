@@ -609,6 +609,7 @@ local function FormatValue(fmt, cur, max, pct, missing)
     if fmt == "deficit" and missing ~= nil then return string.format("-%s", AbbreviateNumbers(missing)) end
     return ""
 end
+UF.FormatValue = FormatValue -- the tooltip bars use the same formats
 
 local function TextColor(fs, s, unit)
     local mode = s.colorMode
