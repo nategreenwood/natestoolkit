@@ -383,6 +383,7 @@ local function Help()
     ns.Print("  /ntk test - preview alerts, button glows, buff reminders and the attack indicator")
     ns.Print("  /ntk frames - unit frame editor")
     ns.Print("  /ntk tips - tooltip editor")
+    ns.Print("  /ntk plates - nameplate editor")
     ns.Print("  /ntk lock | unlock - lock or move everything you can drag")
     ns.Print("  /ntk reset - put everything back in its default place")
     ns.Print("  /ntk add <spell name or ID> - add a proc alert")
@@ -414,6 +415,8 @@ SlashCmdList.NATESTOOLKIT = function(input)
         if ns.UFEditor then ns.UFEditor.Open() end
     elseif cmd == "tips" or cmd == "tip" or cmd == "tooltip" or cmd == "tooltips" then
         if ns.TooltipEditor then ns.TooltipEditor.Open() end
+    elseif cmd == "plates" or cmd == "plate" or cmd == "np" or cmd == "nameplates" then
+        if ns.PlateEditor then ns.PlateEditor.Open() end
     elseif cmd == "lock" or cmd == "unlock" then
         ns.SetLocked(cmd == "lock")
     elseif cmd == "add" or cmd == "addproc" or cmd == "addreactive" then

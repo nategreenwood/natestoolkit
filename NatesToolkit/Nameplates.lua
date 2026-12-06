@@ -11,7 +11,9 @@
 --     Right-click a totem in the movable bar to cancel it (secure "destroytotem" buttons).
 --   * SipCheck (a separate addon): its Drink / OK mana advice under your target's plate, out of combat. Its
 --     settings live in SipCheck's own options; NP only owns whether the plate line is used.
--- Works alongside nameplate addons: everything hangs on Blizzard's nameplate frame with adjustable offsets.
+-- The plates' own look (bar, name, level, cast bar) is PlateStyle.lua; with it drawn, everything here hangs on
+-- its bar. While another nameplate addon draws the plates, everything hangs on Blizzard's nameplate frame with
+-- adjustable offsets.
 
 local _, ns = ...
 local C = ns.C
@@ -278,9 +280,16 @@ local function LayoutDecor(d, plate)
     local cfg = Cfg()
     local bs = cfg.badges.size
     d:ClearAllPoints()
-    -- the decor box covers the plate, shifted by the user's offset; everything is placed around it
-    d:SetPoint("TOPLEFT", plate, "TOPLEFT", cfg.offsetX, cfg.offsetY)
-    d:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", cfg.offsetX, cfg.offsetY)
+    local box = ns.PlateStyle and ns.PlateStyle.Box(d)
+    if box then
+        -- our own look: the decor box is its health bar plus the name above it
+        d:SetPoint("TOPLEFT", box, "TOPLEFT", 0, ns.PlateStyle.NameSpace(d))
+        d:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", 0, 0)
+    else
+        -- the decor box covers the plate, shifted by the user's offset; everything is placed around it
+        d:SetPoint("TOPLEFT", plate, "TOPLEFT", cfg.offsetX, cfg.offsetY)
+        d:SetPoint("BOTTOMRIGHT", plate, "BOTTOMRIGHT", cfg.offsetX, cfg.offsetY)
+    end
     d.execute:ClearAllPoints()
     d.execute:SetPoint("LEFT", d, "RIGHT", 2, 0)
     d.execute:SetSize(bs, bs)
@@ -552,6 +561,7 @@ local function Attach(unit)
         plate.ntkDecor = d
     end
     d.unit = unit
+    if ns.PlateStyle then ns.PlateStyle.Attach(plate, d, unit) end
     LayoutDecor(d, plate)
     d:Show()
     plates[unit] = d
@@ -566,6 +576,7 @@ local function Detach(unit)
     plates[unit] = nil
     if NP.targetDecor == d then NP.targetDecor = nil end
     d.unit = nil
+    if ns.PlateStyle then ns.PlateStyle.Detach(d) end
     d:Hide()
     d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.tt:Hide(); d.sip:Hide()
     d.sipDrink:Hide(); d.sipOK:Hide()
@@ -913,7 +924,12 @@ end)
 
 function NP.Init()
     ns.db.nameplates = ns.UF.DeepDefaults(NP.DEFAULTS, ns.db.nameplates or {})
+    NP.SipMode() -- older settings (on / off) become a choice before the options read it
+    if ns.PlateStyle then ns.PlateStyle.Init() end
 end
+
+-- All plates on screen, for the look's mouseover border and the editor.
+function NP.Plates() return plates end
 
 function NP.Reload()
     if not ns.db then return end
@@ -948,12 +964,44 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
     "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
-    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "UNIT_NAME_UPDATE", "UNIT_TARGET", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED" }) do
+    "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "UNIT_NAME_UPDATE", "UNIT_TARGET", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED",
+    "PLAYER_REGEN_ENABLED", "UNIT_HEALTH_FREQUENT", "UNIT_LEVEL", "UNIT_FLAGS", "RAID_TARGET_UPDATE",
+    "UPDATE_MOUSEOVER_UNIT", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_SUCCEEDED" }) do
     pcall(ev.RegisterEvent, ev, e)
+end
+
+-- Our look's part of each event (PlateStyle.lua), for plates it's drawn on.
+local function StyleEvent(event, unit)
+    local PS = ns.PlateStyle
+    if not PS then return end
+    local d = unit and plates[unit]
+    local s = d and d.styled and d.style
+    if event == "UNIT_HEALTH" or event == "UNIT_MAXHEALTH" or event == "UNIT_HEALTH_FREQUENT" then
+        if s then PS.UpdateHealth(s) end
+    elseif event:find("^UNIT_SPELLCAST") then
+        if s then PS.UpdateCast(s) end
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        for _, pd in pairs(plates) do if pd.styled and pd.style then PS.UpdateTarget(pd.style) end end
+    elseif event == "UNIT_FACTION" then
+        -- may turn a friendly NPC hostile (or back): its kind of plate changes with it
+        if s and s.plate then PS.Attach(s.plate, d, unit); LayoutDecor(d, s.plate) end
+    elseif event == "UNIT_FLAGS" then
+        if s then PS.UpdateColor(s) end
+    elseif event == "UNIT_NAME_UPDATE" then
+        if s then PS.UpdateName(s); PS.UpdateNameColor(s) end
+    elseif event == "UNIT_LEVEL" then
+        if s then PS.UpdateLevel(s) end
+    elseif event == "RAID_TARGET_UPDATE" then
+        for _, pd in pairs(plates) do if pd.styled and pd.style then PS.UpdateRaid(pd.style) end end
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then
+        PS.OnMouseover(plates)
+    end
 end
 
 ev:SetScript("OnEvent", function(_, event, unit)
     if not ns.db then return end
+    local okS, errS = pcall(StyleEvent, event, unit)
+    if not okS then Report("nameplate look " .. event, errS) end
     local ok, err = pcall(function()
         if event == "NAME_PLATE_UNIT_ADDED" then
             Attach(unit)

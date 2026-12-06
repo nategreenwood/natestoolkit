@@ -912,8 +912,63 @@ local function HiddenInCombat(tip)
     return cfg.hideFrames
 end
 
+-- A right-hand text that is there to show (an empty one makes a line one-sided).
+local function HasRightText(ln)
+    if not ln.hasRight then return false end
+    if C.IsSecret(ln.right) then return true end
+    return type(ln.right) == "string" and ln.right ~= "" or (ln.right ~= nil and type(ln.right) ~= "string")
+end
+
+-- Right-hand texts we placed in a line the game laid out one-sided: the game neither places them nor counts
+-- them in the width, so they're anchored here once the tooltip has its size, and put back when it's cleared.
+local function PutBackRights(tip)
+    local st = state[tip]
+    if not st or not st.movedRights then return end
+    for fs, pts in pairs(st.movedRights) do
+        fs:ClearAllPoints()
+        for _, p in ipairs(pts) do pcall(fs.SetPoint, fs, unpack(p)) end
+    end
+    st.movedRights = nil
+    if st.minWidth then
+        if tip.SetMinimumWidth then pcall(tip.SetMinimumWidth, tip, 0) end
+        st.minWidth = nil
+    end
+end
+
+local function Num(v) return type(v) == "number" and not C.IsSecret(v) and v or nil end
+
+local function PlaceMovedRights(tip)
+    local st = state[tip]
+    if not st or not st.movedRights then return end
+    local inner = Num(tip:GetWidth()) and tip:GetWidth() - 20 or 0
+    for idx = 1, tip:NumLines() or 0 do
+        local L, R = LineFS(tip, "Left", idx), LineFS(tip, "Right", idx)
+        if L and R and R:IsShown() then
+            local okL, lw = pcall(L.GetStringWidth, L)
+            local okR, rw = pcall(R.GetStringWidth, R)
+            lw, rw = okL and Num(lw), okR and Num(rw)
+            if lw and rw then inner = math.max(inner, lw + 16 + rw) end
+        end
+    end
+    for fs in pairs(st.movedRights) do
+        local idx = fs.ntkLine
+        local L = idx and LineFS(tip, "Left", idx)
+        if L then
+            fs:ClearAllPoints()
+            fs:SetPoint("RIGHT", L, "LEFT", inner, 0)
+        end
+    end
+    if tip.SetMinimumWidth and (not Num(tip:GetWidth()) or tip:GetWidth() < inner + 20) then
+        st.minWidth = inner + 20
+        pcall(tip.SetMinimumWidth, tip, st.minWidth)
+        tip:Show()
+    end
+end
+
 -- Writes lines over the tooltip's own (in place), adds the rest, blanks the ones left over.
 local function WriteLines(tip, lines)
+    PutBackRights(tip)
+    local st = State(tip)
     local n = tip:NumLines() or 0
     for idx, ln in ipairs(lines) do
         if idx <= n then
@@ -922,10 +977,21 @@ local function WriteLines(tip, lines)
                 L:SetText(ln.left); L:SetTextColor(ln.lr, ln.lg, ln.lb, 1); L:Show()
             end
             if R then
-                if ln.hasRight then R:SetText(ln.right); R:SetTextColor(ln.rr, ln.rg, ln.rb, 1); R:Show()
+                if HasRightText(ln) then
+                    -- the game only places (and sizes for) the right text of a line it added two-sided
+                    if not R:IsShown() then
+                        st.movedRights = st.movedRights or {}
+                        if not st.movedRights[R] then
+                            local pts = {}
+                            for p = 1, R:GetNumPoints() do pts[p] = { R:GetPoint(p) } end
+                            st.movedRights[R] = pts
+                        end
+                        R.ntkLine = idx
+                    end
+                    R:SetText(ln.right); R:SetTextColor(ln.rr, ln.rg, ln.rb, 1); R:Show()
                 else R:SetText(""); R:Hide() end
             end
-        elseif ln.hasRight then
+        elseif HasRightText(ln) then
             tip:AddDoubleLine(ln.left, ln.right, ln.lr, ln.lg, ln.lb, ln.rr, ln.rg, ln.rb)
         else
             tip:AddLine(ln.left, ln.lr, ln.lg, ln.lb)
@@ -941,7 +1007,7 @@ end
 local function AppendLines(tip, lines)
     local first = (tip:NumLines() or 0) + 1
     for _, ln in ipairs(lines) do
-        if ln.hasRight then tip:AddDoubleLine(ln.left, ln.right, ln.lr, ln.lg, ln.lb, ln.rr, ln.rg, ln.rb)
+        if HasRightText(ln) then tip:AddDoubleLine(ln.left, ln.right, ln.lr, ln.lg, ln.lb, ln.rr, ln.rg, ln.rb)
         else tip:AddLine(ln.left, ln.lr, ln.lg, ln.lb) end
     end
     return first
@@ -1086,6 +1152,7 @@ local function OnUnit(tip, data)
         st.bars:Hide()
     end
     tip:Show()
+    PlaceMovedRights(tip)
     for n, ln in ipairs(lines) do
         if ln.verdict then SipVerdict(tip, first + n - 1, ln.sip) end
     end
@@ -1183,6 +1250,7 @@ end
 local function OnCleared(tip)
     local st = state[tip]
     if not st then return end
+    PutBackRights(tip)
     ClearSip(st)
     st.unit, st.info, st.border, st.ext = nil, nil, nil, 0
     if st.bars then st.bars:Hide() end

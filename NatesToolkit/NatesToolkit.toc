@@ -26,5 +26,7 @@ UFEditor.lua
 Tooltips.lua
 TooltipEditor.lua
 Nameplates.lua
+PlateStyle.lua
+PlateEditor.lua
 TargetInfo.lua
 Options.lua

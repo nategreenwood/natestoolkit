@@ -359,6 +359,9 @@ end
 
 -- The health bar of a Blizzard nameplate (the paths differ between client versions).
 local function PlateHealthBar(plate)
+    -- Nate's Toolkit's own plate look, when it's drawn (Blizzard's bar is invisible under it)
+    local box = ns.PlateStyle and plate and ns.PlateStyle.Box(plate.ntkDecor)
+    if box then return box.health end
     local uf = plate and plate.UnitFrame
     if type(uf) ~= "table" then return nil end
     local container = uf.HealthBarsContainer
@@ -488,7 +491,14 @@ local function PlaceRange(s)
             end
             if parented then
                 range:ClearAllPoints()
-                range:SetPoint("RIGHT", plate, "LEFT", (cfgNP.offsetX or 0) - 2, cfgNP.offsetY or 0)
+                local box = ns.PlateStyle and ns.PlateStyle.Box(plate.ntkDecor)
+                if box then
+                    -- beside Nate's Toolkit's own bar (left of the raid icon when there is one)
+                    if box.raid:IsShown() then range:SetPoint("RIGHT", box.raid, "LEFT", -2, 0)
+                    else range:SetPoint("RIGHT", box, "LEFT", -4, 0) end
+                else
+                    range:SetPoint("RIGHT", plate, "LEFT", (cfgNP.offsetX or 0) - 2, cfgNP.offsetY or 0)
+                end
                 return true
             end
         end

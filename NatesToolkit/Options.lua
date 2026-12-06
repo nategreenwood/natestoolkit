@@ -813,8 +813,36 @@ do
     local function rngOn() return rng().enabled end
     local function totOn() return tot().enabled end
 
+    local function sty() return ns.db.nameplates.style end
     local T = Column(page, 16, -6, 610)
-    T:Note("Extras on enemy nameplates (turn nameplates on with V). They work alongside nameplate addons.")
+    T:Note("Nate's Toolkit's own plate look, and extras on enemy plates (turn nameplates on with V). The extras " ..
+        "also work alongside other nameplate addons.")
+    T:Header("Look")
+    T:Check{ label = "Use Nate's Toolkit nameplates", t = sty, key = "enabled",
+        tip = "A flat bar with the name above, level and health % inside, a light border on your target and a cast " ..
+            "bar. Off: the game (or your nameplate addon) draws the plates." }
+    T:Check{ label = "Give way to another nameplate addon while it's loaded", t = sty, key = "giveWay",
+        enabledIf = function() return sty().enabled end,
+        tip = "While EUI Nameplates, Plater or another nameplate addon is loaded, it draws the plates and only the " ..
+            "extras below are added." }
+    local lookNote = T:Note("", 2)
+    Register(page, { Refresh = function()
+        local PS = ns.PlateStyle
+        local other = PS and PS.OtherPlateAddon()
+        if not other then lookNote:SetText("")
+        elseif PS.GivingWayTo() then
+            lookNote:SetText("|cffffd200" .. other .. " is loaded|r and draws your plates. Turn it off to use the look " ..
+                "set up in the editor.")
+        else
+            lookNote:SetText("|cffffd200" .. other .. " is loaded too.|r Two addons drawing the same plates fight over them.")
+        end
+    end })
+    local editPlates = T:Buttons({ { "Open the nameplate editor", 220, function()
+        if ns.PlateEditor then ns.PlateEditor.Open() end
+    end, "Sample plates you click to edit: the bar, name, level, health text, cast bar and target border. " ..
+        "/ntk plates opens it too." } })
+    editPlates:SetHeight(26)
+    T:Gap(4)
 
     local L, R = Column(page, 16, T.y, 310), Column(page, 340, T.y, 290)
 
@@ -853,7 +881,6 @@ do
     local function sip() return ns.db.nameplates.sipcheck end
     local function sipOn() return ns.Nameplates.SipMode() == "plate" end
     local function sipChanged() Changed(true); ns.Nameplates.SipSettingsChanged() end
-    ns.Nameplates.SipMode() -- older settings (on / off) become a choice before the buttons read it
     L:Choice{ label = "Your target's mana advice", t = sip, key = "mode", step = 96, onChange = sipChanged,
         choices = { { "Under plate", "plate" }, { "Own box", "box" }, { "Hidden", "hide" } } }
     L:Note("Needs the SipCheck addon. Own box: SipCheck's box beside the target frame (also when the target has no " ..
@@ -1111,7 +1138,7 @@ do
         "|cffffd200Alerts|r  procs, reactive, execute alerts and buff reminders for each class; add your own",
         "|cffffd200Buff Reminders|r  the row of buffs to keep up",
         "|cffffd200Unit Frames|r  player and target frames and their editor",
-        "|cffffd200Nameplates|r  your debuffs, dispellable buffs, markers, your target's extras, totem timers",
+        "|cffffd200Nameplates|r  the plates' look and its editor, your debuffs, dispellable buffs, markers, totem timers",
         "|cffffd200Tooltips|r  the game tooltip's look, position, bars and lines, and its editor",
         "|cffffd200Attack|r  the auto-attack sword",
     }, "\n"))
@@ -1122,7 +1149,7 @@ do
     T:Header("Slash commands")
     Para(table.concat({
         "/ntk  options          /ntk test  preview everything          /ntk frames  unit frame editor",
-        "/ntk tips  tooltip editor",
+        "/ntk tips  tooltip editor          /ntk plates  nameplate editor",
         "/ntk lock | unlock  move things          /ntk reset  default positions",
         "/ntk add | addreactive | addreminder <spell>          /ntk custom          /ntk remove <name>",
         "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator",

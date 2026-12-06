@@ -6,6 +6,28 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- **Nameplates of its own**, with a click-to-edit editor (`/ntk plates`, or *Open the nameplate editor* on the
+  Nameplates tab): a flat bar with the name above it (cut short with "..."), the level inside on the left and the
+  health % on the right, a light border and soft glow on your target, a dimmer border on the plate under the mouse,
+  a cast bar with the spell's icon and name (grey when it can't be interrupted) and raid target icons. The editor
+  draws sample plates: click the bar, the name, the level, the health text, the cast bar or the target's border to
+  edit it, and drag the texts to move them. Health, names, levels and casts are handed to the game to draw, so they
+  work in combat on WoW Forever. Debuffs, markers, the range mark, the DoT marker and the SipCheck line sit on the
+  new bar.
+- Simpler plates for friendly NPCs, in the same style: their name with their `<title>` under it (Innkeeper,
+  Trade Supplies), and a slim health bar on your target (or always, or never). *Friendly NPCs* in the nameplate
+  editor.
+- While another nameplate addon is loaded (EUI Nameplates, Plater, KuiNameplates, ...), the look gives way to it and
+  only the extras are added (an option, on by default).
+
+### Fixed
+- Tooltips: a two-part line from another addon (for example Polestar's "Quest: Kill Bael'dun Excavator 5/15") could
+  be drawn on top of itself in Nate's Toolkit's tooltip layout. The right part is now placed beside the left and
+  the tooltip widens to fit.
+- 2.5.0's options panel was missing from the game's AddOns options (and `/ntk` didn't open it): the Nameplates
+  tab read your SipCheck setting before your settings had loaded.
+
 ## [2.5.0] - 2026-12-05
 
 ### Added
