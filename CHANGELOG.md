@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-07
+
 ### Added
 - **Nameplates of its own**, with a click-to-edit editor (`/ntk plates`, or *Open the nameplate editor* on the
   Nameplates tab): a flat bar with the name above it (cut short with "..."), the level inside on the left and the
