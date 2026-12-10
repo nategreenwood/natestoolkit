@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-09
+
 ### Changed
 - **A modern look throughout.** The options and the unit frame, tooltip and nameplate editors are rebuilt in one
   style: dark flat panels with thin borders, a title bar, one blue accent, flat buttons and tabs, square check boxes
