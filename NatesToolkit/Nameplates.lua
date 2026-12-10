@@ -33,8 +33,10 @@ NP.DEFAULTS = {
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
     targettarget = { enabled = true, targetOnly = true, size = 10 }, -- "» who they're targeting" under enemy plates
     -- SipCheck's advice under the target's plate. mode (set on first use, from the old on/off): "plate", "box"
-    -- (SipCheck's own box) or "hide" (nowhere). format: the text, see ns.SipFormat. words: the Drink / OK word.
-    sipcheck = { enabled = true, size = 10, offsetX = 0, offsetY = 0, format = "~{cost} mana ({source})", words = true },
+    -- (SipCheck's own box) or "hide" (nowhere). look (set on first use, see ns.SipLook): Drink / OK as an "icon",
+    -- a "word" or "none". details: the text after it, format (see ns.SipFormat).
+    sipcheck = { enabled = true, size = 10, iconSize = 16, offsetX = 0, offsetY = 0, details = false,
+        format = "~{cost} mana ({source})" },
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -273,6 +275,14 @@ local function NewDecor(plate)
     d.sipOK = d:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
     d.sipOK:SetPoint("RIGHT", d.sip, "LEFT", -4, 0)
     d.sipOK:Hide()
+    -- or as icons, in the same spot: the game picks between the Drink and OK icons the same way; sipIcon is a
+    -- fixed one (the ? while learning, or a verdict SipCheck could decide itself on other clients)
+    for _, k in ipairs({ "sipDrinkIcon", "sipOKIcon", "sipIcon" }) do
+        local t = d:CreateTexture(nil, "OVERLAY")
+        t:SetPoint("RIGHT", d.sip, "LEFT", -4, 0)
+        t:Hide()
+        d[k] = t
+    end
     return d
 end
 
@@ -579,7 +589,7 @@ local function Detach(unit)
     if ns.PlateStyle then ns.PlateStyle.Detach(d) end
     d:Hide()
     d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.tt:Hide(); d.sip:Hide()
-    d.sipDrink:Hide(); d.sipOK:Hide()
+    d.sipDrink:Hide(); d.sipOK:Hide(); d.sipDrinkIcon:Hide(); d.sipOKIcon:Hide(); d.sipIcon:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
     if d.buffs then pcall(d.buffs.Hide, d.buffs) end
 end
@@ -624,39 +634,74 @@ end
 
 local function SipShown() return ns.db and Cfg().enabled and NP.SipMode() == "plate" end
 
+function NP.SipLook() return ns.SipLook(Cfg().sipcheck) end
+
+local function HideSip(d)
+    d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide(); d.sipDrinkIcon:Hide(); d.sipOKIcon:Hide(); d.sipIcon:Hide()
+end
+
+-- One line, centred under the target's plate: the Drink / OK mark (an icon or a word), then the details if they're
+-- on. Kind "CHECK" (WoW Forever hides your mana): SipCheck.ApplyVerdict has the game pick which of the two marks
+-- shows. Other kinds carry their verdict in advice.kind / advice.title.
 local function ShowSipCheck(advice)
-    for _, d in pairs(plates) do d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide(); PlaceInfo(d) end
+    for _, d in pairs(plates) do HideSip(d); PlaceInfo(d) end
     if not ns.db or not Cfg().enabled then return false end
     if NP.SipMode() == "hide" then return advice ~= nil end -- taken, and shown nowhere: SipCheck's box stays hidden
     if not (advice and SipShown()) then return false end
     local d = TargetDecor()
     if not d then return false end
     local s = Cfg().sipcheck
-    local text = ns.SipFormat(s.format, advice)
+    local look = NP.SipLook()
+    -- the details show when they're on, and always with no mark (there'd be nothing else to see)
+    local text = (s.details or look == "none") and ns.SipFormat(s.format, advice) or ""
     local font, size = (GameFontNormalSmall:GetFont()), s.size
     d.sip:SetFont(font, size, "OUTLINE")
     d.sip:SetTextColor(0.85, 0.85, 0.85)
-    local verdict = false
-    if s.words and advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function" then
-        local colors = type(SipCheck.COLORS) == "table" and SipCheck.COLORS or {}
-        Word(d.sipDrink, "Drink", colors.DRINK, font, size)
-        Word(d.sipOK, "OK", colors.OK, font, size)
-        verdict = SipCheck.ApplyVerdict(advice, d.sipDrink, d.sipOK) == true
+    local game = advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function"
+    local marks, w = {}, 0
+    if look == "icon" then
+        local isz = tonumber(s.iconSize) or 16
+        if game then
+            ns.SipIcon(d.sipDrinkIcon, ns.SIP_ICONS.DRINK, isz)
+            ns.SipIcon(d.sipOKIcon, ns.SIP_ICONS.OK, isz)
+            if SipCheck.ApplyVerdict(advice, d.sipDrinkIcon, d.sipOKIcon) == true then
+                marks, w = { d.sipDrinkIcon, d.sipOKIcon }, isz
+            end
+        else
+            local kind = advice.kind == "TIGHT" and "OK" or advice.kind
+            local path = ns.SIP_ICONS[kind]
+            if path then
+                ns.SipIcon(d.sipIcon, path, isz)
+                d.sipIcon:SetAlpha(1)
+                marks, w = { d.sipIcon }, isz
+            end
+        end
+    elseif look == "word" then
+        if game then
+            local colors = type(SipCheck.COLORS) == "table" and SipCheck.COLORS or {}
+            Word(d.sipDrink, "Drink", colors.DRINK, font, size)
+            Word(d.sipOK, "OK", colors.OK, font, size)
+            if SipCheck.ApplyVerdict(advice, d.sipDrink, d.sipOK) == true then
+                marks = { d.sipDrink, d.sipOK }
+                w = math.max(tonumber(d.sipDrink:GetStringWidth()) or 0, tonumber(d.sipOK:GetStringWidth()) or 0)
+            end
+        elseif (advice.title or "") ~= "" then
+            local word = string.format("|cff%02x%02x%02x%s|r", Hex(advice.r), Hex(advice.g), Hex(advice.b),
+                tostring(advice.title))
+            text = text ~= "" and (word .. "  " .. text) or word
+        end
     end
+    if #marks == 0 and text == "" and advice.kind == "COST" then
+        text = ns.SipFormat(s.format, advice) -- nothing to compare on this client: the cost is all there is
+    end
+    d.sip:SetText(text)
     d.sipShift = 0
-    if verdict then
-        d.sip:SetText(text)
-        local w = math.max(tonumber(d.sipDrink:GetStringWidth()) or 0, tonumber(d.sipOK:GetStringWidth()) or 0)
-        d.sipShift = text ~= "" and math.floor((w + 4) / 2 + 0.5) or 0
-    elseif s.words and (advice.title or "") ~= "" then
-        local word = string.format("|cff%02x%02x%02x%s|r", Hex(advice.r), Hex(advice.g), Hex(advice.b),
-            tostring(advice.title))
-        d.sip:SetText(text ~= "" and (word .. "  " .. text) or word)
-    else
-        d.sip:SetText(text)
+    if #marks > 0 then
+        -- the mark sits left of the text: shift the pair so it stays centred (a mark alone: centre the mark)
+        d.sipShift = math.floor((text ~= "" and (w + 4) / 2 or w / 2 + 4) + 0.5)
     end
     d.sip:Show()
-    if verdict then d.sipDrink:Show(); d.sipOK:Show() end
+    for _, m in ipairs(marks) do m:Show() end
     PlaceInfo(d)
     return true
 end

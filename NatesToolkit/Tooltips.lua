@@ -71,8 +71,9 @@ TT.DEFAULTS = {
         reaction = { enabled = false },
         target = { enabled = true },
         targetedBy = { enabled = false },
-        -- format: the text (see ns.SipFormat); words: Drink / OK (or Learning) on the right
-        sipcheck = { enabled = true, format = "Mana: ~{cost} ({source})", words = true },
+        -- look (set on first use, see ns.SipLook): Drink / OK on the right as an "icon", a "word" or "none".
+        -- details: the text (format, see ns.SipFormat) instead of just "Mana"
+        sipcheck = { enabled = true, format = "Mana: ~{cost} ({source})", details = false },
         extra = { enabled = true },
         npcId = { enabled = false },
     },
@@ -418,11 +419,35 @@ function TT.SipText(a)
     return ns.SipFormat(format, a)
 end
 
+TT.SIP_ICON_SIZE = 14
+-- An icon inside a line of text, with a spell / item icon's border trimmed.
+function TT.IconTag(path, size)
+    size = size or TT.SIP_ICON_SIZE
+    if path:find("\\Icons\\", 1, true) then
+        return string.format("|T%s:%d:%d:0:0:64:64:5:59:5:59|t", path, size, size)
+    end
+    return string.format("|T%s:%d:%d|t", path, size, size)
+end
+
 local function SipLine(a)
-    local line = Line("sipcheck", TT.SipText(a), MANA_TEXT[1], MANA_TEXT[2], MANA_TEXT[3])
+    local s = SipCfg()
+    local look = ns.SipLook(s)
+    -- the details show when they're on, and always with no mark on the right
+    local left = (s.details ~= false or look == "none") and TT.SipText(a) or "Mana"
+    local line = Line("sipcheck", left, MANA_TEXT[1], MANA_TEXT[2], MANA_TEXT[3])
     line.sip = a
-    if SipCfg().words == false then
-        -- no word: just the text
+    line.look = look
+    if look == "none" then
+        -- no mark: just the text
+    elseif look == "icon" then
+        if a.kind == "CHECK" then
+            -- the game decides which icon shows (see the verdict overlay); this reserves the room
+            Right(line, TT.IconTag(ns.SIP_ICONS.DRINK))
+            line.verdict = true
+        else
+            local path = ns.SIP_ICONS[a.kind == "TIGHT" and "OK" or a.kind]
+            if path then Right(line, TT.IconTag(path)) end
+        end
     elseif a.kind == "CHECK" then
         -- the game decides which word shows (see the verdict overlay); this reserves the room
         Right(line, "Drink", DRINK[1], DRINK[2], DRINK[3])
@@ -983,7 +1008,7 @@ local function WriteLines(tip, lines)
                         st.movedRights = st.movedRights or {}
                         if not st.movedRights[R] then
                             local pts = {}
-                            for p = 1, R:GetNumPoints() do pts[p] = { R:GetPoint(p) } end
+                            for p = 1, tonumber((R:GetNumPoints())) or 0 do pts[p] = { R:GetPoint(p) } end
                             st.movedRights[R] = pts
                         end
                         R.ntkLine = idx
@@ -1057,8 +1082,8 @@ local function KeptLines(tip, data)
     return out, npcTitle
 end
 
--- SipCheck's Drink / OK: two words of ours over the line's right side; the game sets which one shows.
-local function SipVerdict(tip, idx, advice)
+-- SipCheck's Drink / OK: two words (or icons) of ours over the line's right side; the game sets which one shows.
+local function SipVerdict(tip, idx, advice, look)
     local st = State(tip)
     local R = LineFS(tip, "Right", idx)
     if not R then return end
@@ -1067,10 +1092,33 @@ local function SipVerdict(tip, idx, advice)
         o:SetAllPoints(tip)
         o.drink = o:CreateFontString(nil, "OVERLAY")
         o.ok = o:CreateFontString(nil, "OVERLAY")
+        o.drinkIcon = o:CreateTexture(nil, "OVERLAY")
+        o.okIcon = o:CreateTexture(nil, "OVERLAY")
         st.overlay = o
     end
     local o = st.overlay
     o:SetFrameLevel((tip:GetFrameLevel() or 1) + 2)
+    if look == "icon" then
+        o.drink:Hide(); o.ok:Hide()
+        for _, w in ipairs({ { o.drinkIcon, ns.SIP_ICONS.DRINK }, { o.okIcon, ns.SIP_ICONS.OK } }) do
+            ns.SipIcon(w[1], w[2], TT.SIP_ICON_SIZE)
+            w[1]:ClearAllPoints()
+            w[1]:SetPoint("RIGHT", R, "RIGHT", 0, 0)
+        end
+        local shown = type(SipCheck) == "table" and type(SipCheck.ApplyVerdict) == "function"
+            and SipCheck.ApplyVerdict(advice, o.drinkIcon, o.okIcon) == true
+        if shown then
+            -- the line keeps the Drink icon for its width but doesn't draw it; our icons do
+            R:SetAlpha(0)
+            st.sipFS, st.sipHidden = R, true
+            o.drinkIcon:Show(); o.okIcon:Show(); o:Show()
+        else
+            R:SetText("")
+            o:Hide()
+        end
+        return
+    end
+    o.drinkIcon:Hide(); o.okIcon:Hide()
     local font, size, flags = R:GetFont()
     local colors = type(SipCheck) == "table" and type(SipCheck.COLORS) == "table" and SipCheck.COLORS or {}
     local dc, oc = colors.DRINK or DRINK, colors.OK or OK
@@ -1097,6 +1145,10 @@ end
 
 local function ClearSip(st)
     if st.overlay then st.overlay:Hide() end
+    if st.sipFS and st.sipHidden then
+        pcall(st.sipFS.SetAlpha, st.sipFS, 1)
+        st.sipFS, st.sipHidden = nil, nil
+    end
     if st.sipFS then
         local r, g, b = st.sipFS:GetTextColor()
         pcall(st.sipFS.SetTextColor, st.sipFS, r, g, b, 1)
@@ -1154,7 +1206,7 @@ local function OnUnit(tip, data)
     tip:Show()
     PlaceMovedRights(tip)
     for n, ln in ipairs(lines) do
-        if ln.verdict then SipVerdict(tip, first + n - 1, ln.sip) end
+        if ln.verdict then SipVerdict(tip, first + n - 1, ln.sip, ln.look) end
     end
     Restyle(tip)
     Reposition(tip)

@@ -885,16 +885,25 @@ do
         choices = { { "Under plate", "plate" }, { "Own box", "box" }, { "Hidden", "hide" } } }
     L:Note("Needs the SipCheck addon. Own box: SipCheck's box beside the target frame (also when the target has no " ..
         "plate on screen). Hidden: shown nowhere; SipCheck still learns.")
-    L:Input{ label = "Text", t = sip, key = "format", enabledIf = sipOn, onChange = sipChanged,
-        tip = "Placeholders: " .. ns.SipTokenHelp() .. ". Leave it empty to show only the Drink / OK word." }
-    L:Note("For example ~{cost} mana ({source}), or {cost}/{max}. Empty: just the word.", nil, 0)
-    L:Check{ label = "Drink / OK word in front", t = sip, key = "words", enabledIf = sipOn, onChange = sipChanged,
-        tip = "Drink or OK (the game picks which, since your mana is hidden from addons), or Learning." }
+    ns.Nameplates.SipLook() -- the older word on / off becomes a choice before the buttons read it
+    L:Choice{ label = "Drink / OK as", t = sip, key = "look", step = 70, onChange = sipChanged, enabledIf = sipOn,
+        choices = { { "Icon", "icon" }, { "Word", "word" }, { "None", "none" } } }
+    L:Note("Icon: a water bottle when you should drink, a green tick when you're fine, a yellow ? while SipCheck is " ..
+        "still learning. The game picks Drink or OK, since your mana is hidden from addons.", nil, 0)
+    L:Slider{ label = "Icon size", t = sip, key = "iconSize", min = 10, max = 32, step = 1, fmt = Px,
+        onChange = sipChanged, enabledIf = function() return sipOn() and ns.Nameplates.SipLook() == "icon" end }
+    local function detailsOn() return sipOn() and sip().details end
+    L:Check{ label = "Details after it (the cost)", t = sip, key = "details", enabledIf = sipOn, onChange = sipChanged,
+        tip = "The text below after the icon or word, for example ~420 mana (8 kills)." }
+    L:Input{ label = "Details", t = sip, key = "format", enabledIf = detailsOn, onChange = sipChanged, indent = 20,
+        tip = "Placeholders: " .. ns.SipTokenHelp() .. "." }
+    L:Note("For example ~{cost} mana ({source}), or {cost}/{max}.", nil, 20)
     local _, sipOptions = L:Buttons({
-        { "Default text", 100, function()
-            sip().format, sip().words = "~{cost} mana ({source})", true
+        { "Defaults", 100, function()
+            local s = sip()
+            s.look, s.details, s.format, s.iconSize = "icon", false, "~{cost} mana ({source})", 16
             sipChanged(); RefreshPage("nameplates")
-        end, "~{cost} mana ({source}) with the Drink / OK word." },
+        end, "Just the icon; details off, with the text ~{cost} mana ({source}) ready for when you turn them on." },
         { "SipCheck options", 130, function()
             if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
         end, "Turn SipCheck on or off, its safety margin, and its own box." } }, 4)

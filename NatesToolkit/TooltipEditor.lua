@@ -257,12 +257,18 @@ local function Schema(key)
                 add(NoteControl(p, "Members of your party or raid who have them targeted."))
             elseif key == "sipcheck" then
                 add(NoteControl(p, SipStatus))
-                add(InputControl(p, "Text", get(line, "format"), set(line, "format")))
-                add(NoteControl(p, "Placeholders: " .. ns.SipTokenHelp() .. ". Empty: only the word."))
-                add(K.Check(p, "Drink / OK word on the right", get(line, "words"), set(line, "words")))
-                add(ButtonControl(p, "Default text", function()
+                ns.SipLook(line()) -- the older word on / off becomes a choice before the control reads it
+                add(K.Choice(p, "Drink / OK as", get(line, "look"), set(line, "look"),
+                    { { "icon", "Icon" }, { "word", "Word" }, { "none", "None" } }))
+                add(NoteControl(p, "Icon: a water bottle when you should drink, a green tick when you're fine, a " ..
+                    "yellow ? while SipCheck is still learning."))
+                add(K.Check(p, "Details (the cost) instead of just \"Mana\"", get(line, "details"), set(line, "details")))
+                add(InputControl(p, "Details", get(line, "format"), set(line, "format")))
+                add(NoteControl(p, "Placeholders: " .. ns.SipTokenHelp() .. "."))
+                add(ButtonControl(p, "Defaults", function()
+                    set(line, "look")("icon")
+                    set(line, "details")(false)
                     set(line, "format")(TT.SIP_FORMAT)
-                    set(line, "words")(true)
                     E.RefreshControls()
                 end, 150))
                 local b = ButtonControl(p, "SipCheck options", function()
@@ -494,7 +500,9 @@ local function RenderSample()
         if ln.hasRight then
             local text, r, g, b = ln.right, ln.rr, ln.rg, ln.rb
             -- a sample can't ask the game about your mana: show OK
-            if ln.verdict then text, r, g, b = "OK", 0.35, 1, 0.35 end
+            if ln.verdict then
+                if ln.look == "icon" then text = TT.IconTag(ns.SIP_ICONS.OK) else text, r, g, b = "OK", 0.35, 1, 0.35 end
+            end
             row.right:SetText(text)
             row.right:SetTextColor(r, g, b, 1)
             row.right:Show()

@@ -6,6 +6,16 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Changed
+- **SipCheck's advice is an icon now**: a water bottle when you should drink, a green tick when you're fine, a yellow
+  ? while SipCheck is still learning, under your target's plate and on the right of the tooltip line. The cost
+  ("~420 mana (8 kills)") is off by default: turn on *Details* (Nameplates tab, or the SipCheck line in `/ntk tips`)
+  to see it, still in your own words. *Drink / OK as* picks Icon, Word or None; the plate icon's size is a slider.
+  Older settings carry over: the word turned off becomes None, on becomes the icon.
+
+### Fixed
+- Tooltips: a line's right-hand text could raise an error when the game reported no anchor points for it.
+
 ## [2.6.0] - 2026-12-07
 
 ### Added

@@ -263,6 +263,29 @@ end
 -- SipCheck's advice in your own words (nameplate line and tooltip line)
 ---------------------------------------------------------------------------
 
+-- Drink / OK as icons: a water bottle for Drink, a green tick for OK, a yellow ? while SipCheck is still learning.
+ns.SIP_ICONS = {
+    DRINK = "Interface\\Icons\\INV_Drink_07",
+    OK = "Interface\\RaidFrame\\ReadyCheck-Ready",
+    LEARNING = "Interface\\RaidFrame\\ReadyCheck-Waiting",
+}
+
+-- How the verdict shows: "icon", "word" or "none". Before 2.7 there was only the word, on or off (words).
+function ns.SipLook(s)
+    if type(s) ~= "table" then return "icon" end
+    if s.look ~= "icon" and s.look ~= "word" and s.look ~= "none" then
+        s.look = s.words == false and "none" or "icon"
+    end
+    return s.look
+end
+
+-- Puts an icon on a texture, trimming the border of a spell / item icon.
+function ns.SipIcon(tex, path, size)
+    tex:SetTexture(path)
+    if path:find("\\Icons\\", 1, true) then tex:SetTexCoord(0.08, 0.92, 0.08, 0.92) else tex:SetTexCoord(0, 1, 0, 1) end
+    if size then tex:SetSize(size, size) end
+end
+
 -- Placeholders for the text templates, with what each becomes.
 ns.SIP_TOKENS = {
     { "{cost}", "expected mana, 420" },

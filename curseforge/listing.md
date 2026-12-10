@@ -86,7 +86,7 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 - The **DoT marker and kill skull** on your target's plate.
 - A **red skull in execute range**, the cast icon when you can **interrupt**, and combo points under your target.
 - Players' **title** and **&lt;guild&gt;** under their plate.
-- With **[SipCheck](https://github.com/nategreenwood/sipcheck)** installed, its Drink / OK mana advice on one line under your target's plate.
+- With **[SipCheck](https://github.com/nategreenwood/sipcheck)** installed, its Drink / OK mana advice under your target's plate: a water bottle or a green tick, with the cost after it if you want.
 
 ![A nameplate and the target frame in combat](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/nameplates-in-combat.jpg)
 
@@ -101,7 +101,7 @@ The game tooltip your way, set up in a **click-to-edit editor** with a live samp
 - Background, border (in class, reaction or item quality colours), font and scale.
 - At the game's spot, **following the cursor**, or at a fixed spot you drag into place.
 - Unit lines in the order you choose (drag them in the sample): name with title and raid icon, guild or NPC title, level, race and class, reaction, **who they're targeting**, who in your group targets them, quest lines, NPC ID.
-- With **[SipCheck](https://github.com/nategreenwood/sipcheck)**: "Mana: ~420 (8 kills)" with **Drink / OK** on mobs.
+- With **[SipCheck](https://github.com/nategreenwood/sipcheck)**: a **Drink / OK** icon on mobs, with "~420 (8 kills)" if you want it.
 - **Health and power bars**, item level, item ID and icon, spell IDs, and hiding tooltips in combat.
 - Gives way to another tooltip addon while it's loaded: that addon keeps the look and Nate's Toolkit only adds its lines.
 
