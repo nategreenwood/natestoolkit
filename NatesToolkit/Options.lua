@@ -864,6 +864,17 @@ do
     L:Check{ label = "Only on your target", t = buf, key = "targetOnly", indent = 20,
         enabledIf = function() return buf().enabled end }
 
+    local function fbuf() return ns.db.nameplates.friendBuffs end
+    local function fbufOn() return fbuf().enabled end
+    L:Header("Buffs on friendly plates")
+    L:Check{ label = "Show buffs on friendly players and NPCs", t = fbuf, key = "enabled",
+        tip = "With timers, above the left end of the plate (above the name on a friendly NPC). Friendly plates " ..
+            "show while the game's friendly nameplates are on (Shift+V)." }
+    L:Radio{ label = "All of them", t = fbuf, key = "mode", value = "all", indent = 16, enabledIf = fbufOn }
+    L:Radio{ label = "Only the ones you cast", t = fbuf, key = "mode", value = "mine", indent = 16, enabledIf = fbufOn }
+    L:Slider{ label = "Icon size", t = fbuf, key = "size", min = 12, max = 36, step = 1, fmt = Px, enabledIf = fbufOn }
+    L:Slider{ label = "How many", t = fbuf, key = "max", min = 1, max = 12, step = 1, enabledIf = fbufOn }
+
     L:Header("Players")
     L:Check{ label = "Title under their plate", t = ply, key = "title" }
     L:Check{ label = "Guild under their plate", t = ply, key = "guild" }
