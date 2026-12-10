@@ -67,30 +67,6 @@ local function ButtonControl(parent, text, onClick, width)
     return f
 end
 
--- A text box: saved on Enter or when it loses focus, Escape puts the saved text back.
-local function InputControl(parent, label, get, set)
-    local W = Controls().WIDTH
-    local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(W, 40)
-    local title = Controls().Label(f, label)
-    title:SetPoint("TOPLEFT")
-    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    box:SetSize(W - 12, 20)
-    box:SetPoint("TOPLEFT", 6, -16)
-    box:SetAutoFocus(false)
-    box:SetMaxLetters(120)
-    local function Save(b)
-        local v = b:GetText() or ""
-        if get() ~= v then set(v) end
-    end
-    box:SetScript("OnEnterPressed", function(b) Save(b); b:ClearFocus() end)
-    box:SetScript("OnEscapePressed", function(b) b:SetText(get() or ""); b:ClearFocus() end)
-    box:SetScript("OnEditFocusLost", Save)
-    function f:Refresh() if not box:HasFocus() then box:SetText(get() or "") end end
-    f.box = box
-    return f
-end
-
 local function NoteControl(parent, text)
     local f = CreateFrame("Frame", nil, parent)
     local W = Controls().WIDTH
@@ -257,20 +233,8 @@ local function Schema(key)
                 add(NoteControl(p, "Members of your party or raid who have them targeted."))
             elseif key == "sipcheck" then
                 add(NoteControl(p, SipStatus))
-                ns.SipLook(line()) -- the older word on / off becomes a choice before the control reads it
-                add(K.Choice(p, "Drink / OK as", get(line, "look"), set(line, "look"),
-                    { { "icon", "Icon" }, { "word", "Word" }, { "none", "None" } }))
-                add(NoteControl(p, "Icon: a water bottle when you should drink, a green tick when you're fine, a " ..
-                    "yellow ? while SipCheck is still learning."))
-                add(K.Check(p, "Details (the cost) instead of just \"Mana\"", get(line, "details"), set(line, "details")))
-                add(InputControl(p, "Details", get(line, "format"), set(line, "format")))
-                add(NoteControl(p, "Placeholders: " .. ns.SipTokenHelp() .. "."))
-                add(ButtonControl(p, "Defaults", function()
-                    set(line, "look")("icon")
-                    set(line, "details")(false)
-                    set(line, "format")(TT.SIP_FORMAT)
-                    E.RefreshControls()
-                end, 150))
+                add(NoteControl(p, "How it reads (a water bottle or green tick on the right, or the word, and the " ..
+                    "cost instead of \"Mana\") is set in SipCheck's options."))
                 local b = ButtonControl(p, "SipCheck options", function()
                     if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
                 end, 150)
@@ -501,7 +465,7 @@ local function RenderSample()
             local text, r, g, b = ln.right, ln.rr, ln.rg, ln.rb
             -- a sample can't ask the game about your mana: show OK
             if ln.verdict then
-                if ln.look == "icon" then text = TT.IconTag(ns.SIP_ICONS.OK) else text, r, g, b = "OK", 0.35, 1, 0.35 end
+                if ln.look == "icon" then text = TT.IconTag(ns.SipIcons().OK) else text, r, g, b = "OK", 0.35, 1, 0.35 end
             end
             row.right:SetText(text)
             row.right:SetTextColor(r, g, b, 1)

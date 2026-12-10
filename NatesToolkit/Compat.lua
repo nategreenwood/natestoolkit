@@ -260,23 +260,54 @@ function C.ButtonSpell(button)
 end
 
 ---------------------------------------------------------------------------
--- SipCheck's advice in your own words (nameplate line and tooltip line)
+-- SipCheck's advice on the nameplate and tooltip line reads the way it's set in SipCheck's options (Look):
+-- Drink / OK as an icon, a word or nothing, and the details text after it. SipCheck 2.4 and older have no Look:
+-- then the icon, without details.
 ---------------------------------------------------------------------------
 
--- Drink / OK as icons: a water bottle for Drink, a green tick for OK, a yellow ? while SipCheck is still learning.
+-- for SipCheck 2.4 and older (newer ones hand over their own): water bottle, green tick, yellow ?
 ns.SIP_ICONS = {
     DRINK = "Interface\\Icons\\INV_Drink_07",
     OK = "Interface\\RaidFrame\\ReadyCheck-Ready",
     LEARNING = "Interface\\RaidFrame\\ReadyCheck-Waiting",
 }
 
--- How the verdict shows: "icon", "word" or "none". Before 2.7 there was only the word, on or off (words).
-function ns.SipLook(s)
-    if type(s) ~= "table" then return "icon" end
-    if s.look ~= "icon" and s.look ~= "word" and s.look ~= "none" then
-        s.look = s.words == false and "none" or "icon"
+local function SipAPI(name)
+    return type(SipCheck) == "table" and type(SipCheck[name]) == "function" and SipCheck[name] or nil
+end
+
+-- "icon", "word" or "none", and whether the details show.
+function ns.SipStyle()
+    local get = SipAPI("GetLook")
+    if get then
+        local ok, t = pcall(get)
+        if ok and type(t) == "table" then
+            local look = (t.look == "icon" or t.look == "word" or t.look == "none") and t.look or "icon"
+            return look, t.details == true
+        end
     end
-    return s.look
+    return "icon", false
+end
+
+function ns.SipIcons()
+    return type(SipCheck) == "table" and type(SipCheck.ICONS) == "table" and SipCheck.ICONS or ns.SIP_ICONS
+end
+
+-- The icon for advice SipCheck decided itself (DRINK, OK, TIGHT) or LEARNING; nil for CHECK (two icons, the game
+-- picks) and COST.
+function ns.SipIconFor(a)
+    if type(a) ~= "table" or a.kind == "CHECK" then return nil end
+    return ns.SipIcons()[a.kind == "TIGHT" and "OK" or a.kind]
+end
+
+-- The details, in the words set in SipCheck's options ("~420 mana (8 kills)" by default).
+function ns.SipDetails(a)
+    local fmt = SipAPI("FormatAdvice")
+    if fmt then
+        local ok, out = pcall(fmt, a)
+        if ok and type(out) == "string" then return out end
+    end
+    return type(a) == "table" and type(a.text) == "string" and a.text or ""
 end
 
 -- Puts an icon on a texture, trimming the border of a spell / item icon.
@@ -286,53 +317,27 @@ function ns.SipIcon(tex, path, size)
     if size then tex:SetSize(size, size) end
 end
 
--- Placeholders for the text templates, with what each becomes.
-ns.SIP_TOKENS = {
-    { "{cost}", "expected mana, 420" },
-    { "{source}", "where it comes from: 8 kills, guess" },
-    { "{need}", "mana wanted with your margin, 504" },
-    { "{max}", "your max mana, 1100" },
-    { "{percent}", "that share of your max, 46%" },
-    { "{name}", "the mob's name" },
-}
-
-function ns.SipTokenHelp()
-    local parts = {}
-    for _, t in ipairs(ns.SIP_TOKENS) do parts[#parts + 1] = t[1] .. " " .. t[2] end
-    return table.concat(parts, ", ")
-end
-
--- The advice (SipCheck's table) through a template such as "~{cost} mana ({source})". With no estimate yet the
--- text before the first placeholder is kept and SipCheck's own words follow ("Mana: no kills yet"). An empty
--- template gives "" (the line shows only the Drink / OK word, if that's on). Unknown placeholders stay as typed.
-function ns.SipFormat(template, a)
-    if type(template) ~= "string" or type(a) ~= "table" then return "" end
-    if template:match("^%s*$") then return "" end
-    local est = type(a.estimate) == "number" and a.estimate or nil
-    if not est then
-        local prefix = (template:match("^(.-){") or template):gsub("[%s~]+$", "")
-        local words = type(a.text) == "string" and a.text ~= "" and a.text or "no kills yet"
-        return prefix ~= "" and (prefix .. " " .. words) or words
+-- 2.5 to 2.6 kept their own SipCheck text (format, and the word on / off) for the nameplate and the tooltip. The
+-- first time a SipCheck with a Look runs, a customised text moves there (SipCheck takes it only while its own Look
+-- is untouched) and our copies go.
+function ns.SipMoveOldLook()
+    local adopt = SipAPI("AdoptLook")
+    if not adopt or not ns.db then return end
+    local plate = type(ns.db.nameplates) == "table" and ns.db.nameplates.sipcheck
+    local lines = type(ns.db.tooltip) == "table" and ns.db.tooltip.lines
+    local tip = type(lines) == "table" and lines.sipcheck
+    if type(plate) ~= "table" or plate.lookMoved then return end
+    local t = {}
+    if plate.words == false then t.look = "none" end
+    local custom
+    if type(plate.format) == "string" and plate.format ~= "~{cost} mana ({source})" then
+        custom = plate.format
+    elseif type(tip) == "table" and type(tip.format) == "string" and tip.format ~= "Mana: ~{cost} ({source})" then
+        custom = tip.format
     end
-    local source = type(a.text) == "string" and a.text:match("%((.+)%)%s*$")
-    if not source then
-        local n = tonumber(a.kills) or 0
-        source = n .. (n == 1 and " kill" or " kills")
-        if a.similar then source = "similar mobs, " .. source end
-    end
-    local want, max = tonumber(a.want), tonumber(a.maxMana)
-    local percent = ""
-    if type(a.threshold) == "number" and not a.tight then
-        percent = math.floor(a.threshold * 100 + 0.5) .. "%"
-    elseif want and max and max > 0 then
-        percent = math.floor(want / max * 100 + 0.5) .. "%"
-    end
-    local values = {
-        cost = tostring(math.floor(est + 0.5)), source = source,
-        need = want and tostring(want) or "", max = max and tostring(max) or "", percent = percent,
-        name = type(a.name) == "string" and a.name or "",
-    }
-    local out = template:gsub("{(%a+)}", function(k) return values[k] end)
-    out = out:gsub("%(%s*%)", ""):gsub("%s%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
-    return out
+    if custom then t.format, t.details = custom, custom:match("%S") ~= nil end
+    if next(t) then pcall(adopt, t) end
+    plate.lookMoved = true
+    plate.format, plate.words, plate.look, plate.details = nil, nil, nil, nil
+    if type(tip) == "table" then tip.format, tip.words, tip.look, tip.details = nil, nil, nil, nil end
 end

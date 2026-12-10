@@ -33,10 +33,8 @@ NP.DEFAULTS = {
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
     targettarget = { enabled = true, targetOnly = true, size = 10 }, -- "» who they're targeting" under enemy plates
     -- SipCheck's advice under the target's plate. mode (set on first use, from the old on/off): "plate", "box"
-    -- (SipCheck's own box) or "hide" (nowhere). look (set on first use, see ns.SipLook): Drink / OK as an "icon",
-    -- a "word" or "none". details: the text after it, format (see ns.SipFormat).
-    sipcheck = { enabled = true, size = 10, iconSize = 16, offsetX = 0, offsetY = 0, details = false,
-        format = "~{cost} mana ({source})" },
+    -- (SipCheck's own box) or "hide" (nowhere). How it reads (icon or word, the details) is set in SipCheck.
+    sipcheck = { enabled = true, size = 10, iconSize = 16, offsetX = 0, offsetY = 0 },
     totems = { enabled = true, where = "frame", size = 28, click = true, timer = true },
 }
 
@@ -634,7 +632,6 @@ end
 
 local function SipShown() return ns.db and Cfg().enabled and NP.SipMode() == "plate" end
 
-function NP.SipLook() return ns.SipLook(Cfg().sipcheck) end
 
 local function HideSip(d)
     d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide(); d.sipDrinkIcon:Hide(); d.sipOKIcon:Hide(); d.sipIcon:Hide()
@@ -651,9 +648,8 @@ local function ShowSipCheck(advice)
     local d = TargetDecor()
     if not d then return false end
     local s = Cfg().sipcheck
-    local look = NP.SipLook()
-    -- the details show when they're on, and always with no mark (there'd be nothing else to see)
-    local text = (s.details or look == "none") and ns.SipFormat(s.format, advice) or ""
+    local look, details = ns.SipStyle()
+    local text = details and ns.SipDetails(advice) or ""
     local font, size = (GameFontNormalSmall:GetFont()), s.size
     d.sip:SetFont(font, size, "OUTLINE")
     d.sip:SetTextColor(0.85, 0.85, 0.85)
@@ -662,14 +658,14 @@ local function ShowSipCheck(advice)
     if look == "icon" then
         local isz = tonumber(s.iconSize) or 16
         if game then
-            ns.SipIcon(d.sipDrinkIcon, ns.SIP_ICONS.DRINK, isz)
-            ns.SipIcon(d.sipOKIcon, ns.SIP_ICONS.OK, isz)
+            local icons = ns.SipIcons()
+            ns.SipIcon(d.sipDrinkIcon, icons.DRINK, isz)
+            ns.SipIcon(d.sipOKIcon, icons.OK, isz)
             if SipCheck.ApplyVerdict(advice, d.sipDrinkIcon, d.sipOKIcon) == true then
                 marks, w = { d.sipDrinkIcon, d.sipOKIcon }, isz
             end
         else
-            local kind = advice.kind == "TIGHT" and "OK" or advice.kind
-            local path = ns.SIP_ICONS[kind]
+            local path = ns.SipIconFor(advice)
             if path then
                 ns.SipIcon(d.sipIcon, path, isz)
                 d.sipIcon:SetAlpha(1)
@@ -691,8 +687,8 @@ local function ShowSipCheck(advice)
             text = text ~= "" and (word .. "  " .. text) or word
         end
     end
-    if #marks == 0 and text == "" and advice.kind == "COST" then
-        text = ns.SipFormat(s.format, advice) -- nothing to compare on this client: the cost is all there is
+    if #marks == 0 and text == "" then
+        text = ns.SipDetails(advice) -- no mark (None, or nothing to compare on this client): the details show
     end
     d.sip:SetText(text)
     d.sipShift = 0
@@ -709,6 +705,7 @@ end
 local function RegisterWithSipCheck(again)
     if sipRegistered and not again then return end
     if type(SipCheck) ~= "table" or type(SipCheck.RegisterDisplay) ~= "function" then return end
+    ns.SipMoveOldLook() -- once: a text customised in 2.5 or 2.6 moves to SipCheck's options
     -- the third argument (ignored by SipCheck 2.0.0 and older) lets SipCheck's options say where its advice
     -- goes and link back to our Nameplates tab
     local hidden = ns.db and NP.SipMode() == "hide"

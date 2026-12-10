@@ -71,9 +71,8 @@ TT.DEFAULTS = {
         reaction = { enabled = false },
         target = { enabled = true },
         targetedBy = { enabled = false },
-        -- look (set on first use, see ns.SipLook): Drink / OK on the right as an "icon", a "word" or "none".
-        -- details: the text (format, see ns.SipFormat) instead of just "Mana"
-        sipcheck = { enabled = true, format = "Mana: ~{cost} ({source})", details = false },
+        -- how it reads (icon or word on the right, the details instead of "Mana") is set in SipCheck's options
+        sipcheck = { enabled = true },
         extra = { enabled = true },
         npcId = { enabled = false },
     },
@@ -404,21 +403,6 @@ local function Right(line, text, r, g, b)
     return line
 end
 
-TT.SIP_FORMAT = "Mana: ~{cost} ({source})"
-
-local function SipCfg()
-    local lines = ns.db and ns.db.tooltip and ns.db.tooltip.lines
-    return type(lines) == "table" and type(lines.sipcheck) == "table" and lines.sipcheck or {}
-end
-
--- The line's text, "Mana: ~420 (8 kills)" by default, in the words set in the editor. The source keeps SipCheck's
--- own wording ("8 kills", "guess", "1 kill + guess", ...).
-function TT.SipText(a)
-    local format = SipCfg().format
-    if type(format) ~= "string" then format = TT.SIP_FORMAT end
-    return ns.SipFormat(format, a)
-end
-
 TT.SIP_ICON_SIZE = 14
 -- An icon inside a line of text, with a spell / item icon's border trimmed.
 function TT.IconTag(path, size)
@@ -430,10 +414,10 @@ function TT.IconTag(path, size)
 end
 
 local function SipLine(a)
-    local s = SipCfg()
-    local look = ns.SipLook(s)
-    -- the details show when they're on, and always with no mark on the right
-    local left = (s.details ~= false or look == "none") and TT.SipText(a) or "Mana"
+    local look, details = ns.SipStyle()
+    -- "Mana", or the details ("~420 mana (8 kills)") when they're on, and always with no mark on the right
+    local left = (details or look == "none") and ns.SipDetails(a) or ""
+    if left == "" then left = "Mana" end
     local line = Line("sipcheck", left, MANA_TEXT[1], MANA_TEXT[2], MANA_TEXT[3])
     line.sip = a
     line.look = look
@@ -442,10 +426,10 @@ local function SipLine(a)
     elseif look == "icon" then
         if a.kind == "CHECK" then
             -- the game decides which icon shows (see the verdict overlay); this reserves the room
-            Right(line, TT.IconTag(ns.SIP_ICONS.DRINK))
+            Right(line, TT.IconTag(ns.SipIcons().DRINK))
             line.verdict = true
         else
-            local path = ns.SIP_ICONS[a.kind == "TIGHT" and "OK" or a.kind]
+            local path = ns.SipIconFor(a)
             if path then Right(line, TT.IconTag(path)) end
         end
     elseif a.kind == "CHECK" then
@@ -1100,7 +1084,8 @@ local function SipVerdict(tip, idx, advice, look)
     o:SetFrameLevel((tip:GetFrameLevel() or 1) + 2)
     if look == "icon" then
         o.drink:Hide(); o.ok:Hide()
-        for _, w in ipairs({ { o.drinkIcon, ns.SIP_ICONS.DRINK }, { o.okIcon, ns.SIP_ICONS.OK } }) do
+        local icons = ns.SipIcons()
+        for _, w in ipairs({ { o.drinkIcon, icons.DRINK }, { o.okIcon, icons.OK } }) do
             ns.SipIcon(w[1], w[2], TT.SIP_ICON_SIZE)
             w[1]:ClearAllPoints()
             w[1]:SetPoint("RIGHT", R, "RIGHT", 0, 0)

@@ -284,42 +284,6 @@ end
 
 function Col:Gap(n) self.y = self.y - (n or 8) end
 
--- A labelled text box. Saved on Enter or when it loses focus; Escape puts the saved text back.
-function Col:Input(o)
-    local x = self.x + 4 + (o.indent or 0)
-    local label
-    if o.label then
-        label = Text(self.page, "GameFontHighlight", x, self.y - 4, o.label)
-        self.y = self.y - 20
-    end
-    local box = CreateFrame("EditBox", nil, self.page, "InputBoxTemplate")
-    box:SetSize(o.width or (self.w - 30 - (o.indent or 0)), 20)
-    box:SetPoint("TOPLEFT", x + 6, self.y - 2)
-    box:SetAutoFocus(false)
-    box:SetMaxLetters(o.max or 120)
-    if o.tip then Tooltip(box, o.label or "", o.tip) end
-    local function Save(b)
-        local v = b:GetText() or ""
-        if o.t()[o.key] == v then return end
-        o.t()[o.key] = v
-        if o.onChange then o.onChange() else Changed(true) end
-    end
-    box:SetScript("OnEnterPressed", function(b) Save(b); b:ClearFocus() end)
-    box:SetScript("OnEscapePressed", function(b) b:SetText(o.t()[o.key] or ""); b:ClearFocus() end)
-    box:SetScript("OnEditFocusLost", Save)
-    function box:Refresh()
-        if not self:HasFocus() then self:SetText(o.t()[o.key] or "") end
-        local on = Active(o)
-        if self.SetEnabled then pcall(self.SetEnabled, self, on) end
-        local c = on and 1 or GREY
-        self:SetTextColor(c, c, c)
-        if label then label:SetTextColor(c, c, c) end
-    end
-    self.y = self.y - 28
-    self.used = true
-    return Register(self.page, box)
-end
-
 local function Below(...)
     local y = 0
     for _, col in ipairs({ ... }) do y = math.min(y, col.y) end
@@ -885,28 +849,14 @@ do
         choices = { { "Under plate", "plate" }, { "Own box", "box" }, { "Hidden", "hide" } } }
     L:Note("Needs the SipCheck addon. Own box: SipCheck's box beside the target frame (also when the target has no " ..
         "plate on screen). Hidden: shown nowhere; SipCheck still learns.")
-    ns.Nameplates.SipLook() -- the older word on / off becomes a choice before the buttons read it
-    L:Choice{ label = "Drink / OK as", t = sip, key = "look", step = 70, onChange = sipChanged, enabledIf = sipOn,
-        choices = { { "Icon", "icon" }, { "Word", "word" }, { "None", "none" } } }
-    L:Note("Icon: a water bottle when you should drink, a green tick when you're fine, a yellow ? while SipCheck is " ..
-        "still learning. The game picks Drink or OK, since your mana is hidden from addons.", nil, 0)
+    L:Note("How it reads (a water bottle or green tick, the word, and the cost after it) is set in SipCheck's " ..
+        "options, for everywhere it shows.", nil, 0)
     L:Slider{ label = "Icon size", t = sip, key = "iconSize", min = 10, max = 32, step = 1, fmt = Px,
-        onChange = sipChanged, enabledIf = function() return sipOn() and ns.Nameplates.SipLook() == "icon" end }
-    local function detailsOn() return sipOn() and sip().details end
-    L:Check{ label = "Details after it (the cost)", t = sip, key = "details", enabledIf = sipOn, onChange = sipChanged,
-        tip = "The text below after the icon or word, for example ~420 mana (8 kills)." }
-    L:Input{ label = "Details", t = sip, key = "format", enabledIf = detailsOn, onChange = sipChanged, indent = 20,
-        tip = "Placeholders: " .. ns.SipTokenHelp() .. "." }
-    L:Note("For example ~{cost} mana ({source}), or {cost}/{max}.", nil, 20)
+        onChange = sipChanged, enabledIf = function() return sipOn() and ns.SipStyle() == "icon" end }
     local _, sipOptions = L:Buttons({
-        { "Defaults", 100, function()
-            local s = sip()
-            s.look, s.details, s.format, s.iconSize = "icon", false, "~{cost} mana ({source})", 16
-            sipChanged(); RefreshPage("nameplates")
-        end, "Just the icon; details off, with the text ~{cost} mana ({source}) ready for when you turn them on." },
         { "SipCheck options", 130, function()
             if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
-        end, "Turn SipCheck on or off, its safety margin, and its own box." } }, 4)
+        end, "Turn SipCheck on or off, its safety margin, how its advice reads, and its own box." } }, 4)
     L:Slider{ label = "Move left / right", t = sip, key = "offsetX", min = -150, max = 150, step = 1, fmt = Px,
         enabledIf = sipOn }
     L:Slider{ label = "Move up / down", t = sip, key = "offsetY", min = -100, max = 100, step = 1, fmt = Px,
