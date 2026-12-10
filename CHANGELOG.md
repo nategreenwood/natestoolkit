@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-09
+
 ### Added
 - Buffs on friendly nameplates (players and NPCs), with timers that keep running in combat: all of them, or only
   the ones you cast. Icon size and how many are under *Buffs on friendly plates* on the Nameplates tab.
