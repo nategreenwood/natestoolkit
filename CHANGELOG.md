@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-10
+
 ### Changed
 - **SipCheck's advice is an icon now**: a water bottle when you should drink, a green tick when you're fine, a yellow
   ? while SipCheck is still learning, under your target's plate and on the right of the tooltip line. The plate
