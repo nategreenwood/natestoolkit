@@ -47,6 +47,10 @@ A small HUD for buffs you need to keep up:
 - **About to run out:** a yellow countdown.
 - **Buffs that are up:** can optionally show with their timer and charges.
 
+![Buff reminder showing MISSING beside the target frame](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/nameplate-sipcheck-buff-reminder.jpg)
+
+*Lightning Shield has dropped: its red MISSING reminder sits beside the target frame. On the left, SipCheck's OK line under the target's nameplate.*
+
 Defaults for every class:
 
 | Class | Reminders |
@@ -69,13 +73,28 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 - **Range mark:** a green check while your target is in range of your main attack, a red X when it isn't.
 - **DoesItDiePlus support:** its kill marks, cast damage, heals and shields show on these frames.
 
+![The unit frame editor](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/unit-frame-editor.jpg)
+
+*The unit frame editor (`/ntk frames`): every part of the frame is outlined; click one to change it.*
+
 ### Nameplates
+- **A look of its own:** a flat, bordered bar with the name above it, the level and health % inside, a cast bar and a soft glow on your target. Set it up in a **click-to-edit editor** (`/ntk plates`).
+- **Friendly NPCs** get simpler plates in the same style: their name with their `<title>` under it (Innkeeper, Trade Supplies).
+- While another nameplate addon is loaded (EUI Nameplates, Plater, KuiNameplates, ...), it keeps the look and Nate's Toolkit only adds the extras below.
 - **Your debuffs** with timers above each enemy plate (all of yours, or your class's key ones).
 - **Buffs you can dispel or purge** (Magic buffs, enrages) on your target's plate, with a blue edge.
 - The **DoT marker and kill skull** on your target's plate.
 - A **red skull in execute range**, the cast icon when you can **interrupt**, and combo points under your target.
 - Players' **title** and **&lt;guild&gt;** under their plate.
 - With **[SipCheck](https://github.com/nategreenwood/sipcheck)** installed, its Drink / OK mana advice on one line under your target's plate.
+
+![A nameplate and the target frame in combat](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/nameplates-in-combat.jpg)
+
+*In combat: your debuffs with timers above the plate, the green range check, the DoT marker on the bar and "» YOU" for who it's targeting. Top right, the target frame with damage numbers and Lightning Shield's live timer.*
+
+![The nameplate editor](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/nameplate-editor.jpg)
+
+*The nameplate editor (`/ntk plates`): click a part of a sample plate to change it, and drag the name, level or health text to move it. The samples include friendly NPCs with their `<title>`.*
 
 ### Tooltips
 The game tooltip your way, set up in a **click-to-edit editor** with a live sample of a player, a mob and an item:
@@ -86,11 +105,19 @@ The game tooltip your way, set up in a **click-to-edit editor** with a live samp
 - **Health and power bars**, item level, item ID and icon, spell IDs, and hiding tooltips in combat.
 - Gives way to another tooltip addon while it's loaded: that addon keeps the look and Nate's Toolkit only adds its lines.
 
+![The tooltip editor](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/tooltip-editor.jpg)
+
+*The tooltip editor (`/ntk tips`) with its mob sample, including SipCheck's mana line.*
+
 ### Totem timers (shaman)
 Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.
 
 ### Attack indicator
 A sword that stays **silver** while you're idle and turns **red** while you auto-attack (melee, Auto Shot or wand). There are 7 sword styles, and you can move and resize it.
+
+![The Attack tab with the 7 sword styles](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/attack-indicator-options.jpg)
+
+*The Attack tab: pick one of the 7 swords and when it shows (`/aa`).*
 
 ### Fully configurable
 - **Defaults for all nine classes**, including Forever's reworked procs.
@@ -98,6 +125,10 @@ A sword that stays **silver** while you're idle and turns **red** while you auto
 - **Your own alerts:** add any proc, reactive ability or buff reminder by spell name or ID.
 - **Look and layout:** icon size, spacing, grow direction, time on screen, opacity, sounds, overlay art size and opacity, button glow style (Blizzard proc glow or pulsing border), combat-only mode, and drag-to-place anchors.
 - **One place for each setting:** Options → AddOns → Nate's Toolkit, the addon-compartment button, or `/ntk`. One lock and one reset for everything you can move.
+
+![The Alerts tab of the options](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/options-alerts.jpg)
+
+*The Alerts tab: each class's alerts and reminders, with Sound, Glow and Art per alert, and a box to add your own.*
 
 ## How it works in combat
 WoW Forever hides buff data and enemy health from addons during a fight. Nate's Toolkit never reads those hidden values:
@@ -121,6 +152,7 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | `/ntk buffs` | List your buffs with their spell IDs |
 | `/ntk frames` | Unit frame editor |
 | `/ntk tips` | Tooltip editor |
+| `/ntk plates` | Nameplate editor |
 | `/ntk dots` | What the DoT marker tracks, and which spell measures range |
 | `/ntk reset` | Put everything back in its default place |
 | `/ntk status` | Diagnostics |
