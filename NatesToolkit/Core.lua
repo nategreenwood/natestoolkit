@@ -25,6 +25,7 @@ ns.GENERAL_DEFAULTS = {
     glowStyle  = "blizzard", -- blizzard | border
     combatOnly = false,
     executePct = 20,
+    look       = "modern",   -- modern (flat, thin borders) | classic (Blizzard-style ring and bars); Theme.lua
 }
 
 ns.REMINDER_DEFAULTS = {
@@ -50,7 +51,7 @@ ns.ANCHOR_DEFAULTS = {
     totems    = { "CENTER", "UIParent", "CENTER", -300, -260 },
 }
 
-local DB_VERSION = 3
+local DB_VERSION = 4
 
 local function CopyDefaults(src, dst)
     for k, v in pairs(src) do
@@ -291,6 +292,11 @@ ns.On("ADDON_LOADED", function(_, name)
     if db.version < 3 then
         ns.MigrateV3(db)
         db.version = 3
+    end
+    if db.version < 4 then
+        -- 2.7 (DB version 4): everyone gets the modern look once; the General tab switches back to classic
+        if ns.Theme then pcall(ns.Theme.WriteLook, "modern") end
+        db.version = 4
     end
 end)
 

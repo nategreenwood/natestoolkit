@@ -40,15 +40,15 @@ local function FrameDefaults(unit)
         enabled = true,
         point = { "CENTER", "UIParent", "CENTER", isPlayer and -300 or 300, -200 },
         width = 240, height = 54, scale = 1,
-        bgAlpha = 0.6, border = "thin",
+        bgAlpha = 0.85, border = "thin",
         portrait = { enabled = true, style = "3d", side = isPlayer and "LEFT" or "RIGHT", shape = "square", border = true },
-        health = { pct = 70, texture = "gradient", colorMode = "class", color = { r = 0.2, g = 0.8, b = 0.3 },
+        health = { pct = 70, texture = "flat", colorMode = "class", color = { r = 0.2, g = 0.8, b = 0.3 },
             bgAlpha = 0.35, reverse = false,
             incoming = true, incColor = { r = 0.35, g = 1, b = 0.45 },
             absorbs = true, absorbColor = { r = 0.6, g = 0.9, b = 1 } },
         feedback = { enabled = true, attach = isPlayer and "portrait" or "health", anchor = "CENTER", x = 0, y = 0,
             size = 22, damage = true, heals = true, misses = true },
-        power = { enabled = true, texture = "gradient", colorMode = "power", color = { r = 0.3, g = 0.5, b = 1 } },
+        power = { enabled = true, texture = "flat", colorMode = "power", color = { r = 0.3, g = 0.5, b = 1 } },
         name = Text("health", "TOPLEFT", 5, -3, 12, isPlayer and "white" or "reaction", { maxLen = 0 }),
         healthText = Text("health", "BOTTOMRIGHT", -5, 3, 11, "white", { format = "curpct" }),
         powerText = Text("power", "RIGHT", -5, 0, 9, "white", { format = "current" }),
@@ -1207,9 +1207,9 @@ end
 -- Presets: change the look, keep position.
 UF.PRESETS = {
     modern = function(s)
-        s.border, s.bgAlpha, s.height, s.width = "thin", 0.6, 54, 240
+        s.border, s.bgAlpha, s.height, s.width = "thin", 0.85, 54, 240
         s.portrait.enabled, s.portrait.style, s.portrait.shape = true, "3d", "square"
-        s.health.texture, s.power.texture, s.health.pct = "gradient", "gradient", 70
+        s.health.texture, s.power.texture, s.health.pct = "flat", "flat", 70
     end,
     minimal = function(s)
         s.border, s.bgAlpha, s.height, s.width = "thin", 0.4, 34, 200

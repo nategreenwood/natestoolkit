@@ -44,10 +44,17 @@ end
 ---------------------------------------------------------------------------
 
 local W = 270 -- control width
+local Th = ns.Theme
+
+-- Text styles by the Blizzard font object name the code was written with: { size, colour }
+local STYLES = {
+    GameFontHighlightSmall = { 12, "text" }, GameFontHighlight = { 13, "text" }, GameFontNormal = { 14, "accent" },
+    GameFontNormalSmall = { 12, "accent" }, GameFontDisableSmall = { 12, "muted" },
+}
 
 local function Label(parent, text, template)
-    local fs = parent:CreateFontString(nil, "ARTWORK", template or "GameFontHighlightSmall")
-    fs:SetJustifyH("LEFT")
+    local st = STYLES[template or "GameFontHighlightSmall"] or STYLES.GameFontHighlightSmall
+    local fs = Th.Text(parent, st[1], Th.C[st[2]], "ARTWORK")
     fs:SetText(text)
     return fs
 end
@@ -60,12 +67,11 @@ end
 
 local function CheckControl(parent, label, get, set)
     local f = NewControl(parent, 22)
-    local cb = CreateFrame("CheckButton", nil, f, "UICheckButtonTemplate")
-    cb:SetSize(22, 22)
-    cb:SetPoint("LEFT")
+    local cb = Th.Check(f, 16)
+    cb:SetPoint("LEFT", 2, 0)
     local fs = Label(f, label, "GameFontHighlight")
-    fs:SetPoint("LEFT", cb, "RIGHT", 2, 0)
-    cb:SetHitRectInsets(0, -(fs:GetStringWidth() + 4), 0, 0)
+    fs:SetPoint("LEFT", cb, "RIGHT", 7, 0)
+    cb:SetHitRectInsets(0, -(fs:GetStringWidth() + 10), -3, -3)
     cb:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) end)
     function f:Refresh() cb:SetChecked(get() and true or false) end
     return f
@@ -75,21 +81,15 @@ local function SliderControl(parent, label, get, set, minV, maxV, step, fmt)
     local f = NewControl(parent, 36)
     local title = Label(f, label)
     title:SetPoint("TOPLEFT")
-    local value = f:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+    local value = Label(f, "", "GameFontNormalSmall")
     value:SetPoint("TOPRIGHT")
-    local s = CreateFrame("Slider", nil, f)
-    s:SetOrientation("HORIZONTAL")
-    s:SetSize(W, 16)
-    s:SetPoint("TOPLEFT", 0, -16)
+    value:SetJustifyH("RIGHT")
+    local s = Th.Slider(f, W)
+    s:SetPoint("TOPLEFT", 0, -18)
     s:SetMinMaxValues(minV, maxV)
     s:SetValueStep(step)
     if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-    s:GetThumbTexture():SetSize(28, 28)
     s:EnableMouseWheel(true)
-    local track = s:CreateTexture(nil, "BACKGROUND")
-    track:SetPoint("LEFT"); track:SetPoint("RIGHT"); track:SetHeight(5)
-    track:SetColorTexture(0.25, 0.25, 0.3, 0.9)
     fmt = fmt or function(v) return tostring(v) end
     local function Snap(v) return math.floor(v / step + 0.5) * step end
     s:SetScript("OnValueChanged", function(_, v)
@@ -119,22 +119,16 @@ local function ChoiceControl(parent, label, get, set, options)
     local bw = math.floor((W - (n - 1) * 3) / n)
     f.buttons = {}
     for i, opt in ipairs(options) do
-        local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-        b:SetSize(bw, 20)
-        b:SetPoint("TOPLEFT", (i - 1) * (bw + 3), -15)
-        b:SetText(opt[2])
+        local b = Th.Button(f, bw, 20, opt[2], function() set(opt[1]) end)
+        b:SetPoint("TOPLEFT", (i - 1) * (bw + 3), -16)
         local fs = b:GetFontString()
-        if fs then fs:SetFontObject("GameFontHighlightSmall") end
-        b:SetScript("OnClick", function() set(opt[1]) end)
+        if fs then Th.Font(fs, 12) end
         b.value = opt[1]
         f.buttons[i] = b
     end
     function f:Refresh()
         local v = get()
-        for _, b in ipairs(self.buttons) do
-            if b.value == v then b:LockHighlight(); b:GetFontString():SetTextColor(1, 0.82, 0)
-            else b:UnlockHighlight(); b:GetFontString():SetTextColor(1, 1, 1) end
-        end
+        for _, b in ipairs(self.buttons) do b:SetSelected(b.value == v) end
     end
     return f
 end
@@ -169,7 +163,7 @@ local function ColorControl(parent, label, get, set)
     sw:SetPoint("LEFT")
     local border = sw:CreateTexture(nil, "BACKGROUND")
     border:SetAllPoints()
-    border:SetColorTexture(1, 1, 1, 0.8)
+    border:SetColorTexture(Th.C.edge[1], Th.C.edge[2], Th.C.edge[3], 1)
     local fill = sw:CreateTexture(nil, "ARTWORK")
     fill:SetPoint("TOPLEFT", 1, -1)
     fill:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -214,7 +208,8 @@ local function AnchorControl(parent, label, get, set)
     function f:Refresh()
         local v = get()
         for _, b in ipairs(self.cells) do
-            if b.point == v then b.tex:SetColorTexture(1, 0.82, 0, 1) else b.tex:SetColorTexture(0.35, 0.35, 0.4, 0.9) end
+            local c = b.point == v and Th.C.accent or Th.C.field
+            b.tex:SetColorTexture(c[1], c[2], c[3], 1)
         end
     end
     return f
@@ -404,11 +399,12 @@ end
 
 local function StyleOverlay(o)
     if E.frameKey == o.fr.key and E.element == o.key then
-        SetOutline(o, 1, 0.82, 0, 1, 0.12)
+        local a = Th.C.accent
+        SetOutline(o, a[1], a[2], a[3], 1, 0.14)
     elseif o.hover then
         SetOutline(o, 1, 1, 1, 0.9, 0.08)
     else
-        SetOutline(o, 0.4, 0.75, 1, o.key == "frame" and 0.6 or 0.35, 0)
+        SetOutline(o, 0.75, 0.78, 0.85, o.key == "frame" and 0.5 or 0.25, 0)
     end
 end
 
@@ -615,90 +611,55 @@ end
 ---------------------------------------------------------------------------
 
 local function SmallButton(parent, width, text, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
-    b:SetText(text)
-    b:SetScript("OnClick", onClick)
-    return b
+    return Th.Button(parent, width, 22, text, onClick)
 end
 
 local function Build()
     if panel then return end
-    local ok, f = pcall(CreateFrame, "Frame", "NatesToolkitUFEditor", UIParent, "BackdropTemplate")
-    if not ok then f = CreateFrame("Frame", "NatesToolkitUFEditor", UIParent) end
+    local f = Th.Window("NatesToolkitUFEditor", 470, 610, "Unit Frame Editor",
+        "Click a part of a frame to edit it. Drag parts and frames to move them.")
     panel = f
-    f:SetSize(470, 600)
     f:SetPoint("RIGHT", UIParent, "RIGHT", -60, 40)
-    f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(200)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if f.SetBackdrop then
-        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-        f:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
-    else
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0.05, 0.05, 0.07, 0.96)
-    end
     tinsert(UISpecialFrames, "NatesToolkitUFEditor") -- Esc closes it
     f:SetScript("OnHide", function() E.Close() end)
-
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff40c0ffNate's|r |cffffd200Toolkit|r  Unit Frame Editor")
-    local sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    sub:SetPoint("TOPLEFT", 12, -30)
-    sub:SetText("Click a part of a frame to edit it. Drag parts and frames to move them.")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
 
     -- frame tabs
     local x = 12
     for _, key in ipairs({ "player", "target" }) do
-        local b = SmallButton(f, 80, key == "player" and "Player" or "Target", function() E.Select(key, E.element) end)
-        b:SetPoint("TOPLEFT", x, -48)
+        local b = Th.Tab(f, 80, 24, key == "player" and "Player" or "Target", function() E.Select(key, E.element) end)
+        b:SetPoint("TOPLEFT", x, -58)
         frameTabs[key] = b
         x = x + 84
     end
 
-    -- element list
+    -- element list, on a slightly lighter strip
     local list = CreateFrame("Frame", nil, f)
-    list:SetPoint("TOPLEFT", 12, -80)
-    list:SetSize(150, 420)
+    list:SetPoint("TOPLEFT", 12, -92)
+    list:SetSize(150, 400)
+    local strip = Th.Fill(list, Th.C.panel)
+    strip:ClearAllPoints()
+    strip:SetPoint("TOPLEFT", -2, 2)
+    strip:SetPoint("BOTTOMRIGHT", 2, -2)
     for i, def in ipairs(ns.UF.ELEMENTS) do
-        local b = CreateFrame("Button", nil, list)
-        b:SetSize(150, 20)
+        local b = Th.ListButton(list, 150, 22, def.label)
         b:SetPoint("TOPLEFT", 0, -(i - 1) * 22)
-        b.bg = b:CreateTexture(nil, "BACKGROUND")
-        b.bg:SetAllPoints()
-        local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.08)
-        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        b.text:SetPoint("LEFT", 6, 0)
-        b.text:SetText(def.label)
         b.def = def
         b:SetScript("OnClick", function() E.Select(E.frameKey, def.key) end)
         listButtons[#listButtons + 1] = b
     end
 
     -- settings area
-    local header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    header:SetPoint("TOPLEFT", 180, -82)
+    local header = Th.Text(f, 15, Th.C.accent)
+    header:SetPoint("TOPLEFT", 180, -94)
     f.header = header
     local right = CreateFrame("Frame", nil, f)
-    right:SetPoint("TOPLEFT", 180, -104)
+    right:SetPoint("TOPLEFT", 180, -118)
     right:SetSize(W, 430)
     f.right = right
 
     -- bottom row
-    local presetLabel = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local presetLabel = Th.Text(f, 12, Th.C.muted)
     presetLabel:SetPoint("BOTTOMLEFT", 12, 44)
     presetLabel:SetText("Style preset for this frame:")
     local px = 170
@@ -740,14 +701,11 @@ function E.Select(frameKey, element)
     local def = ElementDef(element)
     if def and def.only and def.only ~= frameKey then element = "frame" end
     E.frameKey, E.element = frameKey, element
-    for key, b in pairs(frameTabs) do
-        if key == frameKey then b:LockHighlight(); b:GetFontString():SetTextColor(1, 0.82, 0)
-        else b:UnlockHighlight(); b:GetFontString():SetTextColor(1, 1, 1) end
-    end
+    for key, b in pairs(frameTabs) do b:SetSelected(key == frameKey) end
     for _, b in ipairs(listButtons) do
         local available = not b.def.only or b.def.only == frameKey
         b:SetShown(available)
-        b.bg:SetColorTexture(1, 0.82, 0, b.def.key == element and 0.25 or 0)
+        b:SetSelected(b.def.key == element)
     end
     -- keep the list compact when an element doesn't apply to this frame
     local y = 0

@@ -2,6 +2,7 @@
 --
 --   * Your debuffs on each enemy plate: a native aura container per plate (filter HARMFUL|PLAYER, optionally
 --     only your class's key debuffs), so they show with timers in combat while aura data is hidden.
+--   * Buffs on friendly plates (players and NPCs): all of them or only yours, in the same kind of container.
 --   * Execute marker: a red skull beside plates in execute range. Health is hidden, so the client evaluates
 --     a curve against it and the result goes straight into SetAlpha.
 --   * Interrupt marker: beside plates that are casting something you can interrupt. Whether a cast can be
@@ -26,6 +27,8 @@ NP.DEFAULTS = {
     offsetX = 0, offsetY = 4,
     debuffs = { enabled = true, mode = "mine", size = 20, max = 6 },
     buffs = { enabled = true, targetOnly = true, size = 22, max = 4 }, -- dispellable buffs (Purge, Dispel Magic, ...)
+    -- buffs on friendly plates (players and NPCs): "all" of them, or only the ones you cast ("mine")
+    friendBuffs = { enabled = true, mode = "all", size = 18, max = 6 },
     badges = { size = 18 },
     execute = { enabled = true },
     interrupt = { enabled = true },
@@ -201,6 +204,51 @@ local function BuildBuffs(d)
     return true
 end
 
+-- Buffs on friendly plates: every buff, or only yours, above the left end of the plate (above the name on a
+-- friendly NPC's simpler plate). A native container too, so timers keep running in combat.
+local function FriendBuffSignature()
+    local s = Cfg().friendBuffs
+    return table.concat({ s.mode, s.size, s.max }, ":")
+end
+
+local function BuildFriendBuffs(d)
+    local s = Cfg().friendBuffs
+    local sig = FriendBuffSignature()
+    if d.fbuffs and d.fbuffSig == sig then return true end
+    if d.fbuffs then pcall(d.fbuffs.SetEnabled, d.fbuffs, false); pcall(d.fbuffs.Hide, d.fbuffs); d.fbuffs = nil end
+    if not (ns.Auras and ns.Auras.Probe() == true) then return false end
+    local ok, c = pcall(CreateFrame, "AuraContainer", nil, d, "CustomAuraContainerTemplate")
+    if not ok or type(c) ~= "table" then return false end
+    local filter = s.mode == "mine" and "HELPFUL|PLAYER" or "HELPFUL"
+    local built, err = pcall(function()
+        c:Hide()
+        c:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, 2)
+        c:SetSize(s.size, s.size)
+        if c.SetMouseClickEnabled then pcall(c.SetMouseClickEnabled, c, false) end
+        if c.SetMouseMotionEnabled then pcall(c.SetMouseMotionEnabled, c, false) end
+        if c.SetFlowLayoutAnchorPoint then pcall(c.SetFlowLayoutAnchorPoint, c, "BOTTOMLEFT") end
+        if c.SetFlowLayoutGrowthDirection and AnchorUtil and AnchorUtil.FlowDirection then
+            pcall(c.SetFlowLayoutGrowthDirection, c, AnchorUtil.FlowDirection.Right, AnchorUtil.FlowDirection.Up)
+        end
+        c:SetUnit(d.unit or "target")
+        c:AddAuraGroup("ntkplatefriendbuffs", filter, {
+            maxFrameCount = s.max,
+            initializeFrame = DebuffInit(s.size),
+            layout = { elementWidth = s.size, elementHeight = s.size, elementSpacing = 2, lineSpacing = 2,
+                groupSpacing = 2, elementSpacingX = 2, elementSpacingY = 2, gapX = 0 },
+        })
+        c:SetEnabled(true)
+        c:Show()
+    end)
+    if not built then
+        pcall(c.Hide, c)
+        Report("nameplate friendly buffs", err)
+        return false
+    end
+    d.fbuffs, d.fbuffSig = c, sig
+    return true
+end
+
 ---------------------------------------------------------------------------
 -- Decor per Blizzard nameplate frame (plates are pooled, so decor is reused)
 ---------------------------------------------------------------------------
@@ -320,6 +368,10 @@ local function LayoutDecor(d, plate)
     if d.buffs then
         d.buffs:ClearAllPoints()
         d.buffs:SetPoint("BOTTOMRIGHT", d, "TOPRIGHT", 0, 2)
+    end
+    if d.fbuffs then
+        d.fbuffs:ClearAllPoints()
+        d.fbuffs:SetPoint("BOTTOMLEFT", d, "TOPLEFT", 0, 2)
     end
 end
 
@@ -546,12 +598,27 @@ local function UpdateBuffs(d)
     end
 end
 
+local function UpdateFriendBuffs(d)
+    local s = Cfg().friendBuffs
+    -- not your own plate (the personal resource display), nor a unit the game won't say is friendly or hostile
+    local want = s.enabled and not d.hostile and C.Ask(UnitIsUnit, d.unit, "player") ~= true and true or false
+    if want and not d.fbuffs then BuildFriendBuffs(d) end
+    if d.fbuffs then
+        pcall(d.fbuffs.SetShown, d.fbuffs, want)
+        if want then
+            pcall(d.fbuffs.SetUnit, d.fbuffs, d.unit)
+            pcall(d.fbuffs.UpdateAllAuras, d.fbuffs)
+        end
+    end
+end
+
 local function UpdatePlate(d)
     if not d or not d.unit then return end
     d.hostile = Hostile(d.unit)
     d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
     UpdateDebuffs(d)
     UpdateBuffs(d)
+    UpdateFriendBuffs(d)
     UpdateExecute(d)
     UpdateInterrupt(d)
     UpdateCombo(d)
@@ -590,6 +657,7 @@ local function Detach(unit)
     d.sipDrink:Hide(); d.sipOK:Hide(); d.sipDrinkIcon:Hide(); d.sipOKIcon:Hide(); d.sipIcon:Hide()
     if d.debuffs then pcall(d.debuffs.Hide, d.debuffs) end
     if d.buffs then pcall(d.buffs.Hide, d.buffs) end
+    if d.fbuffs then pcall(d.fbuffs.Hide, d.fbuffs) end
 end
 
 ---------------------------------------------------------------------------
@@ -867,7 +935,7 @@ function NP.UpdateTotems()
         local ok, have, name, start, duration, icon = pcall(GetTotemInfo, slot)
         f:SetSize(size, size)
         f.slot = slot
-        f.time:SetFont(GameFontNormal:GetFont(), math.max(9, math.floor(size * 0.4)), "OUTLINE")
+        f.time:SetFont(ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont(), math.max(9, math.floor(size * 0.4)), "OUTLINE")
         f.time:SetShown(s.timer ~= false)
         -- The client keeps reporting a slot as "have totem" after the totem expires or is destroyed,
         -- with no name, icon or duration, so check those too (like Blizzard's own totem frame does).
@@ -987,6 +1055,9 @@ function NP.Reload()
         end
         if d.buffs and d.buffSig ~= BuffSignature() then
             pcall(d.buffs.SetEnabled, d.buffs, false); pcall(d.buffs.Hide, d.buffs); d.buffs = nil
+        end
+        if d.fbuffs and d.fbuffSig ~= FriendBuffSignature() then
+            pcall(d.fbuffs.SetEnabled, d.fbuffs, false); pcall(d.fbuffs.Hide, d.fbuffs); d.fbuffs = nil
         end
         Attach(unit)
     end

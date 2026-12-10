@@ -7,10 +7,12 @@
 
 local _, ns = ...
 local C = ns.C
+local Th = ns.Theme -- the modern look (Theme.lua); every widget here is built from it
 
 local panel = CreateFrame("Frame", "NatesToolkitOptionsPanel")
 panel.name = "Nate's Toolkit"
 panel:Hide()
+Th.Fill(panel, Th.C.bg, "BACKGROUND", -8)
 
 local pages, tabs = {}, {}
 local controls = {}       -- [page] = { control, ... } each with :Refresh()
@@ -42,16 +44,29 @@ end
 -- key, tip, onChange (default: apply everything), enabledIf (greyed out while it returns false).
 ---------------------------------------------------------------------------
 
-local GREY = 0.5
-
 local function Register(page, c)
     controls[page.key] = controls[page.key] or {}
     table.insert(controls[page.key], c)
     return c
 end
 
+-- Text styles by the Blizzard font object name the code was written with: { size, colour }
+local STYLES = {
+    GameFontNormalLarge = { 18, Th.C.text },
+    GameFontNormal = { 14, Th.C.accent },            -- headers
+    GameFontHighlight = { 13, Th.C.text },
+    GameFontHighlightSmall = { 12, Th.C.text },
+    GameFontDisableSmall = { 12, Th.C.muted },       -- help text
+}
+
+local function Styled(fs, template)
+    local st = STYLES[template] or STYLES.GameFontHighlight
+    return Th.Font(fs, st[1], st[2])
+end
+
 local function Text(parent, template, x, y, text, width)
-    local fs = parent:CreateFontString(nil, "ARTWORK", template)
+    local fs = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    Styled(fs, template)
     fs:SetPoint("TOPLEFT", x, y)
     fs:SetJustifyH("LEFT")
     if width then fs:SetWidth(width) end
@@ -70,10 +85,11 @@ local function Tooltip(widget, title, body)
 end
 
 local function AddLabel(button, text, template)
-    local fs = button:CreateFontString(nil, "ARTWORK", template or "GameFontHighlight")
-    fs:SetPoint("LEFT", button, "RIGHT", 2, 1)
+    local fs = button:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    Styled(fs, template or "GameFontHighlight")
+    fs:SetPoint("LEFT", button, "RIGHT", 7, 0)
     fs:SetText(text)
-    button:SetHitRectInsets(0, -(fs:GetStringWidth() + 6), 0, 0)
+    button:SetHitRectInsets(0, -(fs:GetStringWidth() + 10), -3, -3)
     button.label = fs
     return fs
 end
@@ -83,17 +99,16 @@ local function SetActive(w, on)
     on = on and true or false
     if w.SetEnabled then pcall(w.SetEnabled, w, on) end
     if w.label then
-        local c = on and 1 or GREY
-        w.label:SetTextColor(c, c, c)
+        local c = on and Th.C.text or Th.C.off
+        w.label:SetTextColor(c[1], c[2], c[3])
     end
 end
 
 local function Active(o) return not o.enabledIf or o.enabledIf() end
 
 local function Checkbox(page, x, y, o)
-    local cb = CreateFrame("CheckButton", nil, page, "UICheckButtonTemplate")
-    cb:SetSize(24, 24)
-    cb:SetPoint("TOPLEFT", x, y)
+    local cb = Th.Check(page, 16)
+    cb:SetPoint("TOPLEFT", x + 4, y - 4)
     AddLabel(cb, o.label)
     if o.tip then Tooltip(cb, o.label, o.tip) end
     cb:SetScript("OnClick", function(self)
@@ -109,8 +124,8 @@ local function Checkbox(page, x, y, o)
 end
 
 local function Radio(page, x, y, o)
-    local r = CreateFrame("CheckButton", nil, page, "UIRadioButtonTemplate")
-    r:SetPoint("TOPLEFT", x, y)
+    local r = Th.Check(page, 14, true)
+    r:SetPoint("TOPLEFT", x + 1, y - 1)
     AddLabel(r, o.label)
     if o.tip then Tooltip(r, o.label, o.tip) end
     r:SetScript("OnClick", function()
@@ -130,28 +145,19 @@ local function Slider(page, x, y, o)
     local holder = CreateFrame("Frame", nil, page)
     holder:SetSize(250, 36)
     holder:SetPoint("TOPLEFT", x, y)
-    local title = holder:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+    local title = Th.Text(holder, 13, Th.C.text, "ARTWORK")
     title:SetPoint("TOPLEFT")
     title:SetText(o.label)
-    local valueText = holder:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+    local valueText = Th.Text(holder, 13, Th.C.accent, "ARTWORK")
     valueText:SetPoint("TOPRIGHT")
+    valueText:SetJustifyH("RIGHT")
 
-    local s = CreateFrame("Slider", nil, holder)
-    s:SetOrientation("HORIZONTAL")
-    s:SetSize(250, 18)
-    s:SetPoint("TOPLEFT", 0, -17)
+    local s = Th.Slider(holder, 250)
+    s:SetPoint("TOPLEFT", 0, -19)
     s:SetMinMaxValues(o.min, o.max)
     s:SetValueStep(o.step)
     if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
-    s:SetThumbTexture("Interface\\Buttons\\UI-SliderBar-Button-Horizontal")
-    s:GetThumbTexture():SetSize(32, 32)
     s:EnableMouseWheel(true)
-    local edge = s:CreateTexture(nil, "BACKGROUND")
-    edge:SetPoint("LEFT", -1, 0); edge:SetPoint("RIGHT", 1, 0); edge:SetHeight(8)
-    edge:SetColorTexture(0.45, 0.45, 0.5, 0.6)
-    local track = s:CreateTexture(nil, "BORDER")
-    track:SetPoint("LEFT"); track:SetPoint("RIGHT"); track:SetHeight(6)
-    track:SetColorTexture(0.1, 0.1, 0.12, 0.95)
     if o.tip then Tooltip(s, o.label, o.tip) end
 
     local function Snap(v) return math.floor(v / o.step + 0.5) * o.step end
@@ -180,12 +186,8 @@ local function Slider(page, x, y, o)
 end
 
 local function Button(parent, x, y, width, label, onClick, tip)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
+    local b = Th.Button(parent, width, 22, label, onClick, tip)
     b:SetPoint("TOPLEFT", x, y)
-    b:SetText(label)
-    b:SetScript("OnClick", onClick)
-    if tip then Tooltip(b, label, tip) end
     return b
 end
 
@@ -209,12 +211,10 @@ end
 function Col:Header(text)
     if self.used then self.y = self.y - SECTION_GAP end
     Text(self.page, "GameFontNormal", self.x, self.y, text)
-    local line = self.page:CreateTexture(nil, "ARTWORK")
-    line:SetColorTexture(1, 0.82, 0, 0.2)
-    line:SetHeight(1)
-    line:SetPoint("TOPLEFT", self.x, self.y - 15)
+    local line = Th.Line(self.page)
+    line:SetPoint("TOPLEFT", self.x, self.y - 17)
     line:SetWidth(self.w - 12)
-    self.y = self.y - 21
+    self.y = self.y - 24
     self.used = true
 end
 
@@ -297,8 +297,9 @@ local function Finish(page, y) page:SetHeight(math.max(1, -y + 12)) end
 -- Frame, title and tabs
 ---------------------------------------------------------------------------
 
-local title = Text(panel, "GameFontNormalLarge", 16, -14, "|cff40c0ffNate's|r |cffffd200Toolkit|r")
-local version = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+local title = Text(panel, "GameFontNormalLarge", 16, -14, Th.TitleText())
+local version = Text(panel, "GameFontDisableSmall", 0, 0, "")
+version:ClearAllPoints()
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
 local TAB_LIST = {
@@ -312,20 +313,11 @@ local TAB_LIST = {
     { key = "about",      label = "About",          width = 54,  scroll = true },
 }
 
--- The selected tab is highlighted (white text); the others stay gold and clickable.
+-- The open tab gets the accent line under it; the others stay clickable.
 local function SelectTab(key)
     currentTab = key
     for k, page in pairs(pages) do page.holder:SetShown(k == key) end
-    for k, tab in pairs(tabs) do
-        local fs = tab:GetFontString()
-        if k == key then
-            tab:LockHighlight()
-            if fs then fs:SetTextColor(1, 1, 1) end
-        else
-            tab:UnlockHighlight()
-            if fs then fs:SetTextColor(1, 0.82, 0) end
-        end
-    end
+    for k, tab in pairs(tabs) do tab:SetSelected(k == key) end
     RefreshPage(key)
 end
 
@@ -339,7 +331,8 @@ local function NewPage(t)
         local scroll = CreateFrame("ScrollFrame", "NatesToolkitOptions_" .. t.key, holder, "UIPanelScrollFrameTemplate")
         scroll.scrollBarHideable = true
         scroll:SetPoint("TOPLEFT", 0, 0)
-        scroll:SetPoint("BOTTOMRIGHT", -28, 0)
+        scroll:SetPoint("BOTTOMRIGHT", -24, 0)
+        Th.SkinScroll(scroll)
         page = CreateFrame("Frame", nil, scroll)
         page:SetSize(640, 1)
         scroll:SetScrollChild(page)
@@ -353,8 +346,9 @@ end
 
 local tx = 16
 for _, t in ipairs(TAB_LIST) do
-    tabs[t.key] = Button(panel, tx, -40, t.width, t.label, function() SelectTab(t.key) end)
-    tx = tx + t.width + 4
+    tabs[t.key] = Th.Tab(panel, t.width + 2, 24, t.label, function() SelectTab(t.key) end)
+    tabs[t.key]:SetPoint("TOPLEFT", tx, -40)
+    tx = tx + t.width + 2 + 3
     pages[t.key] = NewPage(t)
 end
 
@@ -362,7 +356,7 @@ local sep = panel:CreateTexture(nil, "ARTWORK")
 sep:SetPoint("TOPLEFT", 12, -68)
 sep:SetPoint("TOPRIGHT", -12, -68)
 sep:SetHeight(1)
-sep:SetColorTexture(1, 1, 1, 0.15)
+sep:SetColorTexture(Th.C.accent[1], Th.C.accent[2], Th.C.accent[3], 0.35)
 
 panel:SetScript("OnShow", function()
     version:SetText("v" .. (ns.VERSION or ""))
@@ -379,6 +373,13 @@ do
     local function artOn() return ns.db.general.art end
     local L, R = Column(page, 16, -6, 310), Column(page, 340, -6, 290)
 
+    L:Header("Look")
+    L:Choice{ label = "Unit frames, tooltips, alerts and totems", t = gen, key = "look", step = 96,
+        choices = { { "Modern", "modern" }, { "Classic", "classic" } },
+        onChange = function() Th.ApplyLook(ns.db.general.look) end }
+    L:Note("Modern: flat bars and thin black borders. Classic: Blizzard-style bars, the golden proc ring and " ..
+        "round portraits. Switching sets the unit frame and tooltip look; your sizes and positions are kept.")
+
     L:Header("Positions")
     L:Check{ label = "Lock positions", t = gen, key = "locked",
         tip = "Untick to show every Nate's Toolkit box (alerts, overlay art, buff reminders, totem bar, attack " ..
@@ -389,8 +390,8 @@ do
     L:Header("Alerts")
     L:Check{ label = "Spell names", t = gen, key = "showName" }
     L:Check{ label = "Timer numbers", t = gen, key = "showTimer" }
-    L:Check{ label = "Proc ring and marching ants", t = gen, key = "ring",
-        tip = "The golden glow around each alert icon." }
+    L:Check{ label = "Highlight around the icon", t = gen, key = "ring",
+        tip = "Modern look: a pulsing border in the accent colour. Classic look: the golden proc ring and marching ants." }
     L:Check{ label = "Pop-in animation", t = gen, key = "pop" }
     L:Check{ label = "Only in combat", t = gen, key = "combatOnly",
         tip = "Hides alerts out of combat. They still show while positions are unlocked." }
@@ -469,19 +470,22 @@ do
         b:SetSize(66, 20)
         b:SetPoint("TOPLEFT", x, -4)
         x = x + 68
-        local bg = b:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(1, 1, 1, 0.06)
-        b.bg = bg
+        b.bg = Th.Fill(b, Th.C.field)
+        b.edges = Th.Border(b, Th.C.edge)
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
-        hl:SetColorTexture(1, 1, 1, 0.1)
-        local fs = b:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        hl:SetColorTexture(1, 1, 1, 0.08)
+        b.mark = b:CreateTexture(nil, "ARTWORK")
+        b.mark:SetPoint("BOTTOMLEFT", 1, 1)
+        b.mark:SetPoint("BOTTOMRIGHT", -1, 1)
+        b.mark:SetHeight(2)
+        local fs = Th.Text(b, 12)
         fs:SetPoint("CENTER")
         local color = (RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]) or { r = 1, g = 1, b = 1 }
         local label = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[class]) or class
         fs:SetText(label)
         fs:SetTextColor(color.r, color.g, color.b)
+        b.mark:SetColorTexture(color.r, color.g, color.b, 1)
         b.class = class
         b:SetScript("OnClick", function() viewClass = class; RefreshPage("alerts") end)
         classButtons[#classButtons + 1] = b
@@ -494,21 +498,21 @@ do
     local scroll = CreateFrame("ScrollFrame", "NatesToolkitAlertScroll", page, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 12, -56)
     scroll:SetSize(610, 296)
+    Th.SkinScroll(scroll)
     local child = CreateFrame("Frame", nil, scroll)
     child:SetSize(610, 296)
     scroll:SetScrollChild(child)
     local scrollBg = page:CreateTexture(nil, "BACKGROUND")
     scrollBg:SetPoint("TOPLEFT", scroll, -4, 4)
-    scrollBg:SetPoint("BOTTOMRIGHT", scroll, 26, -4)
-    scrollBg:SetColorTexture(0, 0, 0, 0.25)
+    scrollBg:SetPoint("BOTTOMRIGHT", scroll, 20, -4)
+    scrollBg:SetColorTexture(Th.C.panel[1], Th.C.panel[2], Th.C.panel[3], 1)
 
     local ROW_H = 34
     local rows = {}
 
     local function SmallCheck(row, x, label, field)
-        local cb = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-        cb:SetSize(20, 20)
-        cb:SetPoint("LEFT", x, 0)
+        local cb = Th.Check(row, 14)
+        cb:SetPoint("LEFT", x + 3, 0)
         AddLabel(cb, label, "GameFontHighlightSmall")
         cb:SetScript("OnClick", function(self)
             ns.SetPref(row.alert, field, self:GetChecked() and true or false)
@@ -526,9 +530,8 @@ do
             stripe:SetAllPoints()
             stripe:SetColorTexture(1, 1, 1, 0.03)
         end
-        row.enabled = CreateFrame("CheckButton", nil, row, "UICheckButtonTemplate")
-        row.enabled:SetSize(24, 24)
-        row.enabled:SetPoint("LEFT", 4, 0)
+        row.enabled = Th.Check(row, 16)
+        row.enabled:SetPoint("LEFT", 8, 0)
         row.enabled:SetScript("OnClick", function(self)
             ns.SetPref(row.alert, "enabled", self:GetChecked() and true or false)
             Changed(true)
@@ -537,24 +540,21 @@ do
         row.icon:SetSize(26, 26)
         row.icon:SetPoint("LEFT", 32, 0)
         row.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        row.name = row:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+        row.name = Th.Text(row, 14, Th.C.text, "ARTWORK")
         row.name:SetPoint("TOPLEFT", 64, -3)
         row.name:SetWidth(270)
         row.name:SetJustifyH("LEFT")
         row.name:SetWordWrap(false)
-        row.note = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        row.note = Th.Text(row, 12, Th.C.muted, "ARTWORK")
         row.note:SetPoint("BOTTOMLEFT", 64, 4)
         row.note:SetWidth(270)
         row.note:SetJustifyH("LEFT")
         row.note:SetWordWrap(false)
-        row.note:SetTextColor(0.7, 0.7, 0.7)
         row.sound = SmallCheck(row, 340, "Sound", "sound")
         row.glow = SmallCheck(row, 404, "Glow", "glow")
         row.art = SmallCheck(row, 462, "Art", "art")
-        row.remove = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        row.remove:SetSize(70, 22)
+        row.remove = Th.Button(row, 70, 22, "Remove")
         row.remove:SetPoint("RIGHT", -4, 0)
-        row.remove:SetText("Remove")
         row.remove:SetScript("OnClick", function()
             local name = row.alert.name
             ns.RemoveCustom(row.alert.key)
@@ -588,7 +588,10 @@ do
     local list = { Refresh = function()
         viewClass = viewClass or ns.playerClass or "WARRIOR"
         for _, b in ipairs(classButtons) do
-            b.bg:SetColorTexture(1, 1, 1, b.class == viewClass and 0.22 or 0.06)
+            local on = b.class == viewClass
+            local c = on and Th.C.select or Th.C.field
+            b.bg:SetColorTexture(c[1], c[2], c[3], 1)
+            b.mark:SetShown(on)
         end
         local g, rd = ns.db.general, ns.db.reminders
         local alerts = ns.AlertsForClass(viewClass)
@@ -617,11 +620,8 @@ do
 
     -- Custom alerts
     Text(page, "GameFontNormal", 16, -364, "Add your own alert")
-    local input = CreateFrame("EditBox", "NatesToolkitCustomInput", page, "InputBoxTemplate")
-    input:SetSize(150, 22)
-    input:SetPoint("TOPLEFT", 22, -384)
-    input:SetAutoFocus(false)
-    input:SetScript("OnEscapePressed", input.ClearFocus)
+    local input = Th.Input(page, 156, 22)
+    input:SetPoint("TOPLEFT", 16, -384)
     Tooltip(input, "Spell name or ID",
         "A buff that procs on you (a trinket or enchant proc, say), an ability that becomes usable, or a buff to " ..
         "keep up. 'List my buffs' shows your buffs' IDs.")
@@ -828,6 +828,17 @@ do
     L:Check{ label = "Only on your target", t = buf, key = "targetOnly", indent = 20,
         enabledIf = function() return buf().enabled end }
 
+    local function fbuf() return ns.db.nameplates.friendBuffs end
+    local function fbufOn() return fbuf().enabled end
+    L:Header("Buffs on friendly plates")
+    L:Check{ label = "Show buffs on friendly players and NPCs", t = fbuf, key = "enabled",
+        tip = "With timers, above the left end of the plate (above the name on a friendly NPC). Friendly plates " ..
+            "show while the game's friendly nameplates are on (Shift+V)." }
+    L:Radio{ label = "All of them", t = fbuf, key = "mode", value = "all", indent = 16, enabledIf = fbufOn }
+    L:Radio{ label = "Only the ones you cast", t = fbuf, key = "mode", value = "mine", indent = 16, enabledIf = fbufOn }
+    L:Slider{ label = "Icon size", t = fbuf, key = "size", min = 12, max = 36, step = 1, fmt = Px, enabledIf = fbufOn }
+    L:Slider{ label = "How many", t = fbuf, key = "max", min = 1, max = 12, step = 1, enabledIf = fbufOn }
+
     L:Header("Players")
     L:Check{ label = "Title under their plate", t = ply, key = "title" }
     L:Check{ label = "Guild under their plate", t = ply, key = "guild" }
@@ -1010,12 +1021,11 @@ do
         local tile = CreateFrame("Button", nil, page)
         tile:SetSize(TILE_W, TILE_H)
         tile:SetPoint("TOPLEFT", T.x + (i - 1) * (TILE_W + GAP), T.y - 2)
-        local bg = tile:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0, 0, 0, 0.35)
+        Th.Fill(tile, Th.C.panel)
+        local edges = Th.Border(tile, Th.C.edge)
         local sel = tile:CreateTexture(nil, "BORDER")
         sel:SetAllPoints()
-        sel:SetColorTexture(1, 0.15, 0.1, 0.18)
+        sel:SetColorTexture(Th.C.select[1], Th.C.select[2], Th.C.select[3], 0.6)
         local hl = tile:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
         hl:SetColorTexture(1, 1, 1, 0.08)
@@ -1023,7 +1033,8 @@ do
         preview:SetStyle(style.key)
         preview:SetSize(44)
         preview.frame:SetPoint("TOP", 0, -9)
-        local label = tile:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+        local label = Th.Text(tile, 12, Th.C.text, "ARTWORK")
+        label:SetJustifyH("CENTER")
         label:SetPoint("BOTTOM", 0, 6)
         label:SetWidth(TILE_W - 4)
         label:SetText(style.name)
@@ -1039,6 +1050,7 @@ do
         function tile:Refresh()
             local picked = atk().style == style.key
             sel:SetShown(picked)
+            Th.SetBorderColor(edges, picked and Th.C.accent or Th.C.edge)
             preview:SetAttacking(picked)
             self:SetAlpha(on() and 1 or 0.5)
         end
@@ -1089,17 +1101,17 @@ do
         T.y = T.y - math.ceil(h) - 10
     end
 
-    Para("|cffffd200Nate's Toolkit|r (formerly SpellBeacon) is a combat toolkit for Classic-style clients, built first " ..
+    Para("|cff40c0ffNate's Toolkit|r (formerly SpellBeacon) is a combat toolkit for Classic-style clients, built first " ..
         "for |cffffffffWoW Forever|r.")
     T:Header("What's where")
     Para(table.concat({
-        "|cffffd200General|r  positions, how alerts look, sound, overlay art, button glow, execute range",
-        "|cffffd200Alerts|r  procs, reactive, execute alerts and buff reminders for each class; add your own",
-        "|cffffd200Buff Reminders|r  the row of buffs to keep up",
-        "|cffffd200Unit Frames|r  player and target frames and their editor",
-        "|cffffd200Nameplates|r  the plates' look and its editor, your debuffs, dispellable buffs, markers, totem timers",
-        "|cffffd200Tooltips|r  the game tooltip's look, position, bars and lines, and its editor",
-        "|cffffd200Attack|r  the auto-attack sword",
+        "|cff40c0ffGeneral|r  positions, how alerts look, sound, overlay art, button glow, execute range",
+        "|cff40c0ffAlerts|r  procs, reactive, execute alerts and buff reminders for each class; add your own",
+        "|cff40c0ffBuff Reminders|r  the row of buffs to keep up",
+        "|cff40c0ffUnit Frames|r  player and target frames and their editor",
+        "|cff40c0ffNameplates|r  the plates' look and its editor, your debuffs, dispellable buffs, markers, totem timers",
+        "|cff40c0ffTooltips|r  the game tooltip's look, position, bars and lines, and its editor",
+        "|cff40c0ffAttack|r  the auto-attack sword",
     }, "\n"))
     T:Header("How it works in combat")
     Para("WoW Forever hides buff and health data from addons during a fight. Nate's Toolkit never reads those values: " ..

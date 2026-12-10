@@ -217,7 +217,7 @@ local function StyleSlot(f)
     local size = rd.size
     f:SetSize(size, size)
     f.track:SetSize(size, size)
-    local font = GameFontNormal:GetFont()
+    local font = ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont()
     f.missing:SetFont(font, math.max(7, math.floor(size * 0.2)), "OUTLINE")
     f.track.look.missing:SetFont(font, math.max(7, math.floor(size * 0.2)), "OUTLINE")
     f.label:SetFont(font, math.max(8, math.floor(size * 0.24)), "OUTLINE")
@@ -249,6 +249,7 @@ local function SetState(f, state, info)
     end
     if missingLook then EdgeColor(f, 1, 0.1, 0.1)
     elseif state == "expiring" then EdgeColor(f, 1, 0.82, 0.1)
+    elseif ns.Theme.Modern() then EdgeColor(f, 0, 0, 0)
     else EdgeColor(f, 0.3, 0.3, 0.3) end
 
     if not missingLook and info and info.start and info.duration then

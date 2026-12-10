@@ -317,7 +317,7 @@ function ns.SipIcon(tex, path, size)
     if size then tex:SetSize(size, size) end
 end
 
--- 2.5 to 2.6 kept their own SipCheck text (format, and the word on / off) for the nameplate and the tooltip. The
+-- 2.5 to 2.7 kept their own SipCheck text (format, and the word on / off) for the nameplate and the tooltip. The
 -- first time a SipCheck with a Look runs, a customised text moves there (SipCheck takes it only while its own Look
 -- is untouched) and our copies go.
 function ns.SipMoveOldLook()
