@@ -1,8 +1,9 @@
 -- Nate's Toolkit tooltip editor (WYSIWYG), in the style of the unit frame editor.
 --
--- A sample tooltip (a player, a mob or an item) is drawn with the same code as the real ones and redrawn on every
--- change. Click a line, the border or a bar of the sample to edit it; drag a line up or down to move it. The list on
--- the left has every part, a tick to switch each line on and off, and arrows to reorder them.
+-- A sample tooltip (an enemy player, a friendly player, a mob or an item) is drawn with the same code as the real
+-- ones and redrawn on every change. Click a line, the border or a bar of the sample to edit it; drag a line up or
+-- down to move it. The list on the left has every part, a tick to switch each line on and off, and arrows to reorder
+-- them. Friendly players have a part of their own; on their sample, a click opens it.
 
 local _, ns = ...
 local C = ns.C
@@ -38,6 +39,7 @@ local FIXED = {
     { key = "font",     label = "Font and size" },
 }
 local AFTER = {
+    { key = "friendly", label = "Friendly players" },
     { key = "health", label = "Health bar" },
     { key = "power",  label = "Power bar" },
     { key = "items",  label = "Item and spell tooltips" },
@@ -54,14 +56,14 @@ end
 -- Settings for each element
 ---------------------------------------------------------------------------
 
+local Th = ns.Theme
+local function Accent(a) local c = Th.C.accent; return c[1], c[2], c[3], a or 1 end
+
 local function ButtonControl(parent, text, onClick, width)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(Controls().WIDTH, 24)
-    local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
-    b:SetSize(width or 220, 22)
+    local b = Th.Button(f, width or 220, 22, text, function(self) onClick(self) end)
     b:SetPoint("LEFT")
-    b:SetText(text)
-    b:SetScript("OnClick", function(self) onClick(self) end)
     f.button = b
     function f:Refresh() if self.onRefresh then self.onRefresh(b) end end
     return f
@@ -74,10 +76,8 @@ local function InputControl(parent, label, get, set)
     f:SetSize(W, 40)
     local title = Controls().Label(f, label)
     title:SetPoint("TOPLEFT")
-    local box = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
-    box:SetSize(W - 12, 20)
-    box:SetPoint("TOPLEFT", 6, -16)
-    box:SetAutoFocus(false)
+    local box = Th.Input(f, W, 22)
+    box:SetPoint("TOPLEFT", 0, -17)
     box:SetMaxLetters(120)
     local function Save(b)
         local v = b:GetText() or ""
@@ -107,6 +107,40 @@ local function NoteControl(parent, text)
     end
     return f
 end
+
+-- Ticks in two columns. items: { { key, label }, ... }; get(key) and set(key, on).
+local function TickGrid(parent, title, items, get, set)
+    local W = Controls().WIDTH
+    local half = math.floor(W / 2)
+    local f = CreateFrame("Frame", nil, parent)
+    local head = Controls().Label(f, title)
+    head:SetPoint("TOPLEFT")
+    f.checks = {}
+    for n, it in ipairs(items) do
+        local col, row = (n - 1) % 2, math.floor((n - 1) / 2)
+        local cb = Th.Check(f, 14)
+        cb:SetPoint("TOPLEFT", col * half + 2, -18 - row * 22)
+        local fs = Controls().Label(f, it[2], "GameFontHighlightSmall")
+        fs:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+        cb:SetHitRectInsets(0, -(half - 22), -4, -4)
+        cb:SetScript("OnClick", function(self) set(it[1], self:GetChecked() and true or false) end)
+        cb.key = it[1]
+        f.checks[n] = cb
+    end
+    f:SetSize(W, 18 + math.ceil(#items / 2) * 22)
+    function f:Refresh()
+        for _, cb in ipairs(self.checks) do cb:SetChecked(get(cb.key) and true or false) end
+    end
+    return f
+end
+
+-- Shorter names for the lines in the Friendly players part's ticks.
+local FRIENDLY_LINE_LABEL = {
+    name = "Name", guild = "Guild", level = "Level, race, class", reaction = "Reaction", target = "Their target",
+    targetedBy = "Targeted by", extra = "Quests, other addons",
+}
+
+local function FriendlyOn() return Cfg().friendly.enabled and true or false end
 
 local function Pct(v) return math.floor(v * 100 + 0.5) .. "%" end
 local function Px(v) return v .. " px" end
@@ -199,6 +233,7 @@ local function Schema(key)
             add(K.Check(p, "Border in reaction colours", get(cfg, "borderReaction"), set(cfg, "borderReaction")))
             add(K.Check(p, "Border in item quality colours", get(cfg, "borderQuality"), set(cfg, "borderQuality")))
             add(K.Check(p, "Light shading at the top", get(cfg, "gradient"), set(cfg, "gradient")))
+            add(NoteControl(p, "Friendly players' border is set under Friendly players."), FriendlyOn)
             add(NoteControl(p, "Off on the General part: the game's own look is used."),
                 function() return not Cfg().skin end)
         elseif key == "font" then
@@ -230,6 +265,30 @@ local function Schema(key)
             add(K.Check(p, "Icon beside the tooltip", get(item, "icon"), set(item, "icon")))
             add(K.Check(p, "Border in quality colours", get(cfg, "borderQuality"), set(cfg, "borderQuality")))
             add(K.Check(p, "Spell ID on spell and aura tooltips", get(cfg, "spellId"), set(cfg, "spellId")))
+        elseif key == "friendly" then
+            local function fr() return Cfg().friendly end
+            add(K.Check(p, "Set up friendly players on their own", get(fr, "enabled"), set(fr, "enabled")))
+            add(NoteControl(p, "Party members and players of your own faction: players you can't attack. Off: they " ..
+                "get the same lines and colours as everyone else."))
+            local items = {}
+            for _, def in ipairs(TT.LINES) do
+                if def.players then items[#items + 1] = { def.key, FRIENDLY_LINE_LABEL[def.key] or def.label } end
+            end
+            add(TickGrid(p, "Lines on their tooltips", items,
+                function(k) return Cfg().friendly.lines[k] end,
+                function(k, v) Cfg().friendly.lines[k] = v; Changed() end), FriendlyOn)
+            add(K.Choice(p, "Name colour", get(fr, "nameColor"), set(fr, "nameColor"),
+                { { "class", "Class" }, { "reaction", "Reaction" }, { "white", "White" } }), FriendlyOn)
+            add(K.Check(p, "Guild rank", get(fr, "rank"), set(fr, "rank")), FriendlyOn)
+            add(K.Choice(p, "Border", get(fr, "border"), set(fr, "border"),
+                { { "class", "Class" }, { "reaction", "Reaction" }, { "default", "Plain" } }), FriendlyOn)
+            add(NoteControl(p, "Plain: the border colour under Background and border."), FriendlyOn)
+            add(NoteControl(p, "The order of the lines, their other settings and the bars are shared with everyone else."),
+                FriendlyOn)
+            add(NoteControl(p, "|cffffd200The unit layout is off|r (General): only reaction, their target and targeted " ..
+                "by follow these ticks."), function() return FriendlyOn() and not Cfg().layout end)
+            add(NoteControl(p, "|cffffd200The look is off|r (General): the border is the game's."),
+                function() return FriendlyOn() and not Cfg().skin end)
         else
             -- a unit line
             add(K.Check(p, "Show this line", get(line, "enabled"), set(line, "enabled")))
@@ -276,6 +335,12 @@ local function Schema(key)
                 add(NoteControl(p, "Quest objectives, a pet's owner, and lines other addons add to unit tooltips."))
             elseif key == "npcId" then
                 add(NoteControl(p, "The NPC's ID (out of combat on WoW Forever)."))
+            end
+            if TT.LINE_DEF[key] and TT.LINE_DEF[key].players then
+                local what = (key == "name" and "this line and its colour") or (key == "guild" and "this line and the rank")
+                    or "this line"
+                add(NoteControl(p, "Friendly players: whether they get " .. what .. " is set under Friendly players."),
+                    FriendlyOn)
             end
             add(NoteControl(p, "Drag lines in the sample, or use the arrows in the list, to change the order."),
                 function() return Cfg().layout end)
@@ -324,8 +389,13 @@ local PAD = 10
 
 local function Num(v, fallback) return type(v) == "number" and v or fallback end
 
+-- On the friendly player sample (while they're set up on their own) a click on a line or the tooltip opens the
+-- Friendly players part; the bars keep their own parts.
+local function FriendlySample() return E.sample == "friendly" and FriendlyOn() end
+
 local function SelectFromSample(key)
-    if TT.LINE_DEF[key] then E.Select(key)
+    if FriendlySample() and key ~= "game" then E.Select("friendly")
+    elseif TT.LINE_DEF[key] then E.Select(key)
     elseif key == "itemLevel" or key == "itemId" or key == "item" then E.Select("items")
     elseif key == "game" then E.Select("general")
     else E.Select("look") end
@@ -364,7 +434,7 @@ local function NewRow(idx)
     row.sel = row:CreateTexture(nil, "BACKGROUND", nil, 1)
     row.sel:SetPoint("TOPLEFT", -4, 1)
     row.sel:SetPoint("BOTTOMRIGHT", 4, -1)
-    row.sel:SetColorTexture(1, 0.82, 0, 0.18)
+    row.sel:SetColorTexture(Accent(0.18))
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", -4, 1)
     hl:SetPoint("BOTTOMRIGHT", 4, -1)
@@ -374,6 +444,13 @@ local function NewRow(idx)
     row:SetScript("OnClick", function(self) SelectFromSample(self.key) end)
     row:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        if FriendlySample() and self.key ~= "game" then
+            GameTooltip:AddLine(Label("friendly"))
+            GameTooltip:AddLine(TT.LINE_DEF[self.key] and Cfg().layout and "Click to edit, drag up or down to move"
+                or "Click to edit", 1, 1, 1)
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:AddLine(Label(TT.LINE_DEF[self.key] and self.key or (self.key == "game" and "general")
             or ((self.key == "item" or self.key == "itemLevel" or self.key == "itemId") and "items") or "look"))
         if TT.LINE_DEF[self.key] and Cfg().layout then
@@ -389,7 +466,8 @@ local function NewRow(idx)
     row:SetScript("OnDragStart", function(self)
         if not (TT.LINE_DEF[self.key] and Cfg().layout) then return end
         GameTooltip:Hide()
-        E.Select(self.key)
+        -- the order is shared, so a friendly player's line moves for everyone; the Friendly part stays open
+        if not FriendlySample() then E.Select(self.key) end
         self.dragging = true
         self:SetAlpha(0.5)
         sample.marker:Show()
@@ -429,7 +507,7 @@ local function BuildSample(parent)
     sample.icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
     sample.marker = sample:CreateTexture(nil, "OVERLAY")
     sample.marker:SetHeight(2)
-    sample.marker:SetColorTexture(1, 0.82, 0, 1)
+    sample.marker:SetColorTexture(Accent(1))
     sample.marker:Hide()
     -- gold outline when the background / border is being edited, sized with the bars
     sample.outline = CreateFrame("Frame", nil, sample)
@@ -440,12 +518,12 @@ local function BuildSample(parent)
     e[2]:SetPoint("BOTTOMLEFT", -3, -3); e[2]:SetPoint("BOTTOMRIGHT", 3, -3); e[2]:SetHeight(1)
     e[3]:SetPoint("TOPLEFT", -3, 3); e[3]:SetPoint("BOTTOMLEFT", -3, -3); e[3]:SetWidth(1)
     e[4]:SetPoint("TOPRIGHT", 3, 3); e[4]:SetPoint("BOTTOMRIGHT", 3, -3); e[4]:SetWidth(1)
-    for n = 1, 4 do e[n]:SetColorTexture(1, 0.82, 0, 1) end
+    for n = 1, 4 do e[n]:SetColorTexture(Accent(1)) end
     sample:RegisterForClicks("LeftButtonUp")
-    sample:SetScript("OnClick", function() E.Select("look") end)
+    sample:SetScript("OnClick", function() E.Select(FriendlySample() and "friendly" or "look") end)
     sample:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
-        GameTooltip:AddLine("Background and border")
+        GameTooltip:AddLine(Label(FriendlySample() and "friendly" or "look"))
         GameTooltip:AddLine("Click to edit", 1, 1, 1)
         GameTooltip:Show()
     end)
@@ -464,7 +542,7 @@ local function BuildSample(parent)
         bar.sel = bar:CreateTexture(nil, "OVERLAY")
         bar.sel:SetPoint("TOPLEFT", -2, 2)
         bar.sel:SetPoint("BOTTOMRIGHT", 2, -2)
-        bar.sel:SetColorTexture(1, 0.82, 0, 0.35)
+        bar.sel:SetColorTexture(Accent(0.35))
     end
 end
 
@@ -532,11 +610,11 @@ local function RenderSample()
         sample.bars.health:SetMinMaxValues(0, 1)
         sample.bars.health:SetValue(info.health)
         sample.bars.health:SetStatusBarColor(r, g, b)
-        sample.bars.health.text:SetText(BarSampleText(h.text, info.health, info.player and 4120 or 198))
+        sample.bars.health.text:SetText(BarSampleText(h.text, info.health, info.healthMax or 198))
         sample.bars.power:SetMinMaxValues(0, 1)
         sample.bars.power:SetValue(info.power)
         sample.bars.power:SetStatusBarColor(info.powerColor[1], info.powerColor[2], info.powerColor[3])
-        sample.bars.power.text:SetText(BarSampleText(p.text, info.power, info.player and 3380 or 245))
+        sample.bars.power.text:SetText(BarSampleText(p.text, info.power, info.powerMax or 245))
         sample.bars.health.sel:SetShown(E.element == "health")
         sample.bars.power.sel:SetShown(E.element == "power")
     else
@@ -547,13 +625,8 @@ local function RenderSample()
         if kind == "item" and cfg.items and cfg.borderQuality then
             local q = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[TT.SAMPLE_ITEM.quality]
             if q then border = { r = q.r, g = q.g, b = q.b } end
-        elseif kind == "player" and cfg.borderClass then
-            local c = RAID_CLASS_COLORS and RAID_CLASS_COLORS[info.classToken]
-            if c then border = { r = c.r, g = c.g, b = c.b } end
-        end
-        if not border and kind ~= "item" and cfg.borderReaction then
-            local r, g, b = TT.NameColor(info, "reaction")
-            border = { r = r, g = g, b = b }
+        elseif kind ~= "item" then
+            border = TT.UnitBorder(info, cfg)
         end
     end
     TT.PlaceSkin(sample.skin, cfg.skin and cfg or GAME_LOOK, ext, border)
@@ -562,7 +635,8 @@ local function RenderSample()
     sample.outline:ClearAllPoints()
     sample.outline:SetPoint("TOPLEFT", sample, "TOPLEFT")
     sample.outline:SetPoint("BOTTOMRIGHT", sample, "BOTTOMRIGHT", 0, -ext)
-    sample.outline:SetShown(E.element == "look" or E.element == "font")
+    sample.outline:SetShown(E.element == "look" or E.element == "font"
+        or (E.element == "friendly" and kind == "friendly"))
 end
 
 ---------------------------------------------------------------------------
@@ -576,8 +650,14 @@ local function ListButton(parent, w)
     b.bg:SetAllPoints()
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    hl:SetColorTexture(1, 1, 1, 0.08)
-    b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    hl:SetColorTexture(1, 1, 1, 0.06)
+    b.bar = b:CreateTexture(nil, "ARTWORK")
+    b.bar:SetPoint("TOPLEFT")
+    b.bar:SetPoint("BOTTOMLEFT")
+    b.bar:SetWidth(2)
+    b.bar:SetColorTexture(Accent(1))
+    b.bar:Hide()
+    b.text = Th.Text(b, 13)
     b.text:SetJustifyH("LEFT")
     return b
 end
@@ -599,27 +679,26 @@ local LIST_W = 186
 local function BuildList(parent)
     local function plain(def)
         local b = ListButton(parent, LIST_W)
-        b.text:SetPoint("LEFT", 6, 0)
+        b.text:SetPoint("LEFT", 10, 0)
         b.text:SetText(def.label)
         b.key = def.key
         b:SetScript("OnClick", function() E.Select(def.key) end)
         listRows[#listRows + 1] = b
     end
     for _, def in ipairs(FIXED) do plain(def) end
-    local header = parent:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    header:SetText("Unit tooltip lines")
+    local header = Th.Text(parent, 12, Th.C.accent)
+    header:SetText("UNIT TOOLTIP LINES")
     listRows[#listRows + 1] = { header = header, key = "_header" }
     for _, def in ipairs(TT.LINES) do
         local b = ListButton(parent, LIST_W)
         b.key, b.isLine = def.key, true
-        b.check = CreateFrame("CheckButton", nil, b, "UICheckButtonTemplate")
-        b.check:SetSize(18, 18)
-        b.check:SetPoint("LEFT", 2, 0)
+        b.check = Th.Check(b, 13)
+        b.check:SetPoint("LEFT", 6, 0)
         b.check:SetScript("OnClick", function(self)
             Cfg().lines[def.key].enabled = self:GetChecked() and true or false
             Changed()
         end)
-        b.text:SetPoint("LEFT", 22, 0)
+        b.text:SetPoint("LEFT", 25, 0)
         b.text:SetText(def.label)
         b.up = Arrow(b, true, function() TT.MoveLine(def.key, -1); Changed() end)
         b.up:SetPoint("RIGHT", -18, 0)
@@ -650,7 +729,10 @@ local function LayoutList()
         end
         r:ClearAllPoints()
         r:SetPoint("TOPLEFT", panel.list, "TOPLEFT", 0, -y)
-        r.bg:SetColorTexture(1, 0.82, 0, r.key == E.element and 0.25 or 0)
+        local on = r.key == E.element
+        local c = Th.C.select
+        r.bg:SetColorTexture(c[1], c[2], c[3], on and 0.55 or 0)
+        r.bar:SetShown(on)
         y = y + 21
     end
     local nFixed = #FIXED
@@ -660,8 +742,8 @@ local function LayoutList()
         r.check:SetChecked(Cfg().lines[r.key].enabled and true or false)
         r.up:SetEnabled(pos[r.key] > 1)
         r.down:SetEnabled(pos[r.key] < #order)
-        r.text:SetTextColor(Cfg().lines[r.key].enabled and 1 or 0.5, Cfg().lines[r.key].enabled and 1 or 0.5,
-            Cfg().lines[r.key].enabled and 1 or 0.5)
+        local tc = Cfg().lines[r.key].enabled and Th.C.text or Th.C.off
+        r.text:SetTextColor(tc[1], tc[2], tc[3])
         place(r)
     end
     y = y + 6
@@ -731,88 +813,62 @@ end
 ---------------------------------------------------------------------------
 
 local function SmallButton(parent, width, text, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
-    b:SetText(text)
-    b:SetScript("OnClick", onClick)
-    return b
+    return Th.Button(parent, width, 22, text, onClick)
 end
 
 local function Build()
     if panel then return end
-    local ok, f = pcall(CreateFrame, "Frame", "NatesToolkitTooltipEditor", UIParent, "BackdropTemplate")
-    if not ok then f = CreateFrame("Frame", "NatesToolkitTooltipEditor", UIParent) end
+    local f = Th.Window("NatesToolkitTooltipEditor", 860, 620, "Tooltip Editor", HINT)
     panel = f
-    f:SetSize(860, 600)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
-    f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(200)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if f.SetBackdrop then
-        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-        f:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
-    else
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0.05, 0.05, 0.07, 0.96)
-    end
     tinsert(UISpecialFrames, "NatesToolkitTooltipEditor") -- Esc closes it
     f:SetScript("OnHide", function() E.Close() end)
+    panel.sub = f.sub
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff40c0ffNate's|r |cffffd200Toolkit|r  Tooltip Editor")
-    local sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    sub:SetPoint("TOPLEFT", 12, -30)
-    sub:SetText(HINT)
-    panel.sub = sub
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-
-    -- element list
+    -- element list, on a slightly lighter strip
     local list = CreateFrame("Frame", nil, f)
-    list:SetPoint("TOPLEFT", 12, -52)
+    list:SetPoint("TOPLEFT", 12, -64)
     list:SetSize(LIST_W, 480)
+    local strip = Th.Fill(list, Th.C.panel)
+    strip:ClearAllPoints()
+    strip:SetPoint("TOPLEFT", -2, 2)
+    strip:SetPoint("BOTTOMRIGHT", 2, -2)
     f.list = list
     BuildList(list)
 
     -- settings
-    local header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    header:SetPoint("TOPLEFT", 214, -54)
+    local header = Th.Text(f, 15, Th.C.accent)
+    header:SetPoint("TOPLEFT", 214, -66)
     f.header = header
     local right = CreateFrame("Frame", nil, f)
-    right:SetPoint("TOPLEFT", 214, -76)
+    right:SetPoint("TOPLEFT", 214, -90)
     right:SetSize(Controls().WIDTH, 460)
     f.right = right
 
     -- sample area
     local area = CreateFrame("Frame", nil, f)
-    area:SetPoint("TOPLEFT", 504, -52)
+    area:SetPoint("TOPLEFT", 504, -64)
     area:SetPoint("BOTTOMRIGHT", -12, 44)
-    local areaBg = area:CreateTexture(nil, "BACKGROUND")
-    areaBg:SetAllPoints()
-    areaBg:SetColorTexture(0.12, 0.13, 0.15, 0.9)
+    Th.Fill(area, Th.C.panel)
+    Th.Border(area, Th.C.border)
     f.area = area
     local x = 8
-    for _, s in ipairs({ { "player", "Player" }, { "mob", "Mob" }, { "item", "Item" } }) do
-        local b = SmallButton(area, 74, s[2], function() E.sample = s[1]; E.Refresh() end)
+    local tabs = { { "player", "Enemy player", 88 }, { "friendly", "Friendly player", 100 }, { "mob", "Mob", 60 },
+        { "item", "Item", 60 } }
+    for _, s in ipairs(tabs) do
+        local b = Th.Tab(area, s[3], 24, s[2], function() E.sample = s[1]; E.Refresh() end)
         b:SetPoint("TOPLEFT", x, -8)
         b.kind = s[1]
         sampleTabs[#sampleTabs + 1] = b
-        x = x + 78
+        x = x + s[3] + 4
     end
     local holder = CreateFrame("Frame", nil, area)
     holder:SetPoint("TOPLEFT", 0, -40)
     holder:SetPoint("BOTTOMRIGHT", 0, 30)
     BuildSample(holder)
     sample:SetPoint("TOP", holder, "TOP", 16, -20)
-    local hint = area:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local hint = Th.Text(area, 12, Th.C.muted)
     hint:SetPoint("BOTTOMLEFT", 8, 8)
     hint:SetPoint("BOTTOMRIGHT", -8, 8)
     hint:SetJustifyH("LEFT")
@@ -842,11 +898,7 @@ function E.Refresh()
     local other = TT.GivingWayTo()
     panel.sub:SetText(other and ("|cffffd200" .. other .. " is loaded and styles your tooltips:|r this is how they look " ..
         "once it's off (or untick \"Give way\" in General).") or HINT)
-    for _, b in ipairs(sampleTabs) do
-        local fs = b:GetFontString()
-        if b.kind == E.sample then b:LockHighlight(); if fs then fs:SetTextColor(1, 0.82, 0) end
-        else b:UnlockHighlight(); if fs then fs:SetTextColor(1, 1, 1) end end
-    end
+    for _, b in ipairs(sampleTabs) do b:SetSelected(b.kind == E.sample) end
     LayoutList()
     E.RefreshControls()
     local ok, err = pcall(RenderSample)
@@ -857,6 +909,7 @@ function E.Select(key)
     E.element = key
     -- show a sample where the part can be seen
     if (key == "items") and E.sample ~= "item" then E.sample = "item"
+    elseif key == "friendly" then E.sample = "friendly"
     elseif (key == "sipcheck" or key == "npcId") and E.sample ~= "mob" then E.sample = "mob"
     elseif (key == "targetedBy" or key == "guild") and E.sample == "item" then E.sample = "player"
     elseif (TT.LINE_DEF[key] or key == "health" or key == "power") and E.sample == "item" then E.sample = "mob" end

@@ -6,6 +6,20 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Changed
+- **A modern look throughout.** The options and the unit frame, tooltip and nameplate editors are rebuilt in one
+  style: dark flat panels with thin borders, a title bar, one blue accent, flat buttons and tabs, square check boxes
+  and thin sliders, in a clean narrow font.
+- Unit frames, tooltips, alerts, buff reminders and totem timers get the same look: flat bars, a dark background and
+  thin black borders. Alert icons get a thin frame and a pulsing blue border instead of the golden proc ring.
+  Everyone is switched over once; **Look** on the General tab switches back to **Classic** (Blizzard-style bars, the
+  golden ring and round portraits). Switching keeps your sizes and positions.
+
+### Added
+- Tooltips: friendly players (party members and your own faction) are set up on their own, under *Friendly players*
+  in the tooltip editor: which lines they get (reaction and targeted by are off for them), their name colour, the
+  guild rank and a class-coloured border. The editor has a new *Friendly player* sample, and the player sample is
+  now an *Enemy player*.
 ## [2.6.1] - 2026-12-09
 
 ### Added

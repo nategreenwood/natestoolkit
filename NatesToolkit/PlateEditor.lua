@@ -240,7 +240,8 @@ local function Outline(parent)
     o.e = {}
     for i = 1, 4 do
         local tex = o:CreateTexture(nil, "OVERLAY", nil, 7)
-        tex:SetColorTexture(1, 0.82, 0, 0.9)
+        local a = ns.Theme.C.accent
+        tex:SetColorTexture(a[1], a[2], a[3], 1)
         o.e[i] = tex
     end
     o.e[1]:SetPoint("TOPLEFT"); o.e[1]:SetPoint("TOPRIGHT"); o.e[1]:SetHeight(1)
@@ -321,7 +322,7 @@ local function BuildSample(parent, def, index)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(260, 80)
     holder:SetScale(SAMPLE_SCALE)
-    local label = parent:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local label = ns.Theme.Text(parent, 12, ns.Theme.C.muted)
     local plate = PS.New(holder)
     plate:SetPoint("CENTER", holder, "CENTER", 0, 2)
     local sample = { holder = holder, plate = plate, label = label, def = def, index = index }
@@ -400,68 +401,34 @@ end
 -- Panel
 ---------------------------------------------------------------------------
 
+local Th = ns.Theme
+
 local function SmallButton(parent, width, text, onClick)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(width, 22)
-    b:SetText(text)
-    b:SetScript("OnClick", onClick)
-    return b
+    return Th.Button(parent, width, 22, text, onClick)
 end
 
 local HINT = "Click a part of a sample plate to edit it. Drag the name, level or health text to move it."
 
 local function Build()
     if panel then return end
-    local ok, f = pcall(CreateFrame, "Frame", "NatesToolkitPlateEditor", UIParent, "BackdropTemplate")
-    if not ok then f = CreateFrame("Frame", "NatesToolkitPlateEditor", UIParent) end
+    local f = Th.Window("NatesToolkitPlateEditor", 980, 580, "Nameplate Editor", "")
     panel = f
-    f:SetSize(980, 560)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
-    f:SetFrameStrata("DIALOG")
     f:SetFrameLevel(200)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    if f.SetBackdrop then
-        f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
-        f:SetBackdropColor(0.05, 0.05, 0.07, 0.96)
-        f:SetBackdropBorderColor(0.35, 0.35, 0.4, 1)
-    else
-        local bg = f:CreateTexture(nil, "BACKGROUND")
-        bg:SetAllPoints()
-        bg:SetColorTexture(0.05, 0.05, 0.07, 0.96)
-    end
     tinsert(UISpecialFrames, "NatesToolkitPlateEditor") -- Esc closes it
     f:SetScript("OnHide", function() E.Close() end)
+    f.sub:SetPoint("RIGHT", -40, 0)
+    panel.sub = f.sub
 
-    local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 12, -10)
-    title:SetText("|cff40c0ffNate's|r |cffffd200Toolkit|r  Nameplate Editor")
-    local sub = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    sub:SetPoint("TOPLEFT", 12, -30)
-    sub:SetPoint("RIGHT", -40, 0)
-    sub:SetJustifyH("LEFT")
-    panel.sub = sub
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", 2, 2)
-
-    -- element list
-    local y = -52
+    -- element list, on a slightly lighter strip
+    local strip = f:CreateTexture(nil, "BACKGROUND", nil, -6)
+    strip:SetPoint("TOPLEFT", 10, -62)
+    strip:SetSize(180, #ELEMENTS * 24 + 4)
+    strip:SetColorTexture(Th.C.panel[1], Th.C.panel[2], Th.C.panel[3], 1)
+    local y = -64
     for _, el in ipairs(ELEMENTS) do
-        local b = CreateFrame("Button", nil, f)
-        b:SetSize(176, 22)
+        local b = Th.ListButton(f, 176, 22, el.label)
         b:SetPoint("TOPLEFT", 12, y)
-        b.bg = b:CreateTexture(nil, "BACKGROUND")
-        b.bg:SetAllPoints()
-        b.bg:SetColorTexture(1, 1, 1, 0.06)
-        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        b.text:SetPoint("LEFT", 8, 0)
-        b.text:SetText(el.label)
-        b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
-        b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.08)
         b:SetScript("OnClick", function() E.Select(el.key) end)
         b.key = el.key
         listButtons[#listButtons + 1] = b
@@ -469,18 +436,19 @@ local function Build()
     end
 
     -- settings
-    local header = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    header:SetPoint("TOPLEFT", 204, -54)
+    local header = Th.Text(f, 15, Th.C.accent)
+    header:SetPoint("TOPLEFT", 204, -66)
     f.header = header
     local right = CreateFrame("Frame", nil, f)
-    right:SetPoint("TOPLEFT", 204, -76)
+    right:SetPoint("TOPLEFT", 204, -90)
     right:SetSize(Controls().WIDTH, 440)
     f.right = right
 
     -- samples
     local area = CreateFrame("Frame", nil, f)
-    area:SetPoint("TOPLEFT", 492, -52)
+    area:SetPoint("TOPLEFT", 492, -62)
     area:SetPoint("BOTTOMRIGHT", -12, 44)
+    Th.Border(area, Th.C.border)
     local areaBg = area:CreateTexture(nil, "BACKGROUND")
     areaBg:SetAllPoints()
     areaBg:SetColorTexture(0.22, 0.15, 0.1, 0.9) -- a dusty ground, roughly what plates are seen against
@@ -492,7 +460,7 @@ local function Build()
         sample.label:SetPoint("TOPLEFT", area, "TOPLEFT", 10, -((i - 1) * slot + 8))
         samples[i] = sample
     end
-    local hint = area:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    local hint = Th.Text(area, 12, Th.C.muted)
     hint:SetPoint("BOTTOMLEFT", 8, 8)
     hint:SetPoint("BOTTOMRIGHT", -8, 8)
     hint:SetJustifyH("LEFT")
@@ -533,13 +501,7 @@ function E.Refresh()
     else
         panel.sub:SetText(HINT)
     end
-    for _, b in ipairs(listButtons) do
-        if b.key == E.element then
-            b.bg:SetColorTexture(1, 0.82, 0, 0.2); b.text:SetTextColor(1, 0.82, 0)
-        else
-            b.bg:SetColorTexture(1, 1, 1, 0.06); b.text:SetTextColor(1, 1, 1)
-        end
-    end
+    for _, b in ipairs(listButtons) do b:SetSelected(b.key == E.element) end
     E.RefreshControls()
     E.RenderSamples()
 end

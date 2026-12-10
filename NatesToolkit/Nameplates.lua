@@ -893,7 +893,7 @@ function NP.UpdateTotems()
         local ok, have, name, start, duration, icon = pcall(GetTotemInfo, slot)
         f:SetSize(size, size)
         f.slot = slot
-        f.time:SetFont(GameFontNormal:GetFont(), math.max(9, math.floor(size * 0.4)), "OUTLINE")
+        f.time:SetFont(ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont(), math.max(9, math.floor(size * 0.4)), "OUTLINE")
         f.time:SetShown(s.timer ~= false)
         -- The client keeps reporting a slot as "have totem" after the totem expires or is destroyed,
         -- with no name, icon or duration, so check those too (like Blizzard's own totem frame does).

@@ -5,6 +5,8 @@
 --   * Unit tooltips are rewritten as a list of lines you order and switch on and off in the editor: name (title,
 --     raid icon, AFK / dead), guild or NPC title, level / race / class, reaction, their target, who in your group
 --     targets them, SipCheck's mana advice (with the SipCheck addon), quest and other addons' lines, NPC ID.
+--   * Friendly players (party members, your own faction: players you can't attack) set up on their own: which
+--     lines they get, their name colour, guild rank and border.
 --   * Health and power bars under unit tooltips.
 --   * Item level, item ID and icon on item tooltips; spell IDs on spell and aura tooltips.
 --   * Hide tooltips in combat (hold Shift to see them anyway).
@@ -55,8 +57,8 @@ TT.DEFAULTS = {
     fixed = { x = -90, y = 130 }, -- the tooltip's bottom-right corner, from the screen's bottom-right
     -- look
     scale = 1, font = "default", fontSize = 12, outline = "",
-    bg = { r = 0.05, g = 0.05, b = 0.07, a = 0.92 },
-    border = { r = 0.32, g = 0.32, b = 0.36, a = 1 },
+    bg = { r = 0.06, g = 0.06, b = 0.07, a = 0.94 },  -- the modern look (Theme.lua); classic is a little lighter
+    border = { r = 0, g = 0, b = 0, a = 1 },
     borderSize = 1,
     borderClass = true, borderReaction = false, borderQuality = true,
     gradient = true,
@@ -75,6 +77,15 @@ TT.DEFAULTS = {
         sipcheck = { enabled = true, format = "Mana: ~{cost} ({source})", words = true },
         extra = { enabled = true },
         npcId = { enabled = false },
+    },
+    -- friendly players (players you can't attack): their own lines, name colour, guild rank and border.
+    -- lines: on or off for them, in place of the line's own tick (order and the lines' other settings are shared).
+    -- border: "class", "reaction" or "default" (the border colour under Background and border).
+    friendly = {
+        enabled = true,
+        lines = { name = true, guild = true, level = true, reaction = false, target = true, targetedBy = false,
+            extra = true },
+        nameColor = "class", rank = true, border = "class",
     },
     health = { enabled = true, height = 10, color = "class", text = "both", texture = "flat" },
     power = { enabled = true, height = 4, manaOnly = false, text = "none", texture = "flat" },
@@ -152,6 +163,21 @@ function TT.Init()
         cfg.skin, cfg.anchor, cfg.layout, cfg.bars, cfg.items = true, true, true, true, true
     end
     cfg.firstRun, cfg.v = nil, 2
+    -- saved before friendly players had their own setup: start it from the lines and colours already chosen
+    -- (less reaction and targeted by, which say little about a friend)
+    if type(cfg.friendly) ~= "table" and type(cfg.lines) == "table" then
+        local f = { lines = {} }
+        for key, on in pairs(TT.DEFAULTS.friendly.lines) do
+            local s = cfg.lines[key]
+            if on and type(s) == "table" and type(s.enabled) == "boolean" then f.lines[key] = s.enabled end
+        end
+        local name = cfg.lines.name
+        if type(name) == "table" and (name.color == "class" or name.color == "reaction" or name.color == "white") then
+            f.nameColor = name.color
+        end
+        if cfg.borderClass == false then f.border = cfg.borderReaction and "reaction" or "default" end
+        cfg.friendly = f
+    end
     Deep(TT.DEFAULTS, cfg)
     TT.FixOrder(cfg)
 end
@@ -262,6 +288,35 @@ local function NameColor(i, mode)
 end
 TT.NameColor = NameColor
 
+-- The friendly player settings when they apply to this unit (a friendly player, with the setup switched on), or nil.
+local function FriendlyCfg(cfg, i)
+    local f = cfg.friendly
+    if type(i) == "table" and i.friendly and type(f) == "table" and f.enabled then return f end
+    return nil
+end
+TT.FriendlyCfg = FriendlyCfg
+
+-- The border colour for a unit tooltip ({ r, g, b }), or nil for the border under Background and border.
+function TT.UnitBorder(i, cfg)
+    local mode
+    local f = FriendlyCfg(cfg, i)
+    if f then
+        mode = f.border
+    elseif cfg.borderClass and i.player and ClassColor(i.classToken) then
+        mode = "class"
+    elseif cfg.borderReaction then
+        mode = "reaction"
+    end
+    if mode == "class" then
+        local r, g, b = ClassColor(i.classToken)
+        if r then return { r = r, g = g, b = b } end
+    elseif mode == "reaction" then
+        local r, g, b = NameColor(i, "reaction")
+        return { r = r, g = g, b = b }
+    end
+    return nil
+end
+
 ---------------------------------------------------------------------------
 -- What can be read about a unit. Any field may be a secret value (WoW Forever): those only ever go to
 -- string.format and SetText. Plain fields (numbers, tokens, flags) are tested only after C.IsSecret.
@@ -308,11 +363,22 @@ function TT.SipAdvice(unit)
     return nil
 end
 
-local function On(cfg, key) return cfg.lines[key] and cfg.lines[key].enabled end
+-- Whether a line shows for this unit: a friendly player's own tick when there is one, else the line's.
+local function On(cfg, key, i)
+    local f = FriendlyCfg(cfg, i)
+    if f and type(f.lines) == "table" and type(f.lines[key]) == "boolean" then return f.lines[key] end
+    return cfg.lines[key] and cfg.lines[key].enabled
+end
+TT.LineOn = On
 
 function TT.GatherUnit(unit, cfg)
     local i = { unit = unit }
     i.player = C.Ask(UnitIsPlayer, unit) == true
+    -- a friendly player: one you can't attack (party members, your own faction). Unknown counts as not friendly,
+    -- so the tooltip falls back to the settings for everyone. The other faction's players can't be attacked while
+    -- neither of you is flagged for PvP, so "can't attack" alone isn't enough: they must also be friendly.
+    i.friendly = i.player and C.Ask(UnitCanAttack, "player", unit) == false
+        and C.Ask(UnitIsFriend, "player", unit) ~= false
     local ok, name = Call(UnitName, unit)
     i.name = ok and name or nil
     if i.player then
@@ -353,7 +419,7 @@ function TT.GatherUnit(unit, cfg)
     icon = okI and Plain(icon)
     i.raidIcon = type(icon) == "number" and icon or nil
 
-    if On(cfg, "target") and type(unit) == "string" then
+    if On(cfg, "target", i) and type(unit) == "string" then
         local tu = unit .. "target"
         if C.Ask(UnitExists, tu) == true then
             local t = {}
@@ -371,7 +437,7 @@ function TT.GatherUnit(unit, cfg)
             if t.you or type(t.name) ~= "nil" then i.target = t end
         end
     end
-    if On(cfg, "targetedBy") then
+    if On(cfg, "targetedBy", i) then
         local by = {}
         for _, gu in ipairs(GroupUnits()) do
             if C.Ask(UnitIsUnit, gu .. "target", unit) == true then
@@ -385,7 +451,7 @@ function TT.GatherUnit(unit, cfg)
         end
         if #by > 0 then i.targetedBy = by end
     end
-    if On(cfg, "sipcheck") and not i.player then i.sip = TT.SipAdvice(unit) end
+    if On(cfg, "sipcheck", i) and not i.player then i.sip = TT.SipAdvice(unit) end
     return i
 end
 
@@ -435,7 +501,8 @@ local function SipLine(a)
     return line
 end
 
-local function NameLine(i, s)
+-- color: the colour mode ("class", "reaction", "white"); a friendly player's own, or the line's.
+local function NameLine(i, s, color)
     local text = i.name
     if i.player and s.title and type(i.fullName) ~= "nil" then text = i.fullName end
     if type(text) == "nil" then text = "" end
@@ -446,7 +513,7 @@ local function NameLine(i, s)
         local tag = (i.offline and "Offline") or (i.dead and "Dead") or (i.afk and "AFK") or (i.dnd and "DND") or nil
         if tag then text = string.format("%s |cff999999<%s>|r", text, tag) end
     end
-    return Line("name", text, NameColor(i, s.color))
+    return Line("name", text, NameColor(i, color or s.color))
 end
 
 local function LevelLine(i, s)
@@ -497,15 +564,18 @@ end
 -- The lines for one key (none, one, or several for "extra").
 local function LinesFor(key, i, cfg, extras, out)
     local s = cfg.lines[key]
-    if not (s and s.enabled) then return end
+    if not (s and On(cfg, key, i)) then return end
     local def = LINE_DEF[key]
     if (i.player and not def.players) or (not i.player and not def.npcs) then return end
+    local f = FriendlyCfg(cfg, i)
     if key == "name" then
-        out[#out + 1] = NameLine(i, s)
+        out[#out + 1] = NameLine(i, s, f and f.nameColor)
     elseif key == "guild" then
         if i.player and type(i.guild) ~= "nil" then
             local text
-            if s.rank and type(i.rank) ~= "nil" then text = string.format("<%s> %s", i.guild, i.rank)
+            local rank = s.rank
+            if f then rank = f.rank end
+            if rank and type(i.rank) ~= "nil" then text = string.format("<%s> %s", i.guild, i.rank)
             else text = string.format("<%s>", i.guild) end
             out[#out + 1] = Line("guild", text, s.color.r, s.color.g, s.color.b)
         elseif not i.player and type(i.npcTitle) ~= "nil" then
@@ -556,23 +626,34 @@ function TT.ItemLines(info, cfg, hasLevelLine)
 end
 
 ---------------------------------------------------------------------------
--- Samples for the editor: a player, a mob and an item, built by the same functions as real tooltips.
+-- Samples for the editor: an enemy player, a friendly player, a mob and an item, built by the same functions as
+-- real tooltips. healthMax / powerMax: the numbers the sample bars show.
 ---------------------------------------------------------------------------
 
 TT.SAMPLES = {
+    -- an enemy player (the "player" kind: hostile, can be attacked)
     player = {
-        player = true, name = "Aldric", fullName = "Sergeant Aldric Stormvale", guild = "Dawnwatch", rank = "Officer",
-        race = "Human", className = "Paladin", classToken = "PALADIN", level = 60, reaction = 5, raidIcon = 1,
-        target = { name = "Kobold Geomancer", reaction = 2 },
+        player = true, name = "Vorgash", fullName = "Stone Guard Vorgash Grimtusk", guild = "Bloodfang Raiders",
+        rank = "Raider", race = "Orc", className = "Warrior", classToken = "WARRIOR", level = 60, reaction = 2,
+        raidIcon = 8,
+        target = { you = true },
         targetedBy = { { name = "Mira", classToken = "MAGE" }, { name = "Torvald", classToken = "WARRIOR" } },
-        health = 0.85, power = 0.6, powerColor = { 0, 0.55, 1 },
+        health = 0.85, healthMax = 4890, power = 0.35, powerMax = 100, powerColor = { 1, 0, 0 },
+    },
+    -- a friendly player: a party member healing your group's warrior
+    friendly = {
+        player = true, friendly = true, name = "Elowen", fullName = "Corporal Elowen Brightleaf", guild = "Hearthguard",
+        rank = "Veteran", race = "Night Elf", className = "Druid", classToken = "DRUID", level = 58, reaction = 5,
+        target = { name = "Torvald", player = true, classToken = "WARRIOR", reaction = 5 },
+        targetedBy = { { name = "Mira", classToken = "MAGE" } },
+        health = 0.92, healthMax = 3270, power = 0.75, powerMax = 4410, powerColor = { 0, 0.55, 1 },
     },
     mob = {
         name = "Kobold Geomancer", level = 10, ctype = "Humanoid", reaction = 2, npcId = 476, npcTitle = nil,
         className = "Mage", classToken = "MAGE",
         target = { you = true },
         sip = { kind = "CHECK", estimate = 300, kills = 3, text = "~300 mana (3 kills)", sample = true },
-        health = 0.7, power = 1, powerColor = { 0, 0.55, 1 },
+        health = 0.7, healthMax = 198, power = 1, powerMax = 245, powerColor = { 0, 0.55, 1 },
     },
 }
 TT.SAMPLE_EXTRAS = {
@@ -590,7 +671,7 @@ TT.SAMPLE_ITEM = {
     },
 }
 
--- Lines for an editor sample: "player", "mob" or "item".
+-- Lines for an editor sample: "player" (an enemy player), "friendly", "mob" or "item".
 function TT.SampleLines(kind)
     local cfg = Cfg()
     if kind == "item" then
@@ -610,7 +691,8 @@ function TT.SampleLines(kind)
         -- the game's own lines, then ours
         local out = {
             Line("game", i.name, ReactionColor(i.reaction)),
-            Line("game", i.player and "Level 60 Human Paladin (Player)" or "Level 10 Humanoid", 1, 1, 1),
+            Line("game", i.player and string.format("Level %d %s %s (Player)", i.level, i.race, i.className)
+                or string.format("Level %d %s", i.level, i.ctype or ""), 1, 1, 1),
         }
         for _, l in ipairs(TT.SAMPLE_EXTRAS[kind] or {}) do out[#out + 1] = Line("game", l.left, l.lr, l.lg, l.lb) end
         for _, l in ipairs(TT.BuildUnitLines(i, cfg, nil, "added")) do out[#out + 1] = l end
@@ -1131,16 +1213,8 @@ local function OnUnit(tip, data)
         lines = TT.BuildUnitLines(info, cfg, nil, "added")
         first = AppendLines(tip, lines)
     end
-    -- border by class or reaction
-    st.border = nil
-    if cfg.borderClass and info.player then
-        local r, g, b = ClassColor(info.classToken)
-        if r then st.border = { r = r, g = g, b = b } end
-    end
-    if not st.border and cfg.borderReaction then
-        local r, g, b = NameColor(info, "reaction")
-        st.border = { r = r, g = g, b = b }
-    end
+    -- border by class or reaction (a friendly player's own choice when set up)
+    st.border = TT.UnitBorder(info, cfg)
     -- bars
     st.ext = 0
     if Part("bars") then

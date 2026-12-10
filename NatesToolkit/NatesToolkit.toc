@@ -14,6 +14,7 @@
 Compat.lua
 Data.lua
 Core.lua
+Theme.lua
 Sword.lua
 Visuals.lua
 Glow.lua

@@ -129,6 +129,20 @@ function V.Decorate(host, alert, iconTexture, template)
     deco.ants = ants
     deco:SetScript("OnUpdate", AntsOnUpdate)
 
+    -- the modern look: a thin black frame around the icon and a pulsing accent border outside it
+    local Th = ns.Theme
+    deco.frameEdges = Th.Border(deco, Th.C.border, 1, "OVERLAY", 0)
+    deco.glowHost = CreateFrame("Frame", nil, deco)
+    deco.glowHost:SetAllPoints(deco)
+    deco.glowEdges = Th.Border(deco.glowHost, Th.C.accent, 2, "OVERLAY", 3)
+    TryAnimate(function()
+        local ag = deco.glowHost:CreateAnimationGroup()
+        ag:SetLooping("BOUNCE")
+        local a = ag:CreateAnimation("Alpha")
+        a:SetFromAlpha(1); a:SetToAlpha(0.35); a:SetDuration(0.6); a:SetSmoothing("IN_OUT")
+        deco.glowPulse = ag
+    end)
+
     local label = deco:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     label:SetPoint("TOP", host, "BOTTOM", 0, -3)
     label:SetText(alert.name)
@@ -184,15 +198,24 @@ function V.StyleDeco(deco)
     local size = deco.sizeOverride or g.size
     local alert = deco.alert
 
+    -- classic: the golden proc ring and marching ants; modern: a thin frame and a pulsing accent border
+    local modern = ns.Theme.Modern()
+    local classicRing = g.ring and not modern
     deco.ring:SetSize(size * 1.45, size * 1.45)
     deco.ants:SetSize(size * 1.27, size * 1.27)
-    deco.ring:SetShown(g.ring)
-    deco.ants:SetShown(g.ring)
+    deco.ring:SetShown(classicRing)
+    deco.ants:SetShown(classicRing)
     if deco.ringPulse then
-        if g.ring then deco.ringPulse:Play() else deco.ringPulse:Stop() end
+        if classicRing then deco.ringPulse:Play() else deco.ringPulse:Stop() end
     end
+    ns.Theme.ShowEdges(deco.frameEdges, modern)
+    deco.glowHost:SetShown(modern and g.ring)
+    if deco.glowPulse then
+        if modern and g.ring then deco.glowPulse:Play() else deco.glowPulse:Stop() end
+    end
+    if modern and deco.icon then pcall(deco.icon.SetTexCoord, deco.icon, 0.08, 0.92, 0.08, 0.92) end
 
-    local font = GameFontNormal:GetFont()
+    local font = modern and ns.Theme.FONT or GameFontNormal:GetFont()
     deco.label:SetFont(font, math.max(9, math.floor(size * 0.2)), "OUTLINE")
     deco.label:SetWidth(size + g.spacing - 2)
     deco.label:SetShown(g.showName)
@@ -226,7 +249,9 @@ function V.OnAppear(deco)
     SetDecoVisible(deco, 1)
     if g.pop and deco.pop then pcall(deco.pop.Play, deco.pop) end
     if not testing and not deco.silent then ns.PlayAlertSound(deco.alert) end
-    if deco.ringPulse and g.ring then deco.ringPulse:Play() end
+    if ns.Theme.Modern() then
+        if deco.glowPulse and g.ring then deco.glowPulse:Play() end
+    elseif deco.ringPulse and g.ring then deco.ringPulse:Play() end
 
     deco.token = (deco.token or 0) + 1
     if g.duration and g.duration > 0 and deco.alert.kind ~= "execute" and not testing then

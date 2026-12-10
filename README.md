@@ -60,9 +60,9 @@ Or extract `dist\NatesToolkit-<version>.zip` into `World of Warcraft\_forever_\I
 
 ## Options
 
-Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the addon-compartment button by the minimap. Each setting lives on one tab, and an option that only matters while another is on is greyed out while that one is off.
+Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the addon-compartment button by the minimap. The options and the three editors share one modern look: dark flat panels, thin borders and one blue accent. Each setting lives on one tab, and an option that only matters while another is on is greyed out while that one is off.
 
-- **General:** one **Lock positions** switch and one **Reset positions** button for everything you can drag (alerts, overlay art, buff reminders, totem bar, attack indicator); how alerts look (names, timers, proc ring, pop-in, combat-only, grow direction, icon size, spacing, time on screen, opacity); the alert sound and sound choice; overlay art and its size and opacity; button glow for alerts and the glow style; the execute threshold; preview and restore defaults.
+- **General:** the **look** (Modern: flat bars and thin black borders; Classic: Blizzard-style bars, the golden proc ring and round portraits) for unit frames, tooltips, alerts and totems; one **Lock positions** switch and one **Reset positions** button for everything you can drag (alerts, overlay art, buff reminders, totem bar, attack indicator); how alerts look (names, timers, highlight around the icon, pop-in, combat-only, grow direction, icon size, spacing, time on screen, opacity); the alert sound and sound choice; overlay art and its size and opacity; button glow for alerts and the glow style; the execute threshold; preview and restore defaults.
 - **Alerts:** each class's list. Tick alerts and reminders on or off, and turn off sound, glow or art for a single one (greyed out while that part is off for all of them). Here you can also add your own proc, reactive or reminder alerts and list your current buffs with their IDs.
 - **Buff Reminders:** turn the row on or off, whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, the expiry warning, hiding while resting or mounted, when to show it (always, in combat, out of combat), grow direction, icon size and spacing, and what to do in combat with a buff the game won't let it track.
 - **Unit Frames:** turn the frames on, hide Blizzard's, open the editor, quick styles.
@@ -97,6 +97,7 @@ NatesToolkit/
   Compat.lua    safe wrappers for hidden values and client differences
   Data.lua      default alerts per class, sounds
   Core.lua      settings, alert lists, events, slash commands
+  Theme.lua     the modern look: colours, flat buttons, check boxes, sliders, windows; Modern / Classic switch
   Sword.lua     sword styles for the Attack Indicator
   Visuals.lua   anchors, alert look (ring, ants, label, overlay art, animations)
   Glow.lua      action-button glows
@@ -106,6 +107,8 @@ NatesToolkit/
   Attack.lua    auto-attack sword
   UnitFrames.lua, UFEditor.lua    unit frames and their editor
   Tooltips.lua, TooltipEditor.lua tooltips and their editor
+  Nameplates.lua, PlateStyle.lua, PlateEditor.lua  nameplates, their look and its editor
+  TargetInfo.lua DoT marker, kill skull and range mark
   Options.lua   options window
 build.ps1       creates dist\NatesToolkit-<version>.zip
 install.ps1     copies the addon into WoW
@@ -144,8 +147,8 @@ The frames work in combat even though WoW Forever hides health and power from ad
 
 ## Tooltips
 
-Type `/ntk tips` (or **Open the tooltip editor** on the Tooltips tab). The editor shows a sample tooltip for a
-player, a mob or an item, drawn by the same code as the real ones, and redraws it as you change things:
+Type `/ntk tips` (or **Open the tooltip editor** on the Tooltips tab). The editor shows a sample tooltip for an
+enemy player, a friendly player, a mob or an item, drawn by the same code as the real ones, and redraws it as you change things:
 
 - **Click** a line, the background or border, or a bar of the sample to edit it.
 - **Drag** a line up or down to move it, or use the arrows in the list on the left; tick a line in the list to
@@ -164,6 +167,7 @@ player, a mob or an item, drawn by the same code as the real ones, and redraws i
 | Reaction, their target, targeted by | Hostile / Friendly in colour; who they target (a red YOU for you); who in your group targets them |
 | SipCheck mana | "Mana: ~420 (8 kills)" on hostile mobs out of combat, with Drink or OK decided by the game against your hidden mana. Needs SipCheck; with SipCheck 2.3.0 and older it only shows on your target. The text is yours to set: `{cost}`, `{source}`, `{need}`, `{max}`, `{percent}` and `{name}` are filled in, and the Drink / OK word can be turned off |
 | Quests and other addons | The game's quest lines, a pet's owner, and lines other addons add, where you put them |
+| Friendly players | For players you can't attack: which lines show, name colour, guild rank, border in class or reaction colours |
 | NPC ID | The mob's ID (out of combat on WoW Forever) |
 | Health and power bars | Height, colour, text (%, value or both), texture; power only for mana users |
 | Item and spell tooltips | Item level (gear), item ID, icon beside the tooltip, quality border, spell IDs |
