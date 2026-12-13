@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-13
+
 ### Added
 - Nameplates: friendly players (your group and your own faction) get their own plate, set up under *Friendly
   players* in the nameplate editor: a centred name in class, friendly or white colour, their title and <guild>, and
