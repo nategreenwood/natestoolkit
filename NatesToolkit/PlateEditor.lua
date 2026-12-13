@@ -44,6 +44,7 @@ local ELEMENTS = {
     { key = "cast",    label = "Cast bar" },
     { key = "raid",    label = "Raid target icon" },
     { key = "friendly", label = "Friendly NPCs" },
+    { key = "friendlyPlayer", label = "Friendly players" },
     { key = "font",    label = "Font" },
 }
 
@@ -136,6 +137,8 @@ local function Schema(key)
             add(K.Choice(p, "Place", get(n, "align"), set(n, "align"), { { "LEFT", "Left" }, { "CENTER", "Centre" } }))
             add(K.Choice(p, "Colour", get(n, "color"), set(n, "color"),
                 { { "white", "White" }, { "reaction", "Reaction" }, { "class", "Class" } }))
+            add(K.Choice(p, "Players' names", get(n, "names"), set(n, "names"),
+                { { "first", "First name" }, { "both", "First and surname" } }))
             add(K.Slider(p, "Move left / right", get(n, "x"), set(n, "x"), -60, 60, 1, Px))
             add(K.Slider(p, "Move up / down", get(n, "y"), set(n, "y"), -30, 30, 1, Px))
             add(NoteControl(p, "Long names end in \"...\" at the bar's width. Drag the name in a sample to move it."))
@@ -183,6 +186,30 @@ local function Schema(key)
             add(K.Slider(p, "Bar height", get(f, "barHeight"), set(f, "barHeight"), 2, 12, 1, Px))
             add(NoteControl(p, "The game may also write NPC names over their heads (Interface options, Names); " ..
                 "that text isn't a nameplate and isn't changed here."))
+        elseif key == "friendlyPlayer" then
+            local f = t("friendlyPlayer")
+            local n = t("name")
+            local function hasBar() return Cfg().friendlyPlayer.bar ~= "never" end
+            add(K.Check(p, "Own plates for friendly players", get(f, "enabled"), set(f, "enabled")))
+            add(NoteControl(p, "Players you can't attack: your group and your own faction. Their name is centred, " ..
+                "with their title and <guild>. Off: they get the same plate as everyone else."))
+            add(K.Choice(p, "Names", get(n, "names"), set(n, "names"),
+                { { "first", "First name" }, { "both", "First and surname" } }))
+            add(K.Slider(p, "Name size", get(f, "size"), set(f, "size"), 6, 20, 1))
+            add(K.Choice(p, "Name colour", get(f, "nameColor"), set(f, "nameColor"),
+                { { "white", "White" }, { "reaction", "Friendly" }, { "class", "Class" } }))
+            add(K.Check(p, "Show their title", get(f, "title"), set(f, "title")))
+            add(K.Check(p, "Show their <guild>", get(f, "guild"), set(f, "guild")))
+            add(K.Slider(p, "Title and guild size", get(f, "infoSize"), set(f, "infoSize"), 6, 16, 1))
+            add(K.Choice(p, "Health bar", get(f, "bar"), set(f, "bar"),
+                { { "never", "Never" }, { "target", "Your target" }, { "always", "Always" } }))
+            add(K.Choice(p, "Title and guild", get(f, "info"), set(f, "info"),
+                { { "above", "Above the bar" }, { "below", "Under the bar" } }), hasBar)
+            add(K.Choice(p, "Bar colour", get(f, "barColor"), set(f, "barColor"),
+                { { "reaction", "Friendly" }, { "class", "Class" } }), hasBar)
+            add(K.Slider(p, "Bar width", get(f, "width"), set(f, "width"), 40, 200, 1, Px), hasBar)
+            add(K.Slider(p, "Bar height", get(f, "barHeight"), set(f, "barHeight"), 2, 20, 1, Px), hasBar)
+            add(K.Check(p, "Level and health text on the bar", get(f, "texts"), set(f, "texts")), hasBar)
         elseif key == "font" then
             add(K.Choice(p, "Font", get(cfg, "font"), set(cfg, "font"),
                 { { "default", "Default" }, { "friz", "Friz" }, { "arial", "Arial" }, { "morpheus", "Morpheus" } }))
@@ -233,6 +260,9 @@ local SAMPLES = {
         reaction = "friendly", friendlyNpc = true } },
     { label = "Friendly NPC, your target", data = { name = "Innkeeper Abegwa", title = "Innkeeper", level = 30,
         pct = 100, max = 1600, reaction = "friendly", friendlyNpc = true, target = true } },
+    { label = "Friendly player", data = { name = "Tamsin", surname = "Ashdown", title = "Sergeant",
+        guild = "Lantern Keepers", class = "PRIEST", level = 26, pct = 100, max = 1400, reaction = "friendly",
+        friendlyPlayer = true } },
 }
 
 local function Outline(parent)
@@ -261,12 +291,16 @@ end
 
 -- A click (and, for texts, drag) area over one part of a sample.
 -- On a friendly NPC sample (while their simpler plates are on) every part opens the Friendly NPCs settings.
+-- On a friendly player sample (while their own plates are on) every part opens the Friendly players settings.
 local function FriendlySample(sample)
-    return sample.def.data.friendlyNpc and Cfg().friendlyNpc.enabled
+    local data = sample.def.data
+    if data.friendlyNpc and Cfg().friendlyNpc.enabled then return "friendly" end
+    if data.friendlyPlayer and Cfg().friendlyPlayer.enabled then return "friendlyPlayer" end
+    return nil
 end
 
 local function KeyOf(sample, b)
-    return FriendlySample(sample) and "friendly" or b.key
+    return FriendlySample(sample) or b.key
 end
 
 local function HitArea(sample, region, key, level, dragKey)
@@ -411,7 +445,7 @@ local HINT = "Click a part of a sample plate to edit it. Drag the name, level or
 
 local function Build()
     if panel then return end
-    local f = Th.Window("NatesToolkitPlateEditor", 980, 580, "Nameplate Editor", "")
+    local f = Th.Window("NatesToolkitPlateEditor", 980, 690, "Nameplate Editor", "")
     panel = f
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
     f:SetFrameLevel(200)
@@ -453,7 +487,7 @@ local function Build()
     areaBg:SetAllPoints()
     areaBg:SetColorTexture(0.22, 0.15, 0.1, 0.9) -- a dusty ground, roughly what plates are seen against
     f.area = area
-    local slot = 112
+    local slot = 104
     for i, def in ipairs(SAMPLES) do
         local sample = BuildSample(area, def, i)
         sample.holder:SetPoint("TOP", area, "TOP", 0, -((i - 1) * slot + 22) / SAMPLE_SCALE)

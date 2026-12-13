@@ -36,7 +36,8 @@ PS.DEFAULTS = {
     tapped = { r = 0.50, g = 0.50, b = 0.50 },
     classColors = true, -- enemy players in their class colour
     target = { border = { r = 1, g = 1, b = 1 }, glow = true, scale = 1, hover = true },
-    name = { enabled = true, size = 11, x = 0, y = 3, align = "LEFT", color = "white" },
+    -- names: "both" shows a WoW Forever player's first name and surname, "first" only the first name
+    name = { enabled = true, size = 11, x = 0, y = 3, align = "LEFT", color = "white", names = "both" },
     level = { enabled = true, size = 10, x = 4, y = 0, difficulty = false },
     hp = { mode = "percent", size = 10, x = -4, y = 0 },
     cast = { enabled = true, height = 10, gap = 2, icon = true, text = true, size = 9,
@@ -45,6 +46,10 @@ PS.DEFAULTS = {
     -- friendly NPCs: a simpler plate in the same style, the name with the NPC's <title> under it and a slim bar
     -- ("target": only on your target, "always" or "never")
     friendlyNpc = { enabled = true, size = 11, title = true, titleSize = 9, bar = "target", barHeight = 4, width = 90 },
+    -- friendly players (players you can't attack): a centred name, their title and <guild> above the bar ("above")
+    -- or under it ("below"), and a bar shown "never", on your "target" or "always"
+    friendlyPlayer = { enabled = true, size = 11, nameColor = "class", title = true, guild = true, infoSize = 9,
+        info = "above", bar = "always", barColor = "reaction", barHeight = 10, width = 110, texts = true },
 }
 
 local function Cfg() return ns.db.nameplates.style end
@@ -293,6 +298,8 @@ function PS.Layout(s)
 
     if s.kind == "friendlyNpc" then
         PS.LayoutFriendly(s, cfg, bs)
+    elseif s.kind == "friendlyPlayer" then
+        PS.LayoutFriendlyPlayer(s, cfg, bs)
     else
         s.sub:Hide()
         s.bg:Show(); s.health:Show()
@@ -336,6 +343,70 @@ function PS.LayoutFriendly(s, cfg, bs)
     end
 end
 
+-- A friendly player: a centred name over a bar that shows only where the settings say. Their title and <guild>
+-- belong to Nameplates.lua (or the editor's sample); PS.PlaceInfo stacks them above or under the bar.
+function PS.LayoutFriendlyPlayer(s, cfg, bs)
+    local f = cfg.friendlyPlayer
+    local showBar = f.bar == "always" or (f.bar == "target" and s.isTarget) or false
+    s.friendlyBar = showBar
+    s:SetSize(f.width, showBar and math.max(f.barHeight, 2 * bs + 1) or 1)
+    s.bg:SetShown(showBar)
+    s.health:SetShown(showBar)
+    if showBar then
+        PlaceEdges(s.border, s, bs, 0, cfg.border.r, cfg.border.g, cfg.border.b, cfg.border.a)
+    else
+        HideEdges(s.border)
+    end
+    PS.Highlight(s)
+    local texts = showBar and f.texts and true or false
+    s.level:SetShown(texts and cfg.level.enabled and true or false)
+    s.hp:SetShown(texts and cfg.hp.mode ~= "none")
+    s.sub:Hide()
+    SetFont(s.name, cfg, f.size)
+    s.name:SetJustifyH("CENTER")
+    s.name:SetWidth(f.width + 60)
+    s.name:Show()
+    s.name:ClearAllPoints()
+    s.name:SetPoint("BOTTOM", s, "TOP", 0, 2)
+    PS.PlaceInfo(s)
+end
+
+-- A friendly player's title and <guild> lines (s.infoTitle, s.infoGuild, handed over by whoever draws them):
+-- between the name and the bar, or under the bar at s.infoY like on other plates. Returns whether it placed them.
+function PS.PlaceInfo(s)
+    if not (s and s.kind == "friendlyPlayer" and s.infoTitle and s.infoGuild) then return false end
+    local title, guild = s.infoTitle, s.infoGuild
+    local hasTitle, hasGuild = title:IsShown(), guild:IsShown()
+    title:ClearAllPoints()
+    guild:ClearAllPoints()
+    s.name:ClearAllPoints()
+    if Cfg().friendlyPlayer.info == "above" then
+        local top = s
+        if hasGuild then guild:SetPoint("BOTTOM", s, "TOP", 0, 2); top = guild end
+        if hasTitle then title:SetPoint("BOTTOM", top, "TOP", 0, top == s and 2 or 1); top = title end
+        s.name:SetPoint("BOTTOM", top, "TOP", 0, top == s and 2 or 1)
+    else
+        local y = s.infoY or -2
+        title:SetPoint("TOP", s, "BOTTOM", 0, y)
+        if hasTitle then guild:SetPoint("TOP", title, "BOTTOM", 0, -1) else guild:SetPoint("TOP", s, "BOTTOM", 0, y) end
+        s.name:SetPoint("BOTTOM", s, "TOP", 0, 2)
+    end
+    return true
+end
+
+-- A player's class colour, from the unit or (in the editor) the sample's class.
+local function ClassColor(s)
+    local token = s.sampleClass
+    if not token and s.unit then
+        local ok, _, t = pcall(UnitClass, s.unit)
+        if ok and not C.IsSecret(t) then token = t end
+    end
+    local c = type(token) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
+    if c then return c.r, c.g, c.b end
+    return nil
+end
+PS.ClassColor = ClassColor
+
 -- A friendly NPC's title ("Innkeeper", "Trade Supplies"): the tooltip's second line, unless that's the level line.
 function PS.NpcTitle(unit)
     if not (C_TooltipInfo and C_TooltipInfo.GetUnit) then return nil end
@@ -359,7 +430,7 @@ function PS.Highlight(s)
     local cfg = Cfg()
     local t = cfg.target
     local bs = math.max(0, cfg.borderSize or 1)
-    if s.kind == "friendlyNpc" and not s.friendlyBar then
+    if (s.kind == "friendlyNpc" or s.kind == "friendlyPlayer") and not s.friendlyBar then
         -- name only: nothing to put a border round
         HideEdges(s.ring)
         HideEdges(s.glow)
@@ -453,6 +524,10 @@ function PS.UpdateColor(s)
     local unit = s.unit
     if not unit then return end
     local r, g, b = PS.BarColor(unit)
+    if s.kind == "friendlyPlayer" and Cfg().friendlyPlayer.barColor == "class" then
+        local cr, cg, cb = ClassColor(s)
+        if cr then r, g, b = cr, cg, cb end
+    end
     s.health:SetStatusBarColor(r, g, b, 1)
     s.barR, s.barG, s.barB = r, g, b
     PS.UpdateNameColor(s)
@@ -461,24 +536,44 @@ end
 function PS.UpdateNameColor(s)
     local mode = Cfg().name.color
     local r, g, b = 0.95, 0.95, 0.95
-    if s.kind == "friendlyNpc" and s.barR then
+    if s.kind == "friendlyPlayer" then
+        local m = Cfg().friendlyPlayer.nameColor
+        if m == "class" then
+            local cr, cg, cb = ClassColor(s)
+            if cr then r, g, b = cr, cg, cb end
+        elseif m == "reaction" then
+            local f = Cfg().friendly
+            r, g, b = math.min(1, f.r + 0.2), math.min(1, f.g + 0.2), math.min(1, f.b + 0.2)
+        end
+    elseif s.kind == "friendlyNpc" and s.barR then
         -- like the game's own friendly names: in the bar's (reaction) colour, a little lighter
         r, g, b = math.min(1, s.barR + 0.2), math.min(1, s.barG + 0.2), math.min(1, s.barB + 0.2)
     elseif mode == "reaction" and s.barR then
         r, g, b = math.min(1, s.barR + 0.25), math.min(1, s.barG + 0.25), math.min(1, s.barB + 0.25)
-    elseif mode == "class" and s.unit and C.Ask(UnitIsPlayer, s.unit) == true then
-        local ok, _, token = pcall(UnitClass, s.unit)
-        token = ok and Plain(token)
-        local c = type(token) == "string" and RAID_CLASS_COLORS and RAID_CLASS_COLORS[token]
-        if c then r, g, b = c.r, c.g, c.b end
+    elseif mode == "class" and (s.sampleClass or (s.unit and C.Ask(UnitIsPlayer, s.unit) == true)) then
+        local cr, cg, cb = ClassColor(s)
+        if cr then r, g, b = cr, cg, cb end
     end
     s.name:SetTextColor(r, g, b)
 end
 
+-- On WoW Forever UnitName's second value is a player's surname. With "both" names it follows the first name;
+-- hidden (secret) values can't be tested, only joined by the game's string.format and handed to the font string.
 function PS.UpdateName(s)
-    local ok, name = pcall(UnitName, s.unit)
+    local ok, name, surname = pcall(UnitName, s.unit)
     if not ok or (not C.IsSecret(name) and type(name) ~= "string") then s.name:SetText(""); return end
-    pcall(s.name.SetText, s.name, name)
+    local text = name
+    if Cfg().name.names ~= "first" and C.Ask(UnitIsPlayer, s.unit) == true then
+        if C.IsSecret(surname) or C.IsSecret(name) then
+            if surname ~= nil then
+                local okF, joined = pcall(string.format, "%s %s", name, surname)
+                if okF then text = joined end
+            end
+        elseif type(surname) == "string" and surname ~= "" then
+            text = name .. " " .. surname
+        end
+    end
+    pcall(s.name.SetText, s.name, text)
 end
 
 function PS.UpdateLevel(s)
@@ -537,7 +632,7 @@ function PS.UpdateTarget(s)
     local was = s.isTarget
     s.isTarget = s.unit and C.Ask(UnitIsUnit, s.unit, "target") == true or false
     s:SetScale(s.isTarget and (Cfg().target.scale or 1) or 1)
-    if s.kind == "friendlyNpc" and was ~= s.isTarget then
+    if (s.kind == "friendlyNpc" or s.kind == "friendlyPlayer") and was ~= s.isTarget then
         PS.Layout(s) -- the slim bar may come or go with the target
     else
         PS.Highlight(s)
@@ -680,9 +775,17 @@ function PS.Attach(plate, d, unit)
         d.style = s
     end
     s.unit, s.plate = unit, plate
-    local f = Cfg().friendlyNpc
-    s.kind = (f.enabled and C.Ask(UnitIsPlayer, unit) == false and C.Ask(UnitCanAttack, "player", unit) == false)
-        and "friendlyNpc" or nil
+    local isPlayer = C.Ask(UnitIsPlayer, unit)
+    local canAttack = C.Ask(UnitCanAttack, "player", unit)
+    s.kind = nil
+    if canAttack == false and isPlayer == false and Cfg().friendlyNpc.enabled then
+        s.kind = "friendlyNpc"
+    elseif canAttack == false and isPlayer == true and Cfg().friendlyPlayer.enabled
+        and C.Ask(UnitIsFriend, "player", unit) ~= false then
+        -- the other faction can't be attacked while neither side is flagged, but isn't friendly
+        s.kind = "friendlyPlayer"
+    end
+    s.sampleClass = nil
     s.titleText = s.kind and PS.NpcTitle(unit) or nil
     s:ClearAllPoints()
     s:SetPoint("CENTER", plate, "CENTER", 0, Cfg().offsetY or 0)
@@ -715,6 +818,15 @@ function PS.NameSpace(d)
     if s and s.kind == "friendlyNpc" then
         local f = Cfg().friendlyNpc
         return f.size + 3 + ((f.title and s.titleText) and (f.titleSize + 1) or 0)
+    end
+    if s and s.kind == "friendlyPlayer" then
+        local f = Cfg().friendlyPlayer
+        local room = f.size + 3
+        if f.info == "above" then
+            if d.title and d.title:IsShown() then room = room + f.infoSize + 1 end
+            if d.guild and d.guild:IsShown() then room = room + f.infoSize + 1 end
+        end
+        return room
     end
     local n = Cfg().name
     if not n.enabled then return 0 end
@@ -765,23 +877,59 @@ end
 -- Sample plates for the editor (same code, made-up values)
 ---------------------------------------------------------------------------
 
+-- The title and <guild> lines of a sample player, drawn like Nameplates.lua draws them on real plates.
+local function FillSampleInfo(s, data)
+    if not s.sampleTitle then
+        s.sampleTitle = s.text:CreateFontString(nil, "OVERLAY")
+        s.sampleGuild = s.text:CreateFontString(nil, "OVERLAY")
+    end
+    local title, guild = s.sampleTitle, s.sampleGuild
+    local enemy = s.kind ~= "friendlyPlayer"
+    local p = enemy and ns.db.nameplates.players or Cfg().friendlyPlayer
+    local size = enemy and p.size or p.infoSize
+    local font = (GameFontNormalSmall:GetFont())
+    title:SetFont(font, size, "OUTLINE")
+    title:SetTextColor(1, 0.82, 0)
+    title:SetText(data.title or "")
+    title:SetShown((p.title and data.title) and true or false)
+    guild:SetFont(font, size, "OUTLINE")
+    guild:SetTextColor(0.55, 0.95, 0.55)
+    guild:SetText(data.guild and ("<" .. data.guild .. ">") or "")
+    guild:SetShown((p.guild and data.guild) and true or false)
+    s.infoTitle, s.infoGuild, s.infoY = title, guild, -2
+    if enemy then
+        -- the friendly-player look is off: under the plate, as on everyone else's
+        title:ClearAllPoints()
+        title:SetPoint("TOP", s, "BOTTOM", 0, -2)
+        guild:ClearAllPoints()
+        if title:IsShown() then guild:SetPoint("TOP", title, "BOTTOM", 0, -1) else guild:SetPoint("TOP", s, "BOTTOM", 0, -2) end
+    end
+end
+
 function PS.FillSample(s, data)
     local cfg = Cfg()
     s.unit, s.plate = nil, nil
     s.isTarget, s.isHover = data.target and true or false, data.hover and true or false
-    s.kind = (data.friendlyNpc and cfg.friendlyNpc.enabled) and "friendlyNpc" or nil
-    s.titleText = s.kind and data.title or nil
+    s.kind = nil
+    if data.friendlyNpc and cfg.friendlyNpc.enabled then s.kind = "friendlyNpc"
+    elseif data.friendlyPlayer and cfg.friendlyPlayer.enabled then s.kind = "friendlyPlayer" end
+    s.titleText = s.kind == "friendlyNpc" and data.title or nil
+    s.sampleClass = data.class
+    if data.friendlyPlayer then FillSampleInfo(s, data) end
     PS.Layout(s)
     s:SetScale(1) -- the editor scales the whole sample
     local c = cfg[data.reaction] or cfg.hostile
-    s.health:SetStatusBarColor(c.r, c.g, c.b, 1)
-    s.barR, s.barG, s.barB = c.r, c.g, c.b
-    PS.UpdateNameColor(s)
-    if cfg.name.color == "class" and data.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[data.class] then
-        local cc = RAID_CLASS_COLORS[data.class]
-        s.name:SetTextColor(cc.r, cc.g, cc.b)
+    local r, g, b = c.r, c.g, c.b
+    if s.kind == "friendlyPlayer" and cfg.friendlyPlayer.barColor == "class" then
+        local cr, cg, cb = ClassColor(s)
+        if cr then r, g, b = cr, cg, cb end
     end
-    s.name:SetText(data.name)
+    s.health:SetStatusBarColor(r, g, b, 1)
+    s.barR, s.barG, s.barB = r, g, b
+    PS.UpdateNameColor(s)
+    local name = data.name
+    if data.surname and cfg.name.names ~= "first" then name = name .. " " .. data.surname end
+    s.name:SetText(name)
     s.health:SetMinMaxValues(0, 100)
     s.health:SetValue(data.pct)
     s.level:SetText(tostring(data.level))

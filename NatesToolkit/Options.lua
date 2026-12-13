@@ -840,8 +840,10 @@ do
     L:Slider{ label = "How many", t = fbuf, key = "max", min = 1, max = 12, step = 1, enabledIf = fbufOn }
 
     L:Header("Players")
-    L:Check{ label = "Title under their plate", t = ply, key = "title" }
-    L:Check{ label = "Guild under their plate", t = ply, key = "guild" }
+    L:Check{ label = "Title under their plate", t = ply, key = "title",
+        tip = "Friendly players have their own title and guild settings, under Friendly players in the nameplate editor." }
+    L:Check{ label = "Guild under their plate", t = ply, key = "guild",
+        tip = "Friendly players have their own title and guild settings, under Friendly players in the nameplate editor." }
 
     local function tgt() return ns.db.nameplates.targettarget end
     L:Header("Who they're targeting")

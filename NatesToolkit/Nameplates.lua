@@ -456,13 +456,23 @@ end
 -- Title and guild under player plates (below the combo pips when they show).
 local function PlaceInfo(d)
     local y = d.combo:IsShown() and -9 or -2
-    d.title:ClearAllPoints()
-    d.title:SetPoint("TOP", d, "BOTTOM", 0, y)
-    d.guild:ClearAllPoints()
-    if d.title:IsShown() then
-        d.guild:SetPoint("TOP", d.title, "BOTTOM", 0, -1)
+    local PS = ns.PlateStyle
+    local s = d.styled and d.style
+    if s and s.kind == "friendlyPlayer" then
+        -- a friendly player's lines may sit between the name and the bar; the plate's look places them
+        s.infoTitle, s.infoGuild, s.infoY = d.title, d.guild, y
+        PS.PlaceInfo(s)
+        local box = PS.Box(d)
+        if box then d:SetPoint("TOPLEFT", box, "TOPLEFT", 0, PS.NameSpace(d)) end
     else
-        d.guild:SetPoint("TOP", d, "BOTTOM", 0, y)
+        d.title:ClearAllPoints()
+        d.title:SetPoint("TOP", d, "BOTTOM", 0, y)
+        d.guild:ClearAllPoints()
+        if d.title:IsShown() then
+            d.guild:SetPoint("TOP", d.title, "BOTTOM", 0, -1)
+        else
+            d.guild:SetPoint("TOP", d, "BOTTOM", 0, y)
+        end
     end
     -- SipCheck advice only shows on mobs, which have no title or guild. With a Drink / OK word in front, the cost
     -- text moves right by half the word's width so the whole line stays centred under the plate.
@@ -505,8 +515,13 @@ end
 
 local function UpdateInfo(d)
     local s = Cfg().players
+    -- friendly players with their own look use its title, guild and text size
+    if d.styled and d.style and d.style.kind == "friendlyPlayer" then
+        local f = Cfg().style.friendlyPlayer
+        s = { title = f.title, guild = f.guild, size = f.infoSize }
+    end
     d.title:Hide(); d.guild:Hide()
-    if not (s.title or s.guild) or C.Ask(UnitIsPlayer, d.unit) ~= true then return end
+    if not (s.title or s.guild) or C.Ask(UnitIsPlayer, d.unit) ~= true then PlaceInfo(d) return end
     local font = (GameFontNormalSmall:GetFont())
     if s.title then
         local title = TitleOf(d.unit)

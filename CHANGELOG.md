@@ -6,6 +6,14 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Nameplates: friendly players (your group and your own faction) get their own plate, set up under *Friendly
+  players* in the nameplate editor: a centred name in class, friendly or white colour, their title and <guild>, and
+  a health bar shown always, only on your target, or never, in friendly or class colour, with its own width and
+  height and the level and health text on it or not. The title and guild can sit **above the bar** (between the name
+  and the bar) or under it. The editor has a *Friendly player* sample.
+- Nameplates: players' names show their first name and surname. *Players' names* under *Name* (and under *Friendly
+  players*) switches back to the first name only.
 ## [2.8.0] - 2026-12-10
 
 ### Changed

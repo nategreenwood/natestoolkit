@@ -77,7 +77,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 | `/ntk test` | Preview alerts, button glows, buff reminders and the attack indicator |
 | `/ntk frames` | Unit frame editor |
 | `/ntk tips` | Tooltip editor |
-| `/ntk plates` | Nameplate editor |
+| `/ntk plates` | Nameplate editor (bar, colours, name, level, health text, cast bar, friendly NPCs and friendly players: name with surname or not, title and guild above or under the bar) |
 | `/ntk lock` / `unlock` | Lock everything you can drag, or show the blue boxes to move it |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom "usable now" alert |
