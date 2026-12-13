@@ -8,7 +8,7 @@ the description below changes, paste it again on the project's **Description** t
 | Game | World of Warcraft |
 | Project type | Addons |
 | Name | Nate's Toolkit |
-| Summary | Combat HUD for WoW Forever: Retail-style spell alerts and button glows, buff reminders, unit frames with a DoT kill marker, nameplate debuffs and dispellable buffs, totem timers. Works in combat. |
+| Summary | Combat HUD for WoW Forever with a modern look: Retail-style spell alerts and button glows, buff reminders, unit frames with a DoT kill marker, nameplates and tooltips you set up by clicking, totem timers. Works in combat. |
 | Primary category | Combat |
 | Additional categories | Unit Frames, Buffs & Debuffs, Nameplates, HUDs |
 | Logo / avatar | `curseforge/logo.png` (512×512, made by `curseforge/make-logo.ps1`): a toolbox with a wrench and a hammer in a riveted steel octagon. Since 2.3.0; upload it on the project's avatar if CurseForge still shows the old beam logo |
@@ -29,10 +29,13 @@ First file: upload `dist/NatesToolkit-<version>.zip` (`.\build.ps1` makes it), w
 
 ## Features
 
+### A modern look, or the classic one
+Everything Nate's Toolkit draws shares one clean style: dark flat panels, thin black borders, flat bars and one blue accent, in the options, the three editors, the unit frames, tooltips, alerts, buff reminders and totem timers. Prefer Blizzard's look? **Look → Classic** on the General tab brings back Blizzard-style bars, the golden proc ring and round portraits, and keeps your sizes and positions.
+
 ### Proc alerts
 Clearcasting, Shadow Trance, Hot Streak, Fingers of Frost, Maelstrom Weapon, Eclipse, Nature's Grace and more. Each alert shows:
 - the spell icon with its timer and stacks
-- a golden Blizzard-style proc ring with marching ants
+- a thin frame with a pulsing blue border (or, with the Classic look, the golden Blizzard proc ring with marching ants)
 - the spell name and a sound
 - Retail-style **overlay art** beside your character
 - a glow on the action button you should press
@@ -80,6 +83,9 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 ### Nameplates
 - **A look of its own:** a flat, bordered bar with the name above it, the level and health % inside, a cast bar and a soft glow on your target. Set it up in a **click-to-edit editor** (`/ntk plates`).
 - **Friendly NPCs** get simpler plates in the same style: their name with their `<title>` under it (Innkeeper, Trade Supplies).
+- **Friendly players** get a plate of their own: a centred name in class colours, their title and `<guild>`, and a health bar that shows always, only on your target, or never. Put the title and guild **above the bar** or under it, and choose the bar's colour, size and texts.
+- **First name and surname:** players' plates show both of their WoW Forever names, or only the first name if you prefer.
+- **Buffs on friendly plates** (players and NPCs) with timers that keep running in combat: all of them, or only the ones you cast.
 - While another nameplate addon is loaded (EUI Nameplates, Plater, KuiNameplates, ...), it keeps the look and Nate's Toolkit only adds the extras below.
 - **Your debuffs** with timers above each enemy plate (all of yours, or your class's key ones).
 - **Buffs you can dispel or purge** (Magic buffs, enrages) on your target's plate, with a blue edge.
@@ -94,13 +100,14 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 
 ![The nameplate editor](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/nameplate-editor.jpg)
 
-*The nameplate editor (`/ntk plates`): click a part of a sample plate to change it, and drag the name, level or health text to move it. The samples include friendly NPCs with their `<title>`.*
+*The nameplate editor (`/ntk plates`): click a part of a sample plate to change it, and drag the name, level or health text to move it. The samples include friendly NPCs with their `<title>` and a friendly player.*
 
 ### Tooltips
-The game tooltip your way, set up in a **click-to-edit editor** with a live sample of a player, a mob and an item:
+The game tooltip your way, set up in a **click-to-edit editor** with a live sample of an enemy player, a friendly player, a mob and an item:
 - Background, border (in class, reaction or item quality colours), font and scale.
 - At the game's spot, **following the cursor**, or at a fixed spot you drag into place.
 - Unit lines in the order you choose (drag them in the sample): name with title and raid icon, guild or NPC title, level, race and class, reaction, **who they're targeting**, who in your group targets them, quest lines, NPC ID.
+- **Friendly players** set up on their own: which lines they get, their name colour, guild rank and a class-coloured border.
 - With **[SipCheck](https://github.com/nategreenwood/sipcheck)**: a **Drink / OK** icon on mobs, with "~420 (8 kills)" if you want it.
 - **Health and power bars**, item level, item ID and icon, spell IDs, and hiding tooltips in combat.
 - Gives way to another tooltip addon while it's loaded: that addon keeps the look and Nate's Toolkit only adds its lines.
@@ -123,7 +130,7 @@ A sword that stays **silver** while you're idle and turns **red** while you auto
 - **Defaults for all nine classes**, including Forever's reworked procs.
 - **Per-alert switches:** turn each alert on or off, and its sound, glow and art separately.
 - **Your own alerts:** add any proc, reactive ability or buff reminder by spell name or ID.
-- **Look and layout:** icon size, spacing, grow direction, time on screen, opacity, sounds, overlay art size and opacity, button glow style (Blizzard proc glow or pulsing border), combat-only mode, and drag-to-place anchors.
+- **Look and layout:** modern or classic look, icon size, spacing, grow direction, time on screen, opacity, sounds, overlay art size and opacity, button glow style (Blizzard proc glow or pulsing border), combat-only mode, and drag-to-place anchors.
 - **One place for each setting:** Options → AddOns → Nate's Toolkit, the addon-compartment button, or `/ntk`. One lock and one reset for everything you can move.
 
 ![The Alerts tab of the options](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/options-alerts.jpg)
