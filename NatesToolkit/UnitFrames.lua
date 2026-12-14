@@ -1201,6 +1201,8 @@ function UF.Reset(key, element)
         for k in pairs(s) do s[k] = nil end
         DeepDefaults(def, s)
     end
+    -- the defaults are the modern look: keep the chosen one (General tab)
+    if ns.Theme and ns.Theme.WriteFrameLook then ns.Theme.WriteFrameLook(s, nil, element) end
     UF.ApplyFrame(key)
 end
 

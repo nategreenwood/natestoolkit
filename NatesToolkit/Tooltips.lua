@@ -186,6 +186,8 @@ function TT.RestoreDefaults()
     wipe(ns.db.tooltip)
     Deep(TT.DEFAULTS, ns.db.tooltip)
     TT.FixOrder(ns.db.tooltip)
+    -- the defaults are the modern look: keep the chosen one
+    if ns.Theme and ns.Theme.WriteTooltipLook then ns.Theme.WriteTooltipLook(ns.db.tooltip) end
     TT.Reload()
 end
 

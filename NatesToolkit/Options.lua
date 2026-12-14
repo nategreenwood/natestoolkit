@@ -3,7 +3,9 @@
 --
 -- Each tab is built from columns that stack their controls top to bottom with even spacing (Column below),
 -- inside a scroll frame so nothing is cut off at any UI scale. An option that only matters while another one is
--- on (enabledIf) is greyed out while that one is off. Every setting lives on exactly one tab.
+-- on (enabledIf) is greyed out while that one is off. Every setting has one home tab; the General tab (the
+-- landing page) repeats the most used ones: the editors, each feature's on/off switch, the look, one font for
+-- everything and the main sizes. Controls read the saved settings on every refresh, so the copies always agree.
 
 local _, ns = ...
 local C = ns.C
@@ -158,7 +160,8 @@ local function Slider(page, x, y, o)
     s:SetValueStep(o.step)
     if s.SetObeyStepOnDrag then s:SetObeyStepOnDrag(true) end
     s:EnableMouseWheel(true)
-    if o.tip then Tooltip(s, o.label, o.tip) end
+    if o.tip then Tooltip(s, o.label, o.tip .. "\n\n|cff999999Shift + mouse wheel nudges it.|r")
+    else Tooltip(s, o.label, "|cff999999Shift + mouse wheel nudges it.|r") end
 
     local function Snap(v) return math.floor(v / o.step + 0.5) * o.step end
     s:SetScript("OnValueChanged", function(_, v)
@@ -169,9 +172,17 @@ local function Slider(page, x, y, o)
             if o.onChange then o.onChange() else Changed() end
         end
     end)
+    -- The wheel scrolls the page; Shift + wheel nudges the slider (so scrolling never changes a setting).
     s:SetScript("OnMouseWheel", function(self, delta)
-        if not holder.active then return end
-        self:SetValue(math.max(o.min, math.min(o.max, self:GetValue() + delta * o.step)))
+        if IsShiftKeyDown() then
+            if holder.active then
+                self:SetValue(math.max(o.min, math.min(o.max, self:GetValue() + delta * o.step)))
+            end
+            return
+        end
+        local scroll = page:GetParent()
+        local wheel = scroll and scroll.IsObjectType and scroll:IsObjectType("ScrollFrame") and scroll:GetScript("OnMouseWheel")
+        if wheel then wheel(scroll, delta) end
     end)
     function holder:Refresh()
         self.updating = true
@@ -236,7 +247,13 @@ end
 function Col:Choice(o)
     local x = self.x + 4 + (o.indent or 0)
     if o.label then
-        Text(self.page, "GameFontHighlight", x, self.y - 4, o.label)
+        local fs = Text(self.page, "GameFontHighlight", x, self.y - 4, o.label)
+        if o.enabledIf then
+            Register(self.page, { Refresh = function()
+                local c = o.enabledIf() and Th.C.text or Th.C.off
+                fs:SetTextColor(c[1], c[2], c[3])
+            end })
+        end
         self.y = self.y - 20
     end
     for i, c in ipairs(o.choices) do
@@ -302,15 +319,16 @@ local version = Text(panel, "GameFontDisableSmall", 0, 0, "")
 version:ClearAllPoints()
 version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 8, 1)
 
+-- width: a fallback, used only if the label can't be measured yet
 local TAB_LIST = {
-    { key = "general",    label = "General",        width = 66,  scroll = true },
-    { key = "alerts",     label = "Alerts",         width = 56 },
-    { key = "reminders",  label = "Buff Reminders", width = 104, scroll = true },
-    { key = "frames",     label = "Unit Frames",    width = 86,  scroll = true },
-    { key = "nameplates", label = "Nameplates",     width = 84,  scroll = true },
-    { key = "tooltips",   label = "Tooltips",       width = 66,  scroll = true },
-    { key = "attack",     label = "Attack",         width = 58,  scroll = true },
-    { key = "about",      label = "About",          width = 54,  scroll = true },
+    { key = "general",    label = "General",     width = 62, scroll = true },
+    { key = "alerts",     label = "Alerts",      width = 52 },
+    { key = "style",      label = "Alert Style", width = 78, scroll = true },
+    { key = "reminders",  label = "Reminders",   width = 72, scroll = true },
+    { key = "frames",     label = "Unit Frames", width = 80, scroll = true },
+    { key = "nameplates", label = "Nameplates",  width = 78, scroll = true },
+    { key = "tooltips",   label = "Tooltips",    width = 62, scroll = true },
+    { key = "attack",     label = "Attack",      width = 54, scroll = true },
 }
 
 -- The open tab gets the accent line under it; the others stay clickable.
@@ -344,11 +362,16 @@ local function NewPage(t)
     return page
 end
 
+-- Each tab is as wide as its label plus padding, so the row fits the panel's width.
 local tx = 16
 for _, t in ipairs(TAB_LIST) do
-    tabs[t.key] = Th.Tab(panel, t.width + 2, 24, t.label, function() SelectTab(t.key) end)
-    tabs[t.key]:SetPoint("TOPLEFT", tx, -40)
-    tx = tx + t.width + 2 + 3
+    local tab = Th.Tab(panel, t.width, 24, t.label, function() SelectTab(t.key) end)
+    local fs = tab:GetFontString()
+    local w = fs and fs:GetStringWidth()
+    if type(w) == "number" and w > 10 then tab:SetWidth(math.ceil(w) + 18) end
+    tab:SetPoint("TOPLEFT", tx, -40)
+    tx = tx + tab:GetWidth() + 3
+    tabs[t.key] = tab
     pages[t.key] = NewPage(t)
 end
 
@@ -363,15 +386,156 @@ panel:SetScript("OnShow", function()
     SelectTab(currentTab)
 end)
 
+-- The one position lock, repeated on each tab that has a box to drag (same setting as on the General tab).
+local function LockCheck(col)
+    return col:Check{ label = "Lock positions", t = function() return ns.db.general end, key = "locked",
+        onChange = function() ns.SetLocked(ns.db.general.locked) end,
+        tip = "Untick to show a blue box for the alerts, overlay art, buff reminders, totem bar and attack " ..
+            "indicator: drag them into place, right-click one for its settings, then tick it again. The same " ..
+            "switch as on the General tab; /ntk lock and /ntk unlock do the same." }
+end
+
 ---------------------------------------------------------------------------
--- General: positions, how alerts look, sound, overlay art, button glow, execute range
+-- General: the landing page. The editors, quick actions, each feature's switch, the look, one font for
+-- everything, the main sizes, then help and credits.
 ---------------------------------------------------------------------------
 
 do
     local page = pages.general
     local function gen() return ns.db.general end
-    local function artOn() return ns.db.general.art end
-    local L, R = Column(page, 16, -6, 310), Column(page, 340, -6, 290)
+    local function rem() return ns.db.reminders end
+    local function uf() return ns.db.unitframes end
+    local function sty() return ns.db.nameplates.style end
+    local function tt() return ns.db.tooltip end
+    local function atk() return ns.Attack.db end
+
+    local T = Column(page, 16, -6, 610)
+    T:Note("The things you change most, in one place. Each part's tab has the rest of its settings.")
+
+    -- Editors: a card each; the whole card is the button.
+    T:Header("Editors")
+    local CARD_W, CARD_H, CARD_GAP = 196, 100, 11
+    local function Card(i, o)
+        local card = CreateFrame("Button", nil, page)
+        card:SetSize(CARD_W, CARD_H)
+        card:SetPoint("TOPLEFT", T.x + (i - 1) * (CARD_W + CARD_GAP), T.y - 2)
+        Th.Fill(card, Th.C.panel)
+        local edges = Th.Border(card, Th.C.edge)
+        local hl = card:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetPoint("TOPLEFT", 1, -1)
+        hl:SetPoint("BOTTOMRIGHT", -1, 1)
+        hl:SetColorTexture(1, 1, 1, 0.05)
+        local stripe = card:CreateTexture(nil, "ARTWORK")
+        stripe:SetPoint("TOPLEFT", 1, -1)
+        stripe:SetPoint("BOTTOMLEFT", 1, 1)
+        stripe:SetWidth(2)
+        stripe:SetColorTexture(Th.C.accent[1], Th.C.accent[2], Th.C.accent[3], 1)
+        local name = Th.Text(card, 15, Th.C.text, "ARTWORK")
+        name:SetPoint("TOPLEFT", 12, -10)
+        name:SetText(o.title)
+        local state = Th.Text(card, 12, Th.C.muted, "ARTWORK")
+        state:SetPoint("TOPRIGHT", -10, -12)
+        state:SetJustifyH("RIGHT")
+        local desc = Th.Text(card, 12, Th.C.muted, "ARTWORK")
+        desc:SetPoint("TOPLEFT", 12, -32)
+        desc:SetWidth(CARD_W - 22)
+        desc:SetText(o.desc)
+        local go = Th.Text(card, 13, Th.C.accent, "ARTWORK")
+        go:SetPoint("BOTTOMLEFT", 12, 10)
+        go:SetText("Open the editor  \194\187")
+        card:SetScript("OnClick", o.open)
+        card:SetScript("OnEnter", function(self)
+            Th.SetBorderColor(edges, Th.C.accent)
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            GameTooltip:AddLine(o.title)
+            GameTooltip:AddLine(o.tip, 1, 1, 1, true)
+            GameTooltip:Show()
+        end)
+        card:SetScript("OnLeave", function()
+            Th.SetBorderColor(edges, Th.C.edge)
+            GameTooltip:Hide()
+        end)
+        function card:Refresh() state:SetText(o.state()) end
+        return Register(page, card)
+    end
+    local ON, OFF, AWAY = "|cff66dd66On|r", "Off", "|cffffd200Given way|r"
+
+    Card(1, { title = "Unit Frames",
+        desc = "Your player and target frames. Click a part to change it; drag to move or resize.",
+        tip = "Opens the unit frame editor (/ntk frames). If the frames are off, opening it turns them on. " ..
+            "Not in combat.",
+        state = function() return uf().enabled and ON or OFF end,
+        open = function() if ns.UFEditor then ns.UFEditor.Open("general") end end })
+    Card(2, { title = "Nameplates",
+        desc = "Bars, names, cast bars, and friendly NPC and player plates, on live samples.",
+        tip = "Opens the nameplate editor (/ntk plates). The extras on plates (your debuffs, markers, totems) " ..
+            "are on the Nameplates tab.",
+        state = function()
+            if not sty().enabled then return OFF end
+            local PS = ns.PlateStyle
+            return (PS and PS.GivingWayTo and PS.GivingWayTo()) and AWAY or ON
+        end,
+        open = function() if ns.PlateEditor then ns.PlateEditor.Open("general") end end })
+    Card(3, { title = "Tooltips",
+        desc = "Lines and their order, border, bars and position, on a sample tooltip.",
+        tip = "Opens the tooltip editor (/ntk tips).",
+        state = function()
+            if not tt().enabled then return OFF end
+            return (ns.Tooltip and ns.Tooltip.GivingWayTo and ns.Tooltip.GivingWayTo()) and AWAY or ON
+        end,
+        open = function() if ns.TooltipEditor then ns.TooltipEditor.Open("general") end end })
+    T.y = T.y - CARD_H - 8
+
+    T:Header("Quick actions")
+    local _, lockButton = T:Buttons({
+        { "Preview everything", 150, function() ns.Test(6) end,
+            "Shows your alerts, button glows, buff reminders and the attack indicator for 6 seconds (/ntk test)." },
+        { "Unlock positions", 150, function() ns.SetLocked(not ns.db.general.locked) end },
+        { "Reset positions", 130, function() ns.ResetPositions() end,
+            "Puts every box, the attack indicator included, back in its default place." },
+    })
+    Tooltip(lockButton, "Move things", "Shows a blue box for the alerts, overlay art, buff reminders, totem bar " ..
+        "and attack indicator: drag them into place, right-click one for its settings, then lock again. " ..
+        "/ntk lock and /ntk unlock do the same.")
+    local lockNote = T:Note("", 1)
+    Register(page, { Refresh = function()
+        local locked = ns.db.general.locked
+        lockButton:SetText(locked and "Unlock positions" or "Lock positions")
+        lockButton:SetSelected(not locked)
+        lockNote:SetText(locked and "Unit frames move any time with |cffffd200Alt + drag|r, out of combat."
+            or "|cffffd200Unlocked:|r drag the blue boxes, then lock again. Unit frames move with Alt + drag.")
+    end })
+
+    local L, R = Column(page, 16, T.y, 310), Column(page, 340, T.y, 290)
+
+    -- Features: each part's on/off switch, and a button to its tab.
+    L:Header("Features")
+    local function Feature(o)
+        local y = L.y
+        if o.key then
+            L:Check{ label = o.label, t = o.t, key = o.key, tip = o.tip, onChange = o.onChange }
+        else
+            Text(page, "GameFontHighlight", L.x + 27, y - 5, o.label)
+            L.y, L.used = L.y - ROW, true
+        end
+        local b = Th.Button(page, 64, 20, "Settings", function() SelectTab(o.tab) end)
+        b:SetPoint("TOPLEFT", L.x + L.w - 72, y - 2)
+        Tooltip(b, o.label, "Opens the " .. o.tabName .. " tab.")
+    end
+    Feature{ label = "Alerts for your class", tab = "alerts", tabName = "Alerts" }
+    Feature{ label = "Buff reminders", t = rem, key = "enabled", tab = "reminders", tabName = "Reminders" }
+    Feature{ label = "Unit frames", t = uf, key = "enabled", tab = "frames", tabName = "Unit Frames",
+        onChange = function() if ns.UF then ns.UF.Apply() end; Changed(true) end,
+        tip = "Nate's Toolkit's player and target frames. In combat the change waits until the fight ends." }
+    Feature{ label = "Nameplate look", t = sty, key = "enabled", tab = "nameplates", tabName = "Nameplates",
+        tip = "Nate's Toolkit's own plates. The extras (your debuffs, markers, totems) have their own switches " ..
+            "on the Nameplates tab." }
+    Feature{ label = "Tooltips", t = tt, key = "enabled", tab = "tooltips", tabName = "Tooltips" }
+    Feature{ label = "Attack indicator", t = atk, key = "enabled", tab = "attack", tabName = "Attack",
+        onChange = function() ns.Attack.Apply() end }
+    Feature{ label = "Overlay art", t = gen, key = "art", tab = "style", tabName = "Alert Style" }
+    Feature{ label = "Button glow", t = gen, key = "glow", tab = "style", tabName = "Alert Style" }
+    Feature{ label = "Alert sound", t = gen, key = "sound", tab = "style", tabName = "Alert Style" }
 
     L:Header("Look")
     L:Choice{ label = "Unit frames, tooltips, alerts and totems", t = gen, key = "look", step = 96,
@@ -380,12 +544,112 @@ do
     L:Note("Modern: flat bars and thin black borders. Classic: Blizzard-style bars, the golden proc ring and " ..
         "round portraits. Switching sets the unit frame and tooltip look; your sizes and positions are kept.")
 
-    L:Header("Positions")
-    L:Check{ label = "Lock positions", t = gen, key = "locked",
-        tip = "Untick to show every Nate's Toolkit box (alerts, overlay art, buff reminders, totem bar, attack " ..
-            "indicator) and drag it into place. Right-click a box to open its options. /ntk lock and /ntk unlock do the same." }
-    L:Buttons({ { "Reset positions", 130, function() ns.ResetPositions() end,
-        "Puts every box, the attack indicator included, back in its default place." } })
+    -- One font for the unit frames, nameplates and tooltips. Each keeps its own setting (its editor can still
+    -- change just that one); this proxy reads "the" font (nil while they differ) and writes all three.
+    R:Header("Font")
+    local FONT_HOMES = { uf, sty, tt }
+    local fonts = setmetatable({}, {
+        __index = function()
+            local first
+            for i, home in ipairs(FONT_HOMES) do
+                local font = home().font or "default"
+                if i == 1 then first = font elseif font ~= first then return nil end
+            end
+            return first
+        end,
+        __newindex = function(_, _, v)
+            for _, home in ipairs(FONT_HOMES) do home().font = v end
+        end,
+    })
+    R:Choice{ label = "Unit frames, nameplates and tooltips", t = function() return fonts end, key = "font", step = 70,
+        choices = { { "Default", "default" }, { "Friz", "friz" }, { "Arial", "arial" }, { "Morpheus", "morpheus" } },
+        onChange = function() if ns.UF then ns.UF.Apply() end; Changed(true) end }
+    local fontNote = R:Note("", 2)
+    Register(page, { Refresh = function()
+        fontNote:SetText(fonts.font == nil
+            and "|cffffd200Mixed:|r each has its own font (set in its editor). Pick one to use it for all three."
+            or "Default is the game's own font. Text sizes and outlines are in each editor.")
+    end })
+
+    -- The main sizes. The unit frame one sets both frames (the editor sizes each on its own).
+    R:Header("Sizes")
+    local ufScale = setmetatable({}, {
+        __index = function()
+            local f = uf().frames
+            return (f and f.player and f.player.scale) or 1
+        end,
+        __newindex = function(_, _, v)
+            if not ns.UF or ns.InCombat() then return end
+            ns.UF.SetScale("player", v)
+            ns.UF.SetScale("target", v)
+        end,
+    })
+    R:Slider{ label = "Alert icons", t = gen, key = "size", min = 32, max = 128, step = 2, fmt = Px }
+    R:Slider{ label = "Buff reminder icons", t = rem, key = "size", min = 24, max = 80, step = 2, fmt = Px,
+        enabledIf = function() return rem().enabled end }
+    R:Slider{ label = "Unit frames (both)", t = function() return ufScale end, key = "scale", min = 0.5, max = 2.5,
+        step = 0.05, fmt = Pct,
+        -- SetScale has applied it already; in combat it can't, so the slider snaps back to the saved size
+        onChange = function() if ns.InCombat() then RefreshPage("general") end end,
+        enabledIf = function() return uf().enabled and not ns.InCombat() end,
+        tip = "The player and target frames together, out of combat. The unit frame editor sizes each one." }
+    R:Slider{ label = "Tooltips", t = tt, key = "scale", min = 0.5, max = 2, step = 0.05, fmt = Pct,
+        enabledIf = function() return tt().enabled and tt().skin end,
+        tip = "Needs Look on (tooltip editor, Basics)." }
+    R:Slider{ label = "Attack indicator", t = atk, key = "size", min = 24, max = 160, step = 2, fmt = Px,
+        onChange = function() ns.Attack.Apply() end, enabledIf = function() return atk().enabled end }
+
+    -- Help and credits (what used to be the About tab)
+    local B = Column(page, 16, Below(L, R) - 4, 610)
+    local function Para(text)
+        local fs = Text(page, "GameFontHighlight", B.x, B.y, text, B.w)
+        local h = fs:GetStringHeight()
+        if type(h) ~= "number" or h < 10 then
+            local _, breaks = text:gsub("\n", "")
+            h = 14 * (breaks + 1)
+        end
+        B.y = B.y - math.ceil(h) - 10
+        B.used = true
+    end
+    B:Header("Slash commands")
+    Para(table.concat({
+        "/ntk  this page          /ntk test  preview everything          /ntk frames  unit frame editor",
+        "/ntk tips  tooltip editor          /ntk plates  nameplate editor",
+        "/ntk lock | unlock  move things          /ntk reset  default positions",
+        "/ntk add | addreactive | addreminder <spell>          /ntk custom          /ntk remove <name>",
+        "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator",
+    }, "\n"))
+    B:Header("How it works in combat")
+    Para("WoW Forever hides buff and health data from addons during a fight. Nate's Toolkit never reads those values: " ..
+        "it asks the game to draw your procs (its native aura display) and to fade execute alerts by a health curve, " ..
+        "so they keep working in combat. /ntk status shows what your client allows.")
+    B:Header("About")
+    Para("|cff40c0ffNate's Toolkit|r (formerly SpellBeacon) is a combat toolkit for Classic-style clients, built first " ..
+        "for |cffffffffWoW Forever|r.")
+    Para(table.concat({
+        "Blizzard's Spell Activation Overlay and action-button proc glow (Retail): the look this addon recreates.",
+        "SpellActivationOverlay: Blizzard's proc overlays on Classic, and overlay art per proc.",
+        "ProcDoc: big pulsing proc alerts for WoW Forever.",
+        "TriggerGlow (UsefulPlatesAndTooltips, by Ironship): health-curve alpha for execute range under hidden health.",
+        "HealBot and DandersFrames: the native AuraContainer technique for auras in combat.",
+        "Proc Alerts by KodeMan, ProcGlow and WeakAuras: the wider family of proc-alert addons.",
+        "ShadowedUnitFrames, ElvUI and EnhanceQoL: unit frame layout and edit-mode ideas.",
+        "No code from these addons is included.",
+    }, "\n"))
+    local ver = Text(page, "GameFontDisableSmall", B.x, B.y, "")
+    Register(page, { Refresh = function() ver:SetText("Version " .. (ns.VERSION or "")) end })
+    Finish(page, B.y - 14)
+end
+
+---------------------------------------------------------------------------
+-- Alert Style: how alerts look, sound, overlay art, button glow, execute range
+---------------------------------------------------------------------------
+
+do
+    local page = pages.style
+    local function gen() return ns.db.general end
+    local function artOn() return ns.db.general.art end
+    local L, R = Column(page, 16, -6, 310), Column(page, 340, -6, 290)
 
     L:Header("Alerts")
     L:Check{ label = "Spell names", t = gen, key = "showName" }
@@ -415,7 +679,10 @@ do
         local s = ns.SOUNDS[idx]
         pcall(PlaySound, (SOUNDKIT and SOUNDKIT[s.kit]) or s.id, "Master")
     end, "Click to hear the next sound. Buff reminders use the same one." } }, 4)
-    function soundButton:Refresh() self:SetText("Sound: " .. ns.SoundById(ns.db.general.soundKey).label) end
+    function soundButton:Refresh()
+        self:SetText("Sound: " .. ns.SoundById(ns.db.general.soundKey).label)
+        if ns.db.general.sound then self:Enable() else self:Disable() end
+    end
     Register(page, soundButton)
 
     R:Header("Overlay art")
@@ -426,7 +693,7 @@ do
 
     R:Header("Button glow")
     R:Check{ label = "Glow the button of the spell to press", t = gen, key = "glow",
-        tip = "For procs, reactive and execute alerts. Buff reminders have their own switch on the Buff Reminders tab." }
+        tip = "For procs, reactive and execute alerts. Buff reminders have their own switch on the Reminders tab." }
     R:Radio{ label = "Blizzard proc glow", t = gen, key = "glowStyle", value = "blizzard", indent = 4,
         tip = "The style of every Nate's Toolkit button glow, buff reminders included." }
     R:Radio{ label = "Pulsing border", t = gen, key = "glowStyle", value = "border", indent = 4,
@@ -442,12 +709,17 @@ do
         { "Preview", 110, function() ns.Test(6) end,
             "Shows your alerts, button glows, buff reminders and the attack indicator for 6 seconds (/ntk test)." },
         { "Restore defaults", 130, function()
-            wipe(ns.db.general)
-            ns.CopyDefaults(ns.GENERAL_DEFAULTS, ns.db.general)
+            -- the look and the lock live on the General tab: keep them
+            local g = ns.db.general
+            local look, locked = g.look, g.locked
+            wipe(g)
+            ns.CopyDefaults(ns.GENERAL_DEFAULTS, g)
+            g.look, g.locked = look, locked
             Changed(true)
-            RefreshPage("general")
-        end, "Resets this tab. Your alert choices and positions are kept." },
+            RefreshPage("style")
+        end, "Resets this tab. Your alert choices, positions, look and lock are kept." },
     })
+    LockCheck(B)
     Finish(page, B.y)
 end
 
@@ -603,7 +875,7 @@ do
             row.name:SetText(alert.name .. "  " .. (KIND_TAG[alert.kind] or "") .. (alert.custom and "  |cff88ff88custom|r" or ""))
             row.note:SetText(alert.note or "")
             row.enabled:SetChecked(ns.Pref(alert, "enabled"))
-            -- each part is greyed out while it's off for every alert of this kind (General / Buff Reminders tab)
+            -- each part is greyed out while it's off for every alert of this kind (Alert Style / Reminders tab)
             row.sound:SetChecked(ns.Pref(alert, "sound"))
             SetActive(row.sound, alert.reminder and rd.sound or (not alert.reminder and g.sound))
             row.glow:SetChecked(ns.Pref(alert, "glow"))
@@ -638,12 +910,15 @@ do
     Button(page, 284, -384, 112, "Add as reactive", function() Add("usable") end,
         "Alert while this ability can be used (like Overpower).")
     Button(page, 400, -384, 116, "Add as reminder", function() Add("buff") end,
-        "Remind you when this buff is missing (Buff Reminders).")
+        "Remind you when this buff is missing (Reminders tab).")
     Button(page, 520, -384, 100, "List my buffs", function() ns.ListBuffs() end,
         "Prints your current buffs and their spell IDs in chat (out of combat).")
-    Text(page, "GameFontDisableSmall", 16, -414,
+    local addNote = Text(page, "GameFontDisableSmall", 16, -414,
         "Your alerts are added to your current class. Procs WoW Forever reworked are learned by name the first time you " ..
-        "see them out of combat.", 620)
+        "see them out of combat.", 610)
+    -- under the note, however many lines it wraps to
+    status:ClearAllPoints()
+    status:SetPoint("TOPLEFT", addNote, "BOTTOMLEFT", 0, -8)
 end
 
 ---------------------------------------------------------------------------
@@ -667,9 +942,9 @@ do
             "too, with their timer and charges (Lightning Shield's 3 charges, say)." }
     L:Check{ label = "Names", t = rem, key = "showNames", enabledIf = on }
     L:Check{ label = "Sound when a buff drops", t = rem, key = "sound", enabledIf = on,
-        tip = "Out of combat, or as soon as the fight ends if it dropped during it. The sound is chosen on the General tab." }
+        tip = "Out of combat, or as soon as the fight ends if it dropped during it. The sound is chosen on the Alert Style tab." }
     L:Check{ label = "Glow the button that recasts it", t = rem, key = "glow", enabledIf = on,
-        tip = "The glow style is chosen on the General tab." }
+        tip = "The glow style is chosen on the Alert Style tab." }
     L:Slider{ label = "Warn before it runs out", t = rem, key = "expireWarn", min = 0, max = 300, step = 5,
         fmt = function(v) return v == 0 and "off" or (v .. " s") end, enabledIf = on,
         tip = "Shows the buff with a yellow countdown when it has this long left (out of combat)." }
@@ -699,8 +974,9 @@ do
             RefreshPage("reminders")
         end, "Resets this tab. Which buffs you remind yourself of (Alerts tab) is kept." },
     })
-    B:Note("Red with MISSING: recast it. Yellow countdown: about to run out. To move the row, untick Lock positions " ..
-        "on the General tab. /ntk status explains why a reminder isn't showing.")
+    B:Note("Red with MISSING: recast it. Yellow countdown: about to run out. /ntk status explains why a reminder " ..
+        "isn't showing.")
+    LockCheck(B)
 
     B:Header("In combat, when the game won't let a buff be tracked")
     B:Radio{ label = "Show the live buff over the reminder: a drop always shows, but so does the buff while it's up",
@@ -719,7 +995,7 @@ do
     local page = pages.frames
     local function uf() return ns.db.unitframes end
     local function on() return ns.db.unitframes.enabled end
-    local function ApplyUF() if ns.UF then ns.UF.Apply() end end
+    local function ApplyUF() if ns.UF then ns.UF.Apply() end; Changed(true) end
 
     local T = Column(page, 16, -6, 610)
     T:Note("Modern player and target frames you lay out yourself: portrait, health and power bars, texts, cast bar, " ..
@@ -730,7 +1006,7 @@ do
         onChange = ApplyUF, enabledIf = on, tip = "Turning this off brings Blizzard's frames back after a /reload." }
     T:Gap(4)
     local open = T:Buttons({ { "Open the frame editor", 220, function()
-        if ns.UFEditor then ns.UFEditor.Open() end
+        if ns.UFEditor then ns.UFEditor.Open("frames") end
     end, "Click any part of a frame to change it, and drag parts and frames to move them. /ntk frames opens it too." } })
     open:SetHeight(26)
     T:Gap(4)
@@ -785,7 +1061,7 @@ do
     T:Check{ label = "Use Nate's Toolkit nameplates", t = sty, key = "enabled",
         tip = "A flat bar with the name above, level and health % inside, a light border on your target and a cast " ..
             "bar. Off: the game (or your nameplate addon) draws the plates." }
-    T:Check{ label = "Give way to another nameplate addon while it's loaded", t = sty, key = "giveWay",
+    T:Check{ label = "Give way to another nameplate addon while it's loaded", t = sty, key = "giveWay", indent = 20,
         enabledIf = function() return sty().enabled end,
         tip = "While EUI Nameplates, Plater or another nameplate addon is loaded, it draws the plates and only the " ..
             "extras below are added." }
@@ -802,7 +1078,7 @@ do
         end
     end })
     local editPlates = T:Buttons({ { "Open the nameplate editor", 220, function()
-        if ns.PlateEditor then ns.PlateEditor.Open() end
+        if ns.PlateEditor then ns.PlateEditor.Open("nameplates") end
     end, "Sample plates you click to edit: the bar, name, level, health text, cast bar and target border. " ..
         "/ntk plates opens it too." } })
     editPlates:SetHeight(26)
@@ -881,7 +1157,7 @@ do
 
     R:Header("Markers beside the plate")
     R:Check{ label = "Execute range (red skull)", t = function() return np().execute end, key = "enabled",
-        tip = "Beside enemies at or below the execute threshold (General tab). Only if you know Execute or Hammer of Wrath." }
+        tip = "Beside enemies at or below the execute threshold (Alert Style tab). Only if you know Execute or Hammer of Wrath." }
     R:Check{ label = "Interruptible casts (cast icon)", t = function() return np().interrupt end, key = "enabled",
         tip = "Beside enemies casting something you can interrupt. Only if your class has an interrupt." }
     R:Slider{ label = "Marker size", t = function() return np().badges end, key = "size", min = 10, max = 36, step = 1,
@@ -918,11 +1194,12 @@ do
     local B = Column(page, 16, Below(L, R) - 4, 610)
     B:Header("Position on the plate")
     local y = B.y
-    Slider(page, 20, y - 2, { label = "Horizontal offset", t = np, key = "offsetX", min = -60, max = 60, step = 1 })
-    Slider(page, 344, y - 2, { label = "Vertical offset", t = np, key = "offsetY", min = -40, max = 60, step = 1 })
+    Slider(page, 20, y - 2, { label = "Horizontal offset", t = np, key = "offsetX", min = -60, max = 60, step = 1, fmt = Px })
+    Slider(page, 344, y - 2, { label = "Vertical offset", t = np, key = "offsetY", min = -40, max = 60, step = 1, fmt = Px })
     B.y = y - SLIDER_ROW
     B:Note("Debuffs, execute range and interruptible casts are drawn by the game from data it hides from addons, so " ..
-        "they keep working in combat. To move the totem bar, untick Lock positions on the General tab.")
+        "they keep working in combat.")
+    LockCheck(B)
     Finish(page, B.y)
 end
 
@@ -943,7 +1220,7 @@ do
         tip = "Off: the game's tooltips (or another tooltip addon's) are left alone." }
     T:Gap(4)
     local open = T:Buttons({ { "Open the tooltip editor", 220, function()
-        if ns.TooltipEditor then ns.TooltipEditor.Open() end
+        if ns.TooltipEditor then ns.TooltipEditor.Open("tooltips") end
     end, "A sample tooltip you click to edit: lines, border, bars. Drag lines to reorder them. /ntk tips opens it too." } })
     open:SetHeight(26)
     T:Gap(4)
@@ -1082,65 +1359,9 @@ do
             RefreshPage("attack")
         end, "Resets this tab. The sword's position is kept." },
     })
-    B:Note("To move the sword, untick Lock positions on the General tab. /aa opens this tab.")
+    LockCheck(B)
+    B:Note("/aa opens this tab.")
     Finish(page, B.y)
-end
-
----------------------------------------------------------------------------
--- About
----------------------------------------------------------------------------
-
-do
-    local page = pages.about
-    local T = Column(page, 16, -6, 610)
-    local function Para(text)
-        local fs = Text(page, "GameFontHighlight", T.x, T.y, text, T.w)
-        local h = fs:GetStringHeight()
-        if type(h) ~= "number" or h < 10 then
-            local _, breaks = text:gsub("\n", "")
-            h = 14 * (breaks + 1)
-        end
-        T.y = T.y - math.ceil(h) - 10
-    end
-
-    Para("|cff40c0ffNate's Toolkit|r (formerly SpellBeacon) is a combat toolkit for Classic-style clients, built first " ..
-        "for |cffffffffWoW Forever|r.")
-    T:Header("What's where")
-    Para(table.concat({
-        "|cff40c0ffGeneral|r  positions, how alerts look, sound, overlay art, button glow, execute range",
-        "|cff40c0ffAlerts|r  procs, reactive, execute alerts and buff reminders for each class; add your own",
-        "|cff40c0ffBuff Reminders|r  the row of buffs to keep up",
-        "|cff40c0ffUnit Frames|r  player and target frames and their editor",
-        "|cff40c0ffNameplates|r  the plates' look and its editor, your debuffs, dispellable buffs, markers, totem timers",
-        "|cff40c0ffTooltips|r  the game tooltip's look, position, bars and lines, and its editor",
-        "|cff40c0ffAttack|r  the auto-attack sword",
-    }, "\n"))
-    T:Header("How it works in combat")
-    Para("WoW Forever hides buff and health data from addons during a fight. Nate's Toolkit never reads those values: " ..
-        "it asks the game to draw your procs (its native aura display) and to fade execute alerts by a health curve, " ..
-        "so they keep working in combat. /ntk status shows what your client allows.")
-    T:Header("Slash commands")
-    Para(table.concat({
-        "/ntk  options          /ntk test  preview everything          /ntk frames  unit frame editor",
-        "/ntk tips  tooltip editor          /ntk plates  nameplate editor",
-        "/ntk lock | unlock  move things          /ntk reset  default positions",
-        "/ntk add | addreactive | addreminder <spell>          /ntk custom          /ntk remove <name>",
-        "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator",
-    }, "\n"))
-    T:Header("Credits and inspiration")
-    Para(table.concat({
-        "Blizzard's Spell Activation Overlay and action-button proc glow (Retail): the look this addon recreates.",
-        "SpellActivationOverlay: Blizzard's proc overlays on Classic, and overlay art per proc.",
-        "ProcDoc: big pulsing proc alerts for WoW Forever.",
-        "TriggerGlow (UsefulPlatesAndTooltips, by Ironship): health-curve alpha for execute range under hidden health.",
-        "HealBot and DandersFrames: the native AuraContainer technique for auras in combat.",
-        "Proc Alerts by KodeMan, ProcGlow and WeakAuras: the wider family of proc-alert addons.",
-        "ShadowedUnitFrames, ElvUI and EnhanceQoL: unit frame layout and edit-mode ideas.",
-        "No code from these addons is included.",
-    }, "\n"))
-    local ver = Text(page, "GameFontDisableSmall", T.x, T.y, "")
-    Register(page, { Refresh = function() ver:SetText("Version " .. (ns.VERSION or "")) end })
-    Finish(page, T.y - 14)
 end
 
 ---------------------------------------------------------------------------
@@ -1167,6 +1388,20 @@ function ns.OpenOptions(tab)
         InterfaceOptionsFrame_OpenToCategory(panel)
     end
 end
+
+-- An editor opened from a tab hands you back to that tab when it closes. A frame later, so closing the editor
+-- with Esc doesn't close the options again in the same key press; never in combat.
+function ns.ReturnToOptions(tab)
+    if not tab or not pages[tab] or ns.InCombat() then return end
+    C_Timer.After(0, function()
+        -- not while the UI is hidden (Alt+Z, a cinematic): hiding UIParent also closes the editor
+        if not ns.InCombat() and UIParent:IsShown() then ns.OpenOptions(tab) end
+    end)
+end
+
+-- Controls that can't be used in combat (the unit frame size) grey out as a fight starts and come back after it.
+ns.On("PLAYER_REGEN_DISABLED", function() ns.RefreshOptions() end)
+ns.On("PLAYER_REGEN_ENABLED", function() ns.RefreshOptions() end)
 
 function NatesToolkit_OnAddonCompartmentClick()
     ns.OpenOptions()

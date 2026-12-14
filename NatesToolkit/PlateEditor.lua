@@ -34,7 +34,7 @@ end
 ---------------------------------------------------------------------------
 
 local ELEMENTS = {
-    { key = "general", label = "General" },
+    { key = "general", label = "Basics" },
     { key = "bar",     label = "Health bar" },
     { key = "colors",  label = "Bar colours" },
     { key = "target",  label = "Target and mouseover" },
@@ -507,8 +507,8 @@ local function Build()
     end)
     resetAll:SetPoint("BOTTOMLEFT", 12, 12)
     local extras = SmallButton(f, 170, "Extras (Nameplates tab)", function()
+        E.returnTab = "nameplates"
         E.Close()
-        if ns.OpenOptions then ns.OpenOptions("nameplates") end
     end)
     extras:SetPoint("LEFT", resetAll, "RIGHT", 8, 0)
     local done = SmallButton(f, 100, "Done", function() E.Close() end)
@@ -529,9 +529,9 @@ function E.Refresh()
     local other = PS.GivingWayTo()
     if other then
         panel.sub:SetText("|cffffd200" .. other .. " is loaded and draws your plates:|r this is how they look once " ..
-            "it's off (or untick \"Give way\" in General).")
+            "it's off (or untick \"Give way\" in Basics).")
     elseif not Cfg().enabled then
-        panel.sub:SetText("|cffffd200Nate's Toolkit nameplates are off|r (General): the game draws your plates.")
+        panel.sub:SetText("|cffffd200Nate's Toolkit nameplates are off|r (Basics): the game draws your plates.")
     else
         panel.sub:SetText(HINT)
     end
@@ -545,8 +545,10 @@ function E.Select(key)
     E.Refresh()
 end
 
-function E.Open()
+-- fromTab: the options tab it was opened from; closing it goes back there.
+function E.Open(fromTab)
     if not ns.db or not ns.db.nameplates or not ns.db.nameplates.style then return end
+    E.returnTab = fromTab
     if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
     Build()
     PS.Editor = E
@@ -557,6 +559,9 @@ end
 function E.Close()
     if panel and panel:IsShown() then panel:Hide() end
     if ColorPickerFrame and ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
+    local back = E.returnTab
+    E.returnTab = nil
+    if ns.ReturnToOptions then ns.ReturnToOptions(back) end
 end
 
 function E.IsOpen() return panel ~= nil and panel:IsShown() end

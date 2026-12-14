@@ -32,7 +32,7 @@ end
 ---------------------------------------------------------------------------
 
 local FIXED = {
-    { key = "general",  label = "General" },
+    { key = "general",  label = "Basics" },
     { key = "combat",   label = "In combat" },
     { key = "position", label = "Position" },
     { key = "look",     label = "Background and border" },
@@ -141,7 +141,7 @@ end
 
 local HINT = "Click a line, the border or a bar of the sample to edit it. Drag lines to reorder them."
 
--- What giving way means right now, for the General part and the banner.
+-- What giving way means right now, for the Basics part and the banner.
 local function GiveWayStatus()
     local other = TT.OtherTooltipAddon()
     if not other then
@@ -199,7 +199,7 @@ local function Schema(key)
                 b:SetText(E.moverShown and "Done moving the fixed spot" or "Show the fixed spot to move it")
             end
             add(move)
-            add(NoteControl(p, "Off on the General part: the game (or your tooltip addon) places tooltips."),
+            add(NoteControl(p, "Off under Basics: the game (or your tooltip addon) places tooltips."),
                 function() return not Cfg().anchor end)
         elseif key == "look" then
             add(K.Color(p, "Background", getColor(cfg, "bg"), setColor(cfg, "bg")))
@@ -212,7 +212,7 @@ local function Schema(key)
             add(K.Check(p, "Border in item quality colours", get(cfg, "borderQuality"), set(cfg, "borderQuality")))
             add(K.Check(p, "Light shading at the top", get(cfg, "gradient"), set(cfg, "gradient")))
             add(NoteControl(p, "Friendly players' border is set under Friendly players."), FriendlyOn)
-            add(NoteControl(p, "Off on the General part: the game's own look is used."),
+            add(NoteControl(p, "Off under Basics: the game's own look is used."),
                 function() return not Cfg().skin end)
         elseif key == "font" then
             add(K.Slider(p, "Scale", get(cfg, "scale"), set(cfg, "scale"), 0.5, 2, 0.05, Pct))
@@ -263,9 +263,9 @@ local function Schema(key)
             add(NoteControl(p, "Plain: the border colour under Background and border."), FriendlyOn)
             add(NoteControl(p, "The order of the lines, their other settings and the bars are shared with everyone else."),
                 FriendlyOn)
-            add(NoteControl(p, "|cffffd200The unit layout is off|r (General): only reaction, their target and targeted " ..
+            add(NoteControl(p, "|cffffd200The unit layout is off|r (Basics): only reaction, their target and targeted " ..
                 "by follow these ticks."), function() return FriendlyOn() and not Cfg().layout end)
-            add(NoteControl(p, "|cffffd200The look is off|r (General): the border is the game's."),
+            add(NoteControl(p, "|cffffd200The look is off|r (Basics): the border is the game's."),
                 function() return FriendlyOn() and not Cfg().skin end)
         else
             -- a unit line
@@ -317,7 +317,7 @@ local function Schema(key)
             add(NoteControl(p, "Drag lines in the sample, or use the arrows in the list, to change the order."),
                 function() return Cfg().layout end)
             if TT.LINE_DEF[key] and not TT.LINE_DEF[key].added then
-                add(NoteControl(p, "|cffffd200The unit layout is off|r (General): the game shows this line its own way."),
+                add(NoteControl(p, "|cffffd200The unit layout is off|r (Basics): the game shows this line its own way."),
                     function() return not Cfg().layout end)
             end
         end
@@ -871,7 +871,7 @@ function E.Refresh()
     panel.header:SetText(Label(E.element))
     local other = TT.GivingWayTo()
     panel.sub:SetText(other and ("|cffffd200" .. other .. " is loaded and styles your tooltips:|r this is how they look " ..
-        "once it's off (or untick \"Give way\" in General).") or HINT)
+        "once it's off (or untick \"Give way\" in Basics).") or HINT)
     for _, b in ipairs(sampleTabs) do b:SetSelected(b.kind == E.sample) end
     LayoutList()
     E.RefreshControls()
@@ -890,8 +890,10 @@ function E.Select(key)
     E.Refresh()
 end
 
-function E.Open()
+-- fromTab: the options tab it was opened from; closing it goes back there.
+function E.Open(fromTab)
     if not ns.db or not ns.db.tooltip then return end
+    E.returnTab = fromTab
     if SettingsPanel and SettingsPanel:IsShown() then pcall(HideUIPanel, SettingsPanel) end
     Build()
     TT.Editor = E
@@ -903,6 +905,9 @@ function E.Close()
     if panel and panel:IsShown() then panel:Hide() end
     E.ToggleMover(false)
     if ColorPickerFrame and ColorPickerFrame:IsShown() then ColorPickerFrame:Hide() end
+    local back = E.returnTab
+    E.returnTab = nil
+    if ns.ReturnToOptions then ns.ReturnToOptions(back) end
 end
 
 function E.IsOpen() return panel ~= nil and panel:IsShown() end

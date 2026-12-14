@@ -28,7 +28,7 @@ local function G() return ns.db.general end
 ---------------------------------------------------------------------------
 
 -- A box that shows while positions are unlocked: drag it to move what hangs on it, right-click for the options
--- tab that belongs to it (`tab`, default General).
+-- tab that belongs to it (`tab`, default Alert Style).
 local function MakeAnchor(key, label, w, h, tab)
     local f = CreateFrame("Frame", "NatesToolkit" .. key .. "Anchor", UIParent)
     f:SetSize(w, h)
@@ -53,7 +53,7 @@ local function MakeAnchor(key, label, w, h, tab)
         ns.db.anchors[key] = { p, "UIParent", rp, x, y }
     end)
     f:SetScript("OnMouseUp", function(_, button)
-        if button == "RightButton" and ns.OpenOptions then ns.OpenOptions(tab or "general") end
+        if button == "RightButton" and ns.OpenOptions then ns.OpenOptions(tab or "style") end
     end)
     return f
 end

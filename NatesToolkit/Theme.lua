@@ -418,38 +418,54 @@ local UF_LOOK = {
         shape = "round" },
 }
 
+local function LookKey(look)
+    if look == nil then look = ns.db and ns.db.general and ns.db.general.look end
+    return look == "classic" and "classic" or "modern"
+end
+
+-- One unit frame's look parts (look: nil = the current one). element: only that part ("health", "power",
+-- "portrait"); nil = all of them. Used by the switch and when a frame or part is reset to its defaults.
+function T.WriteFrameLook(s, look, element)
+    if type(s) ~= "table" then return end
+    local u = UF_LOOK[LookKey(look)]
+    if not element or element == "frame" then s.border, s.bgAlpha = u.border, u.bgAlpha end
+    if s.health and (not element or element == "frame" or element == "health") then s.health.texture = u.health end
+    if s.power and (not element or element == "frame" or element == "power") then s.power.texture = u.power end
+    if s.portrait and (not element or element == "frame" or element == "portrait") then
+        s.portrait.style, s.portrait.shape = u.portraitStyle, u.shape
+    end
+end
+
+-- The tooltip's look parts (look: nil = the current one).
+function T.WriteTooltipLook(tt, look)
+    if type(tt) ~= "table" then return end
+    look = LookKey(look)
+    if look == "modern" then
+        tt.bg = { r = 0.06, g = 0.06, b = 0.07, a = 0.94 }
+        tt.border = { r = 0, g = 0, b = 0, a = 1 }
+        tt.borderSize = 1
+        for _, k in ipairs({ "health", "power" }) do
+            if type(tt[k]) == "table" then tt[k].texture = "flat" end
+        end
+    else
+        tt.bg = { r = 0.05, g = 0.05, b = 0.07, a = 0.92 }
+        tt.border = { r = 0.32, g = 0.32, b = 0.36, a = 1 }
+        for _, k in ipairs({ "health", "power" }) do
+            if type(tt[k]) == "table" then tt[k].texture = "blizzard" end
+        end
+    end
+end
+
 -- Writes the chosen look into the unit frame and tooltip settings (no redraw: settings may still be loading).
 function T.WriteLook(look)
     if not ns.db then return end
-    look = look == "classic" and "classic" or "modern"
+    look = LookKey(look)
     ns.db.general.look = look
-    local u = UF_LOOK[look]
     local uf = ns.db.unitframes
     if uf and uf.frames then
-        for _, s in pairs(uf.frames) do
-            s.border, s.bgAlpha = u.border, u.bgAlpha
-            if s.health then s.health.texture = u.health end
-            if s.power then s.power.texture = u.power end
-            if s.portrait then s.portrait.style, s.portrait.shape = u.portraitStyle, u.shape end
-        end
+        for _, s in pairs(uf.frames) do T.WriteFrameLook(s, look) end
     end
-    local tt = ns.db.tooltip
-    if type(tt) == "table" then
-        if look == "modern" then
-            tt.bg = { r = 0.06, g = 0.06, b = 0.07, a = 0.94 }
-            tt.border = { r = 0, g = 0, b = 0, a = 1 }
-            tt.borderSize = 1
-            for _, k in ipairs({ "health", "power" }) do
-                if type(tt[k]) == "table" then tt[k].texture = "flat" end
-            end
-        else
-            tt.bg = { r = 0.05, g = 0.05, b = 0.07, a = 0.92 }
-            tt.border = { r = 0.32, g = 0.32, b = 0.36, a = 1 }
-            for _, k in ipairs({ "health", "power" }) do
-                if type(tt[k]) == "table" then tt[k].texture = "blizzard" end
-            end
-        end
-    end
+    T.WriteTooltipLook(ns.db.tooltip, look)
 end
 
 -- The General tab's switch: write the look, then redraw everything.

@@ -122,7 +122,7 @@ local function RefreshOwned(button)
 end
 
 -- Switch the glow for `key` on or off. With hasAlpha, alpha (possibly a secret value) sets its opacity.
--- Alert glows also need the General tab's switch; ownSwitch is for features that have their own (buff reminders).
+-- Alert glows also need the Alert Style tab's switch; ownSwitch is for features that have their own (buff reminders).
 function Glow.Set(key, names, on, alpha, hasAlpha, ownSwitch)
     local wanted = (on and (ownSwitch or G().glow)) and ButtonsFor(names) or {}
     local keep = {}

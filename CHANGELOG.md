@@ -6,6 +6,32 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Options: the **General** tab is now a landing page. It has a card for each editor (unit frames, nameplates,
+  tooltips) showing whether that part is on, so they open in one click. It also has Preview everything, an
+  Unlock / Lock positions button, Reset positions, every feature's on/off switch with a button to its tab, the
+  Modern / Classic look, **one font** for unit frames, nameplates and tooltips, and the main sizes (alert icons,
+  buff reminder icons, both unit frames, tooltips, the attack indicator). Slash commands and credits from the old
+  About tab are at the bottom.
+- Options: tabs with something to drag (Alert Style, Reminders, Nameplates, Attack) have a *Lock positions*
+  switch, the same one as on General.
+
+### Changed
+- Options: the alert look, sound, overlay art, button glow and execute settings moved to a new **Alert Style** tab.
+  *Buff Reminders* is now *Reminders*, and the About tab folded into General.
+- Editors opened from the options go back to the tab you came from when you close them.
+- Over a slider the mouse wheel scrolls the page; Shift + wheel nudges the slider, so scrolling never changes a
+  setting by accident.
+- The nameplate and tooltip editors' *General* section is now *Basics*, so it can't be mistaken for the General tab.
+- Right-clicking the alerts or overlay art box opens the Alert Style tab.
+
+### Fixed
+- Alert Style's *Restore defaults* no longer locks your positions or switches the look back to Modern.
+- Restoring the tooltip defaults or resetting a unit frame keeps the Classic look if that's the one you use.
+- Turning unit frames on or off also updates what hangs on the target frame (DoT marker, range mark).
+- Options: a greyed-out choice greys its label too, the sound picker greys out while alert sound is off, the
+  nameplate offsets show px, and the Alerts tab's status line no longer overlaps the note above it.
+
 ## [2.9.0] - 2026-12-13
 
 ### Added

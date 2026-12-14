@@ -717,8 +717,10 @@ function E.Select(frameKey, element)
     E.RefreshOverlays()
 end
 
-function E.Open()
+-- fromTab: the options tab it was opened from; closing it goes back there.
+function E.Open(fromTab)
     if ns.InCombat() then ns.Print("Leave combat to edit unit frames.") return end
+    E.returnTab = fromTab
     local cfg = ns.db.unitframes
     if not cfg.enabled then
         cfg.enabled = true
@@ -745,6 +747,9 @@ function E.Close()
         ns.UF.SetPreview(false)
         ns.UF.Apply()
     end
+    local back = E.returnTab
+    E.returnTab = nil
+    if ns.ReturnToOptions then ns.ReturnToOptions(back) end
 end
 
 ns.On("PLAYER_REGEN_DISABLED", function()

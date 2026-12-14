@@ -735,7 +735,7 @@ R.Reload = R.Rebuild
 function R.ShowTest(seconds)
     seconds = seconds or 6
     if not RD().enabled then
-        ns.Print("Buff reminders are off. Turn them on on the Buff Reminders tab.")
+        ns.Print("Buff reminders are off. Turn them on in /ntk (General or Reminders tab).")
         return
     end
     testToken = testToken + 1
