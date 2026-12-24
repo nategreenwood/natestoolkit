@@ -6,10 +6,16 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.12.0] - 2026-12-23
+
 ### Added
 - Nameplates: a friendly player's **title** can be written with their name ("Sergeant Tamsin Ashdown", "Tamsin Ashdown the
   Patient") instead of on its own line. Pick *With the name*, *Own line* or *Off* in the nameplate editor, under
   *Friendly players*. It stays on its own line unless you change it.
+
+### Fixed
+- Nameplates: a player whose surname the game hides in combat could cause an error that left their plate half-updated.
+- Nameplates: a name that also appears inside its title ("Champion Champ") is no longer garbled.
 
 ## [2.11.0] - 2026-12-23
 
