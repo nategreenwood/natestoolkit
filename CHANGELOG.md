@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-23
+
 ### Added
 - Options: the **General** tab is now a landing page. It has a card for each editor (unit frames, nameplates,
   tooltips) showing whether that part is on, so they open in one click. It also has Preview everything, an
