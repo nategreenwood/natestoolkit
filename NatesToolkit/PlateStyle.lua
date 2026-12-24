@@ -38,7 +38,8 @@ PS.DEFAULTS = {
     target = { border = { r = 1, g = 1, b = 1 }, glow = true, scale = 1, hover = true },
     -- names: "both" shows a WoW Forever player's first name and surname, "first" only the first name
     name = { enabled = true, size = 11, x = 0, y = 3, align = "LEFT", color = "white", names = "both" },
-    level = { enabled = true, size = 10, x = 4, y = 0, difficulty = false },
+    -- color: "difficulty" (grey, green, yellow, orange or red, by the level's distance from yours) or "white"
+    level = { enabled = true, size = 10, x = 4, y = 0, color = "difficulty" },
     hp = { mode = "percent", size = 10, x = -4, y = 0 },
     cast = { enabled = true, height = 10, gap = 2, icon = true, text = true, size = 9,
         color = { r = 1, g = 0.7, b = 0.1 }, shield = { r = 0.55, g = 0.55, b = 0.6 } },
@@ -56,7 +57,11 @@ local function Cfg() return ns.db.nameplates.style end
 local function Report(where, err) if ns.Report then ns.Report(where, err) end end
 
 function PS.Init()
-    ns.db.nameplates.style = ns.UF.DeepDefaults(PS.DEFAULTS, ns.db.nameplates.style or {})
+    local style = ns.db.nameplates.style or {}
+    -- Up to 2.9.0 the level's colour was a yes / no, "difficulty", off by default. A saved "no" can't be told from
+    -- that default, so either answer becomes the new default, level.color = "difficulty".
+    if type(style.level) == "table" then style.level.difficulty = nil end
+    ns.db.nameplates.style = ns.UF.DeepDefaults(PS.DEFAULTS, style)
 end
 
 function PS.RestoreDefaults()
@@ -512,12 +517,98 @@ function PS.BarColor(unit)
     return Rgb(cfg.friendly)
 end
 
-local function DifficultyColor(level)
+-- Level colours, relative to your own level: grey, green, yellow, orange or red (down to PS.PlayerLevelChanged).
+
+-- Your level, or nil while it was never readable. The highest seen counts: right after a level-up UnitLevel can
+-- still give the old one, and it may be hidden in combat.
+local playerLevel
+local function PlayerLevel()
+    local ok, level = pcall(UnitLevel, "player")
+    level = ok and Plain(level)
+    if type(level) == "number" and level > (playerLevel or 0) then playerLevel = level end
+    return playerLevel
+end
+
+-- How many levels below you still give experience (green rather than grey).
+local function GreenRange(player)
+    if type(GetQuestGreenRange) == "function" then
+        local ok, range = pcall(GetQuestGreenRange, "player")
+        range = ok and Plain(range)
+        if type(range) == "number" then return range end
+    end
+    -- the classic rules: the highest grey level is 0 up to level 5, then falls further behind as you level
+    if player <= 5 then return player - 1 end
+    if player <= 39 then return math.floor(player / 10) + 4 end
+    if player <= 59 then return math.floor(player / 5) end
+    return 8
+end
+
+-- The game's own colour for a level, when it has a function for it and the answer can be read.
+local function ClientColor(level)
     local fn = GetCreatureDifficultyColor or GetQuestDifficultyColor
-    if type(fn) ~= "function" then return 1, 0.82, 0 end
+    if type(fn) ~= "function" then return nil end
     local ok, c = pcall(fn, level)
-    if ok and type(c) == "table" then return c.r, c.g, c.b end
-    return 1, 0.82, 0
+    if not ok or C.IsSecret(c) or type(c) ~= "table" then return nil end
+    local r, g, b = Plain(c.r), Plain(c.g), Plain(c.b)
+    if type(r) == "number" and type(g) == "number" and type(b) == "number" then return r, g, b end
+    return nil
+end
+
+-- The colour for a readable level.
+local function DifficultyColor(level)
+    if level <= 0 then return 1, 0.3, 0.25 end -- "??": a boss, or far above you
+    local r, g, b = ClientColor(level)
+    if r then return r, g, b end
+    local player = PlayerLevel()
+    if not player then return 0.95, 0.95, 0.95 end
+    local diff = level - player
+    if diff >= 5 then return 1, 0.1, 0.1 end
+    if diff >= 3 then return 1, 0.5, 0.25 end
+    if diff >= -2 then return 1, 0.82, 0 end
+    if -diff <= GreenRange(player) then return 0.25, 0.75, 0.25 end
+    return 0.5, 0.5, 0.5
+end
+
+-- The same colours as a curve over levels, for the client to look a hidden level up in. Every change of colour
+-- gets a point on both sides, so whole levels come out exact however the curve blends between points.
+local function BuildLevelCurve(player)
+    local curve = C_CurveUtil.CreateColorCurve()
+    local r, g, b = DifficultyColor(-1)
+    local lastX = -1
+    curve:AddPoint(lastX, CreateColor(r, g, b, 1))
+    for level = 1, player + 5 do -- red from there on
+        local r2, g2, b2 = DifficultyColor(level)
+        if r2 ~= r or g2 ~= g or b2 ~= b then
+            if level - 1 > lastX then curve:AddPoint(level - 1, CreateColor(r, g, b, 1)) end
+            curve:AddPoint(level, CreateColor(r2, g2, b2, 1))
+            r, g, b, lastX = r2, g2, b2, level
+        end
+    end
+    return curve
+end
+
+local levelCurve, levelCurveFor -- the curve (false: can't be made) and the player level it was built for
+local function LevelCurve()
+    local player = PlayerLevel()
+    if not player then return nil end
+    if levelCurveFor ~= player then
+        levelCurveFor = player
+        levelCurve = false
+        if C_CurveUtil and C_CurveUtil.CreateColorCurve and CreateColor then
+            local ok, curve = pcall(BuildLevelCurve, player)
+            if ok then levelCurve = curve end
+        end
+    end
+    return levelCurve or nil
+end
+
+local function ColorFromCurve(fs, curve, level) fs:SetTextColor(curve:Evaluate(level):GetRGB()) end
+
+-- You gained a level (newLevel, when the game says so): the colours are worked out afresh.
+function PS.PlayerLevelChanged(newLevel)
+    newLevel = Plain(newLevel)
+    if type(newLevel) == "number" and newLevel > (playerLevel or 0) then playerLevel = newLevel end
+    levelCurveFor = nil
 end
 
 function PS.UpdateColor(s)
@@ -576,23 +667,33 @@ function PS.UpdateName(s)
     pcall(s.name.SetText, s.name, text)
 end
 
+-- In combat the level may be hidden: it's still written, in the colour of the last level read for this unit
+-- (s.knownLevel, forgotten when the plate goes to another unit). With none read, the client is asked to pick the
+-- colour from a curve; when it won't, the level is white until it can be read.
 function PS.UpdateLevel(s)
-    local cfg = Cfg().level
     local ok, level = pcall(UnitLevel, s.unit)
-    if not ok then s.level:SetText(""); return end
-    if C.IsSecret(level) then
-        s.level:SetTextColor(0.95, 0.95, 0.95)
-        if not SetFormatted(s.level, "%d", level) then s.level:SetText("") end
-        return
+    local hidden = ok and C.IsSecret(level)
+    if not ok or (not hidden and type(level) ~= "number") then s.level:SetText(""); return end
+    local known
+    if hidden then
+        known = s.knownLevel
+    else
+        known = level
+        if level ~= 0 then s.knownLevel = level end -- 0: the game doesn't know it yet
     end
-    if type(level) ~= "number" then s.level:SetText(""); return end
-    if level <= 0 then
+    if known and known <= 0 then
         s.level:SetText("??")
-        s.level:SetTextColor(1, 0.3, 0.25)
-        return
+    elseif not hidden then
+        s.level:SetText(tostring(level))
+    elseif not SetFormatted(s.level, "%d", level) then
+        s.level:SetText("")
     end
-    s.level:SetText(tostring(level))
-    if cfg.difficulty then s.level:SetTextColor(DifficultyColor(level)) else s.level:SetTextColor(0.95, 0.95, 0.95) end
+    if Cfg().level.color == "difficulty" then
+        if known then s.level:SetTextColor(DifficultyColor(known)); return end
+        local curve = LevelCurve()
+        if curve and pcall(ColorFromCurve, s.level, curve, level) then return end
+    end
+    s.level:SetTextColor(0.95, 0.95, 0.95)
 end
 
 function PS.UpdateHealth(s)
@@ -774,6 +875,7 @@ function PS.Attach(plate, d, unit)
         s:SetFrameLevel(plate:GetFrameLevel() + 1)
         d.style = s
     end
+    if s.unit ~= unit then s.knownLevel = nil end -- another unit (PS.Detach clears s.unit), another level
     s.unit, s.plate = unit, plate
     local isPlayer = C.Ask(UnitIsPlayer, unit)
     local canAttack = C.Ask(UnitCanAttack, "player", unit)
@@ -932,8 +1034,15 @@ function PS.FillSample(s, data)
     s.name:SetText(name)
     s.health:SetMinMaxValues(0, 100)
     s.health:SetValue(data.pct)
-    s.level:SetText(tostring(data.level))
-    if cfg.level.difficulty then s.level:SetTextColor(DifficultyColor(data.level)) else s.level:SetTextColor(0.95, 0.95, 0.95) end
+    -- levels around your own, so the samples show the different colours
+    local player = PlayerLevel()
+    local level = player and data.levelOffset and math.max(1, player + data.levelOffset) or data.level
+    s.level:SetText(tostring(level))
+    if cfg.level.color == "difficulty" then
+        s.level:SetTextColor(DifficultyColor(level))
+    else
+        s.level:SetTextColor(0.95, 0.95, 0.95)
+    end
     local mode = cfg.hp.mode
     s.hp:SetTextColor(0.95, 0.95, 0.95)
     if mode == "percent" then s.hp:SetText(data.pct .. "%")

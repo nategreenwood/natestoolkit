@@ -15,6 +15,13 @@ becomes the release notes on GitHub and CurseForge.
   About tab are at the bottom.
 - Options: tabs with something to drag (Alert Style, Reminders, Nameplates, Attack) have a *Lock positions*
   switch, the same one as on General.
+- Nameplates: the level is coloured by how it compares with yours: grey (far below you), green, yellow, orange (3 or 4
+  above) and red (5 or more above, and "??" bosses). It's on by default, also for existing settings. Turn it off, or
+  hide the level, on the Nameplates tab under *Look*, or in the nameplate editor under *Level*. In combat, where WoW
+  Forever can hide levels, a plate keeps the colour it had; one that first appears during the fight may have a white
+  level until the fight is over.
+- `/ntk sctprobe`: a diagnostic for planned scrolling combat text. While you fight, it notes which combat events this
+  client sends addons and which numbers it hides. It draws nothing, and saves no names or chat text.
 
 ### Changed
 - Options: the alert look, sound, overlay art, button glow and execute settings moved to a new **Alert Style** tab.
@@ -26,6 +33,7 @@ becomes the release notes on GitHub and CurseForge.
 - Right-clicking the alerts or overlay art box opens the Alert Style tab.
 
 ### Fixed
+- Options: the Nameplates tab hit an error while refreshing, so some of its options didn't show their saved state.
 - Alert Style's *Restore defaults* no longer locks your positions or switches the look back to Modern.
 - Restoring the tooltip defaults or resetting a unit frame keeps the Classic look if that's the one you use.
 - Turning unit frames on or off also updates what hangs on the target frame (DoT marker, range mark).

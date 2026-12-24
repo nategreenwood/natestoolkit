@@ -67,7 +67,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 - **Alerts:** each class's list. Tick alerts and reminders on or off, and turn off sound, glow or art for a single one (greyed out while that part is off for all of them). Here you can also add your own proc, reactive or reminder alerts and list your current buffs with their IDs.
 - **Reminders:** turn the row on or off, whether buffs that are up also show (with timer and charges), names, a sound when a buff drops, a glow on the button that recasts it, the expiry warning, hiding while resting or mounted, when to show it (always, in combat, out of combat), grow direction, icon size and spacing, and what to do in combat with a buff the game won't let it track.
 - **Unit Frames:** turn the frames on, hide Blizzard's, open the editor, quick styles.
-- **Nameplates:** the look (on or off, give way to another nameplate addon, open the editor), your debuffs, buffs you can dispel, player titles and guilds, the SipCheck line, execute and interrupt markers, **your target's extras** (combo points, DoT marker and kill skull, range mark), totem timers, and the offset on the plate. Each has its own switch.
+- **Nameplates:** the look (on or off, the level and whether it's coloured by difficulty, give way to another nameplate addon, open the editor), your debuffs, buffs you can dispel, player titles and guilds, the SipCheck line, execute and interrupt markers, **your target's extras** (combo points, DoT marker and kill skull, range mark), totem timers, and the offset on the plate. Each has its own switch.
 - **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Give way to another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
 - **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
 
@@ -86,6 +86,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 | `/ntk remove <name or number>` | Remove an alert you added (or use its Remove button on the Alerts tab) |
 | `/ntk buffs` | List your buffs with their IDs (out of combat) |
 | `/ntk status` | Diagnostics |
+| `/ntk sctprobe [seconds]` | Groundwork for scrolling combat text: for 60 seconds (or the time you give) it notes which combat events this client sends addons and which numbers it hides, then prints a summary. Fight something while it runs, then `/reload` to save the full results in `NatesToolkitDB.combatProbe`. It keeps the last 5 runs and never saves names or chat text. `stop`, `report` and `clear` also work |
 | `/ntk reset` | Put everything back in its default place |
 | `/aa` | Attack indicator options (`/aa test` previews it; `/aa lock`, `unlock`, `reset` are the same as `/ntk`'s) |
 
@@ -109,6 +110,7 @@ NatesToolkit/
   Tooltips.lua, TooltipEditor.lua tooltips and their editor
   Nameplates.lua, PlateStyle.lua, PlateEditor.lua  nameplates, their look and its editor
   TargetInfo.lua DoT marker, kill skull and range mark
+  CombatProbe.lua /ntk sctprobe: what this client tells addons in a fight
   Options.lua   options window
 build.ps1       creates dist\NatesToolkit-<version>.zip
 install.ps1     copies the addon into WoW

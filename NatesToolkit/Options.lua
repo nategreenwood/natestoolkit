@@ -44,6 +44,7 @@ end
 ---------------------------------------------------------------------------
 -- Widgets. Option tables: label, t (returns the settings table; it can be swapped by "Restore defaults"),
 -- key, tip, onChange (default: apply everything), enabledIf (greyed out while it returns false).
+-- A check for a setting that isn't true / false has the values it stands for: on (ticked) and off.
 ---------------------------------------------------------------------------
 
 local function Register(page, c)
@@ -114,12 +115,15 @@ local function Checkbox(page, x, y, o)
     AddLabel(cb, o.label)
     if o.tip then Tooltip(cb, o.label, o.tip) end
     cb:SetScript("OnClick", function(self)
-        o.t()[o.key] = self:GetChecked() and true or false
+        local on = self:GetChecked() and true or false
+        if o.on ~= nil then o.t()[o.key] = on and o.on or o.off else o.t()[o.key] = on end
         if o.onChange then o.onChange() else Changed(true) end
         RefreshPage(page.key) -- options that depend on this one
     end)
     function cb:Refresh()
-        self:SetChecked(o.t()[o.key] and true or false)
+        local v = o.t()[o.key]
+        if o.on ~= nil then v = v == o.on end
+        self:SetChecked(v and true or false)
         SetActive(self, Active(o))
     end
     return Register(page, cb)
@@ -1061,6 +1065,15 @@ do
     T:Check{ label = "Use Nate's Toolkit nameplates", t = sty, key = "enabled",
         tip = "A flat bar with the name above, level and health % inside, a light border on your target and a cast " ..
             "bar. Off: the game (or your nameplate addon) draws the plates." }
+    local function lvl() return ns.db.nameplates.style.level end
+    T:Check{ label = "Show the level", t = lvl, key = "enabled", indent = 20,
+        enabledIf = function() return sty().enabled end,
+        tip = "The unit's level, inside the left end of the bar. Its size and place are in the nameplate editor." }
+    T:Check{ label = "Colour it by difficulty", t = lvl, key = "color", on = "difficulty", off = "white", indent = 40,
+        enabledIf = function() return sty().enabled and lvl().enabled end,
+        tip = "Compared with your level: grey far below you, green lower, yellow about the same, orange 3 or 4 " ..
+            "above, red 5 or more above and for bosses (??). Off: white. In combat, a plate that first appears " ..
+            "during the fight may have a white level until the fight is over." }
     T:Check{ label = "Give way to another nameplate addon while it's loaded", t = sty, key = "giveWay", indent = 20,
         enabledIf = function() return sty().enabled end,
         tip = "While EUI Nameplates, Plater or another nameplate addon is loaded, it draws the plates and only the " ..
@@ -1142,7 +1155,7 @@ do
         "options, for everywhere it shows.", nil, 0)
     L:Slider{ label = "Icon size", t = sip, key = "iconSize", min = 10, max = 32, step = 1, fmt = Px,
         onChange = sipChanged, enabledIf = function() return sipOn() and ns.SipStyle() == "icon" end }
-    local _, sipOptions = L:Buttons({
+    local sipOptions = L:Buttons({
         { "SipCheck options", 130, function()
             if type(SipCheck) == "table" and type(SipCheck.OpenOptions) == "function" then pcall(SipCheck.OpenOptions) end
         end, "Turn SipCheck on or off, its safety margin, how its advice reads, and its own box." } }, 4)

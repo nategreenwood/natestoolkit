@@ -400,6 +400,7 @@ local function Help()
     ns.Print("  /ntk buffs - your buffs and their spell IDs")
     ns.Print("  /ntk status - what Nate's Toolkit can see on this client")
     ns.Print("  /ntk dots - DoTs tracked on your target, and the range mark")
+    ns.Print("  /ntk sctprobe [seconds] - test what this client tells addons in a fight (for combat text)")
     ns.Print("  /aa - attack indicator options")
 end
 
@@ -461,6 +462,8 @@ SlashCmdList.NATESTOOLKIT = function(input)
         ns.Status()
     elseif cmd == "dots" or cmd == "range" then
         if ns.TargetInfo then ns.TargetInfo.Status() end
+    elseif cmd == "sctprobe" then
+        if ns.CombatProbe then ns.CombatProbe.Command(arg) end
     elseif cmd == "reset" then
         ns.ResetPositions()
         ns.Print("Everything is back in its default place.")

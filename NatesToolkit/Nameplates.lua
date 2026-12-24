@@ -1094,8 +1094,28 @@ for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER
     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
     "PLAYER_TOTEM_UPDATE", "UNIT_FACTION", "UNIT_NAME_UPDATE", "UNIT_TARGET", "SPELLS_CHANGED", "PLAYER_REGEN_DISABLED",
     "PLAYER_REGEN_ENABLED", "UNIT_HEALTH_FREQUENT", "UNIT_LEVEL", "UNIT_FLAGS", "RAID_TARGET_UPDATE",
-    "UPDATE_MOUSEOVER_UNIT", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_SUCCEEDED" }) do
+    "UPDATE_MOUSEOVER_UNIT", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_SUCCEEDED",
+    "PLAYER_LEVEL_UP" }) do
     pcall(ev.RegisterEvent, ev, e)
+end
+
+-- Every plate's level text and colour again.
+local function RefreshLevels()
+    for _, d in pairs(plates) do
+        if d.styled and d.style then
+            local ok, err = pcall(ns.PlateStyle.UpdateLevel, d.style)
+            if not ok then Report("nameplate levels", err) end
+        end
+    end
+end
+
+-- The same a moment later, once the game's own functions have caught up (with your new level, or with the end of
+-- a fight).
+local function RefreshLevelsSoon()
+    C_Timer.After(0.5, function()
+        ns.PlateStyle.PlayerLevelChanged()
+        RefreshLevels()
+    end)
 end
 
 -- Our look's part of each event (PlateStyle.lua), for plates it's drawn on.
@@ -1119,6 +1139,13 @@ local function StyleEvent(event, unit)
         if s then PS.UpdateName(s); PS.UpdateNameColor(s) end
     elseif event == "UNIT_LEVEL" then
         if s then PS.UpdateLevel(s) end
+        if unit == "player" then PS.PlayerLevelChanged(); RefreshLevels() end -- every colour is relative to yours
+    elseif event == "PLAYER_LEVEL_UP" then
+        PS.PlayerLevelChanged(unit) -- the event's first argument is the new level
+        RefreshLevels()
+        RefreshLevelsSoon()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        RefreshLevelsSoon() -- levels hidden during the fight can be read again
     elseif event == "RAID_TARGET_UPDATE" then
         for _, pd in pairs(plates) do if pd.styled and pd.style then PS.UpdateRaid(pd.style) end end
     elseif event == "UPDATE_MOUSEOVER_UNIT" then

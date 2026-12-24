@@ -32,6 +32,16 @@ First file: upload `dist/NatesToolkit-<version>.zip` (`.\build.ps1` makes it), w
 ### A modern look, or the classic one
 Everything Nate's Toolkit draws shares one clean style: dark flat panels, thin black borders, flat bars and one blue accent, in the options, the three editors, the unit frames, tooltips, alerts, buff reminders and totem timers. Prefer Blizzard's look? **Look → Classic** on the General tab brings back Blizzard-style bars, the golden proc ring and round portraits, and keeps your sizes and positions.
 
+### Everything one click away
+`/ntk` opens a **General** page with what you change most:
+- a card for each **click-to-edit editor** (unit frames, nameplates, tooltips), showing whether that part is on
+- an on/off switch for every feature, with a button to the rest of its settings
+- the Modern or Classic look, and **one font** for the unit frames, nameplates and tooltips
+- the main sizes: alert and reminder icons, unit frames, tooltips and the attack sword
+- **Preview everything**, and one button that unlocks every movable box so you can drag it into place
+
+Close an editor and you're back on the page you came from.
+
 ### Proc alerts
 Clearcasting, Shadow Trance, Hot Streak, Fingers of Frost, Maelstrom Weapon, Eclipse, Nature's Grace and more. Each alert shows:
 - the spell icon with its timer and stacks
@@ -82,6 +92,7 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 
 ### Nameplates
 - **A look of its own:** a flat, bordered bar with the name above it, the level and health % inside, a cast bar and a soft glow on your target. Set it up in a **click-to-edit editor** (`/ntk plates`).
+- **Level colours:** the level shows how tough an enemy is for you: grey, green, yellow, orange or red, and red ?? for bosses. Prefer plain white, or no level at all? One tick each.
 - **Friendly NPCs** get simpler plates in the same style: their name with their `<title>` under it (Innkeeper, Trade Supplies).
 - **Friendly players** get a plate of their own: a centred name in class colours, their title and `<guild>`, and a health bar that shows always, only on your target, or never. Put the title and guild **above the bar** or under it, and choose the bar's colour, size and texts.
 - **First name and surname:** players' plates show both of their WoW Forever names, or only the first name if you prefer.
@@ -131,7 +142,7 @@ A sword that stays **silver** while you're idle and turns **red** while you auto
 - **Per-alert switches:** turn each alert on or off, and its sound, glow and art separately.
 - **Your own alerts:** add any proc, reactive ability or buff reminder by spell name or ID.
 - **Look and layout:** modern or classic look, icon size, spacing, grow direction, time on screen, opacity, sounds, overlay art size and opacity, button glow style (Blizzard proc glow or pulsing border), combat-only mode, and drag-to-place anchors.
-- **One place for each setting:** Options → AddOns → Nate's Toolkit, the addon-compartment button, or `/ntk`. One lock and one reset for everything you can move.
+- **Easy to find:** Options → AddOns → Nate's Toolkit, the addon-compartment button, or `/ntk`. One lock and one reset for every movable box.
 
 ![The Alerts tab of the options](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/options-alerts.jpg)
 

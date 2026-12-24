@@ -146,10 +146,15 @@ local function Schema(key)
             local l = t("level")
             add(K.Check(p, "Show the level", get(l, "enabled"), set(l, "enabled")))
             add(K.Slider(p, "Text size", get(l, "size"), set(l, "size"), 6, 20, 1))
-            add(K.Check(p, "In difficulty colours", get(l, "difficulty"), set(l, "difficulty")))
+            add(K.Choice(p, "Level colour", get(l, "color"), set(l, "color"),
+                { { "difficulty", "By difficulty" }, { "white", "White" } }))
+            add(NoteControl(p, "By difficulty, compared with your level: |cff808080grey|r far below you, " ..
+                "|cff40bf40green|r lower, |cffffd100yellow|r about the same, |cffff8040orange|r 3 or 4 above, " ..
+                "|cffff4d40red|r 5 or more above, and for bosses (\"??\")."))
             add(K.Slider(p, "Move left / right", get(l, "x"), set(l, "x"), -60, 120, 1, Px))
             add(K.Slider(p, "Move up / down", get(l, "y"), set(l, "y"), -30, 30, 1, Px))
-            add(NoteControl(p, "\"??\" for bosses. In combat on WoW Forever the level is shown in white."))
+            add(NoteControl(p, "WoW Forever can hide levels from addons in combat. A plate then keeps the colour it " ..
+                "had; one that first appears during the fight may have a white level until the fight is over."))
         elseif key == "hp" then
             local h = t("hp")
             add(K.Choice(p, "Show", get(h, "mode"), set(h, "mode"),
@@ -251,18 +256,18 @@ end
 
 local SAMPLE_SCALE = 1.7
 local SAMPLES = {
-    { label = "Your target, casting", data = { name = "Bael'dun Excavator", level = 22, pct = 39, max = 980,
-        reaction = "hostile", target = true, raid = 8,
+    { label = "Your target, casting", data = { name = "Bael'dun Excavator", level = 22, levelOffset = 3,
+        pct = 39, max = 980, reaction = "hostile", target = true, raid = 8,
         cast = { name = "Shoot", icon = 135489, progress = 0.6 } } },
-    { label = "Under the mouse", data = { name = "Bael'dun Foreman", level = 23, pct = 100, max = 1100,
+    { label = "Under the mouse", data = { name = "Bael'dun Foreman", level = 23, levelOffset = 0, pct = 100, max = 1100,
         reaction = "hostile", hover = true } },
-    { label = "Friendly NPC", data = { name = "Jandia", title = "Trade Supplies", level = 30, pct = 100, max = 1600,
-        reaction = "friendly", friendlyNpc = true } },
+    { label = "Friendly NPC", data = { name = "Jandia", title = "Trade Supplies", level = 30, levelOffset = 5,
+        pct = 100, max = 1600, reaction = "friendly", friendlyNpc = true } },
     { label = "Friendly NPC, your target", data = { name = "Innkeeper Abegwa", title = "Innkeeper", level = 30,
-        pct = 100, max = 1600, reaction = "friendly", friendlyNpc = true, target = true } },
+        levelOffset = -15, pct = 100, max = 1600, reaction = "friendly", friendlyNpc = true, target = true } },
     { label = "Friendly player", data = { name = "Tamsin", surname = "Ashdown", title = "Sergeant",
-        guild = "Lantern Keepers", class = "PRIEST", level = 26, pct = 100, max = 1400, reaction = "friendly",
-        friendlyPlayer = true } },
+        guild = "Lantern Keepers", class = "PRIEST", level = 26, levelOffset = -4, pct = 100, max = 1400,
+        reaction = "friendly", friendlyPlayer = true } },
 }
 
 local function Outline(parent)
