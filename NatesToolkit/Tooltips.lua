@@ -1059,12 +1059,28 @@ local function PlaceMovedRights(tip)
 end
 
 -- Writes lines over the tooltip's own (in place), adds the rest, blanks the ones left over.
-local function WriteLines(tip, lines)
+-- Other addons' lines (ln.at) stay untouched on their own line when ours fit above them, and always on players:
+-- an addon that inspects fills its line in later, by line number. Ours that don't fit then go at the end.
+local function WriteLines(tip, lines, isPlayer)
     PutBackRights(tip)
     local st = State(tip)
     local n = tip:NumLines() or 0
-    for idx, ln in ipairs(lines) do
-        if idx <= n then
+    local first, above
+    for i, ln in ipairs(lines) do
+        if ln.at then first, above = ln.at, i - 1; break end
+    end
+    local stay = first and (isPlayer or above < first)
+    local room, used, added, after = stay and first - 1 or n, 0, 0, false
+    for _, ln in ipairs(lines) do
+        if stay and ln.at then ln.slot, after = ln.at, true
+        elseif used < room and not after then used = used + 1; ln.slot = used
+        else added = added + 1; ln.slot = n + added end
+    end
+    for _, ln in ipairs(lines) do
+        local idx = ln.slot
+        if stay and ln.at then
+            -- left as the other addon wrote it
+        elseif idx <= n then
             local L, R = LineFS(tip, "Left", idx), LineFS(tip, "Right", idx)
             if L then
                 L:SetText(ln.left); L:SetTextColor(ln.lr, ln.lg, ln.lb, 1); L:Show()
@@ -1090,7 +1106,7 @@ local function WriteLines(tip, lines)
             tip:AddLine(ln.left, ln.lr, ln.lg, ln.lb)
         end
     end
-    for idx = #lines + 1, n do
+    for idx = used + 1, room do
         local L, R = LineFS(tip, "Left", idx), LineFS(tip, "Right", idx)
         if L then L:SetText(""); L:Hide() end
         if R then R:SetText(""); R:Hide() end
@@ -1136,6 +1152,7 @@ local function KeptLines(tip, data)
         if L then
             local okT, text = pcall(L.GetText, L)
             local line = Line("extra", okT and text or "", 1, 1, 1)
+            line.at = idx
             local okC, r, g, b = pcall(L.GetTextColor, L)
             if okC and not C.IsSecret(r) and type(r) == "number" then line.lr, line.lg, line.lb = r, g, b end
             if R and R:IsShown() then
@@ -1246,7 +1263,7 @@ local function OnUnit(tip, data)
         local extras, npcTitle = KeptLines(tip, data)
         info.npcTitle = npcTitle
         lines = TT.BuildUnitLines(info, cfg, extras, "all")
-        WriteLines(tip, lines)
+        WriteLines(tip, lines, info.player)
         first = 1
     else
         lines = TT.BuildUnitLines(info, cfg, nil, "added")
@@ -1267,7 +1284,7 @@ local function OnUnit(tip, data)
     tip:Show()
     PlaceMovedRights(tip)
     for n, ln in ipairs(lines) do
-        if ln.verdict then SipVerdict(tip, first + n - 1, ln.sip, ln.look) end
+        if ln.verdict then SipVerdict(tip, ln.slot or first + n - 1, ln.sip, ln.look) end
     end
     Restyle(tip)
     Reposition(tip)

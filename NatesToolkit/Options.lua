@@ -333,6 +333,7 @@ local TAB_LIST = {
     { key = "nameplates", label = "Nameplates",  width = 78, scroll = true },
     { key = "tooltips",   label = "Tooltips",    width = 62, scroll = true },
     { key = "attack",     label = "Attack",      width = 54, scroll = true },
+    { key = "combattext", label = "Combat Text", width = 82, scroll = true },
 }
 
 -- The open tab gets the accent line under it; the others stay clickable.
@@ -366,17 +367,25 @@ local function NewPage(t)
     return page
 end
 
--- Each tab is as wide as its label plus padding, so the row fits the panel's width.
-local tx = 16
+-- Each tab is as wide as its label plus padding; all tabs share the padding that makes the row fit the page.
+local TAB_ROW, TAB_GAP = 636, 3
+local labels, labelWidth = {}, 0
 for _, t in ipairs(TAB_LIST) do
     local tab = Th.Tab(panel, t.width, 24, t.label, function() SelectTab(t.key) end)
     local fs = tab:GetFontString()
     local w = fs and fs:GetStringWidth()
-    if type(w) == "number" and w > 10 then tab:SetWidth(math.ceil(w) + 18) end
-    tab:SetPoint("TOPLEFT", tx, -40)
-    tx = tx + tab:GetWidth() + 3
+    labels[t.key] = type(w) == "number" and w > 10 and math.ceil(w) or t.width - 18
+    labelWidth = labelWidth + labels[t.key] + TAB_GAP
     tabs[t.key] = tab
     pages[t.key] = NewPage(t)
+end
+local tabPad = math.max(6, math.min(18, math.floor((TAB_ROW - labelWidth) / #TAB_LIST)))
+local tx = 16
+for _, t in ipairs(TAB_LIST) do
+    local tab = tabs[t.key]
+    tab:SetWidth(labels[t.key] + tabPad)
+    tab:SetPoint("TOPLEFT", tx, -40)
+    tx = tx + labels[t.key] + tabPad + TAB_GAP
 end
 
 local sep = panel:CreateTexture(nil, "ARTWORK")
@@ -391,11 +400,12 @@ panel:SetScript("OnShow", function()
 end)
 
 -- The one position lock, repeated on each tab that has a box to drag (same setting as on the General tab).
-local function LockCheck(col)
+local function LockCheck(col, enabledIf)
     return col:Check{ label = "Lock positions", t = function() return ns.db.general end, key = "locked",
+        enabledIf = enabledIf,
         onChange = function() ns.SetLocked(ns.db.general.locked) end,
-        tip = "Untick to show a blue box for the alerts, overlay art, buff reminders, totem bar and attack " ..
-            "indicator: drag them into place, right-click one for its settings, then tick it again. The same " ..
+        tip = "Untick to show a blue box for the alerts, overlay art, buff reminders, totem bar, attack " ..
+            "indicator and combat text areas: drag them into place, right-click one for its settings, then tick it again. The same " ..
             "switch as on the General tab; /ntk lock and /ntk unlock do the same." }
 end
 
@@ -493,13 +503,14 @@ do
     T:Header("Quick actions")
     local _, lockButton = T:Buttons({
         { "Preview everything", 150, function() ns.Test(6) end,
-            "Shows your alerts, button glows, buff reminders and the attack indicator for 6 seconds (/ntk test)." },
+            "Shows your alerts, button glows, buff reminders, the attack indicator and combat text (if it's on) " ..
+            "for 6 seconds (/ntk test)." },
         { "Unlock positions", 150, function() ns.SetLocked(not ns.db.general.locked) end },
         { "Reset positions", 130, function() ns.ResetPositions() end,
             "Puts every box, the attack indicator included, back in its default place." },
     })
-    Tooltip(lockButton, "Move things", "Shows a blue box for the alerts, overlay art, buff reminders, totem bar " ..
-        "and attack indicator: drag them into place, right-click one for its settings, then lock again. " ..
+    Tooltip(lockButton, "Move things", "Shows a blue box for the alerts, overlay art, buff reminders, totem bar, " ..
+        "attack indicator and combat text areas: drag them into place, right-click one for its settings, then lock again. " ..
         "/ntk lock and /ntk unlock do the same.")
     local lockNote = T:Note("", 1)
     Register(page, { Refresh = function()
@@ -537,6 +548,9 @@ do
     Feature{ label = "Tooltips", t = tt, key = "enabled", tab = "tooltips", tabName = "Tooltips" }
     Feature{ label = "Attack indicator", t = atk, key = "enabled", tab = "attack", tabName = "Attack",
         onChange = function() ns.Attack.Apply() end }
+    Feature{ label = "Scrolling combat text", t = function() return ns.db.combattext end, key = "enabled",
+        tab = "combattext", tabName = "Combat Text",
+        tip = "Damage, heals and misses on you and on your target, and status messages, in three areas you can move." }
     Feature{ label = "Overlay art", t = gen, key = "art", tab = "style", tabName = "Alert Style" }
     Feature{ label = "Button glow", t = gen, key = "glow", tab = "style", tabName = "Alert Style" }
     Feature{ label = "Alert sound", t = gen, key = "sound", tab = "style", tabName = "Alert Style" }
@@ -621,7 +635,7 @@ do
         "/ntk tips  tooltip editor          /ntk plates  nameplate editor",
         "/ntk lock | unlock  move things          /ntk reset  default positions",
         "/ntk add | addreactive | addreminder <spell>          /ntk custom          /ntk remove <name>",
-        "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator",
+        "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator          /ntk sct  combat text",
     }, "\n"))
     B:Header("How it works in combat")
     Para("WoW Forever hides buff and health data from addons during a fight. Nate's Toolkit never reads those values: " ..
@@ -1374,6 +1388,102 @@ do
     })
     LockCheck(B)
     B:Note("/aa opens this tab.")
+    Finish(page, B.y)
+end
+
+---------------------------------------------------------------------------
+-- Scrolling combat text
+---------------------------------------------------------------------------
+
+do
+    local page = pages.combattext
+    local function ct() return ns.db.combattext end
+    local function on() return ns.db.combattext.enabled end
+
+    local T = Column(page, 16, -6, 610)
+    T:Note("Damage, heals and messages that scroll past in three areas: what happens to you, what happens to your " ..
+        "target, and status messages. Drag each one where you like.")
+    T:Check{ label = "Show scrolling combat text", t = ct, key = "enabled" }
+    LockCheck(T, on) -- its boxes only show while it's on
+    T:Buttons({
+        { "Preview", 110, function() ns.CombatText.ShowTest(6) end,
+            "Scrolls sample texts through the areas that are on, for 6 seconds (/ntk sct test)." },
+        { "Restore defaults", 130, function()
+            ns.CombatText.RestoreDefaults()
+            RefreshPage("combattext")
+        end, "Resets this tab. The on / off switch and the positions are kept." },
+    })
+
+    -- One area: its switch, what it shows, then how it scrolls.
+    local function Area(col, key, title, checks)
+        local function area() return ns.db.combattext.areas[key] end
+        local function areaOn() return on() and area().enabled end
+        col:Header(title)
+        col:Check{ label = "Show this area", t = area, key = "enabled", enabledIf = on }
+        for _, c in ipairs(checks) do
+            col:Check{ label = c[2], t = area, key = c[1], indent = 20, enabledIf = areaOn, tip = c[3] }
+        end
+        col:Choice{ label = "Scroll", t = area, key = "grow", enabledIf = areaOn,
+            choices = { { "Up", "UP" }, { "Down", "DOWN" } } }
+        col:Choice{ label = "Line up", t = area, key = "align", enabledIf = areaOn,
+            choices = { { "Left", "LEFT" }, { "Center", "CENTER" }, { "Right", "RIGHT" } } }
+        col:Slider{ label = "Text size", t = area, key = "size", min = 10, max = 40, step = 1, fmt = Px, enabledIf = areaOn }
+        col:Slider{ label = "Scroll distance", t = area, key = "distance", min = 60, max = 400, step = 10, fmt = Px,
+            enabledIf = areaOn }
+        col:Slider{ label = "Time on screen", t = area, key = "time", min = 1, max = 5, step = 0.25,
+            fmt = function(v) return string.format("%.2f s", v) end, enabledIf = areaOn,
+            tip = "Lower is faster. When many texts arrive at once they speed up by themselves." }
+    end
+
+    local L, R = Column(page, 16, T.y - 4, 310), Column(page, 340, T.y - 4, 290)
+    Area(L, "incoming", "Incoming (you)", {
+        { "damage", "Damage" },
+        { "heals", "Heals" },
+        { "misses", "Dodges, parries, misses" },
+    })
+    Area(R, "outgoing", "Outgoing (your target)", {
+        { "damage", "Damage" },
+        { "heals", "Heals on a friendly target" },
+        { "misses", "Dodges, parries, misses" },
+        { "groups", "Also in a group (everyone's hits)",
+            "The game doesn't tell addons who hit your target, so in a group this shows the whole group's hits on it. " ..
+            "Untick to leave this area out while you're in a group." },
+    })
+
+    local y = Below(L, R) - 6
+    L, R = Column(page, 16, y, 310), Column(page, 340, y, 290)
+    Area(L, "status", "Status", {
+        { "buffs", "Buffs gained and lost" },
+        { "debuffs", "Debuffs gained and lost" },
+        { "combat", "Entering and leaving combat" },
+        { "xp", "Experience" },
+        { "loot", "Items you loot" },
+    })
+
+    R:Header("Text")
+    R:Choice{ label = "Font", t = ct, key = "font", step = 70, enabledIf = on,
+        choices = { { "Default", "default" }, { "Friz", "friz" }, { "Arial", "arial" }, { "Skurri", "skurri" } } }
+    R:Check{ label = "Colour damage by school", t = ct, key = "schools", enabledIf = on,
+        tip = "Fire orange, frost blue, nature green, shadow purple, arcane pink, holy pale yellow. Off: every spell " ..
+            "is yellow. Physical damage is red on you and white on your target." }
+    R:Check{ label = "Short numbers (1.2K)", t = ct, key = "short", enabledIf = on }
+    R:Slider{ label = "Size of critical hits", t = ct, key = "critScale", min = 1, max = 2.5, step = 0.1, fmt = Pct,
+        enabledIf = on }
+
+    R:Header("The game's own numbers")
+    local gameNumbers = setmetatable({}, {
+        __index = function() return ns.CombatText.GameNumbers() end,
+        __newindex = function(_, _, v) ns.CombatText.SetGameNumbers(v) end,
+    })
+    R:Check{ label = "Show them over enemies too", t = function() return gameNumbers end, key = "shown",
+        onChange = function() end,
+        enabledIf = function() return ns.CombatText.GameNumbers() ~= nil and not ns.InCombat() end,
+        tip = "The game's own damage and healing numbers, which are a game setting. Untick it if you see every hit twice." }
+    R:Note("The unit frames float numbers on your portrait too. Turn those off in the unit frame editor if it's too much.")
+
+    local B = Column(page, 16, Below(L, R) - 8, 610)
+    B:Note("WoW Forever hides the amounts from addons: they can be shown, but not added up, compared or filtered by " ..
+        "size. It also doesn't say who hit your target, so outgoing shows every hit on it.")
     Finish(page, B.y)
 end
 

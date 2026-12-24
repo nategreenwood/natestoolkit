@@ -741,8 +741,9 @@ function PS.UpdateTarget(s)
 end
 
 ---------------------------------------------------------------------------
--- Cast bar: plain cast times are followed here; hidden ones are copied from Blizzard's own (invisible) cast bar,
--- which keeps running under ours.
+-- Cast bar: the client runs it from a timer it hands out (cast times on other units are hidden from addons). On a
+-- client without those timers, readable times are followed here and hidden ones are copied from Blizzard's own
+-- (invisible) cast bar, which keeps running under ours.
 ---------------------------------------------------------------------------
 
 local function BlizzCastBar(plate)
@@ -774,6 +775,19 @@ local function CastOnUpdate(cb)
     end
 end
 
+-- Lets the client move the bar (and the grey one over it): the times themselves are never read. True when it does.
+local function CastTimer(cb, unit, channel)
+    local get = channel and UnitChannelDuration or UnitCastingDuration
+    if not (get and cb.bar.SetTimerDuration) then return false end
+    return (pcall(function()
+        local timer = get(unit)
+        local dirs = Enum.StatusBarTimerDirection
+        local dir = channel and dirs.RemainingTime or dirs.ElapsedTime -- a channel runs empty
+        cb.bar:SetTimerDuration(timer, nil, dir)
+        cb.shield:SetTimerDuration(timer, nil, dir)
+    end))
+end
+
 function PS.UpdateCast(s)
     local cb = s.castBox
     if not Cfg().cast.enabled or not s.unit then cb:Hide(); cb:SetScript("OnUpdate", nil); return end
@@ -797,6 +811,11 @@ function PS.UpdateCast(s)
         end
     else
         cb.shield:SetAlpha(notInt and 1 or 0)
+    end
+    if CastTimer(cb, unit, channel) then
+        cb:SetScript("OnUpdate", nil) -- a stop event hides it
+        cb:Show()
+        return
     end
     cb.channel = channel
     startMS, endMS = Plain(startMS), Plain(endMS)

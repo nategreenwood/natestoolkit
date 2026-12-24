@@ -23,6 +23,7 @@ Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
 | **Nameplates** | Every nameplate, plus your Flame Shock, Corruption, Rend and so on, buffs you can dispel, execute range, interruptible casts, combo points | On nameplates | A flat, bordered look of its own, laid out in a click-and-drag editor (`/ntk plates`), with simpler plates for friendly NPCs (name and `<title>`), and it gives way to another nameplate addon while one is loaded. On top: your debuffs with timers above each plate, dispellable buffs (blue edge) on your target's plate, a red skull in execute range, the cast icon when you can interrupt, combo pips under your target, players' title and guild under their plate, who an enemy is targeting, and [SipCheck](https://github.com/nategreenwood/sipcheck)'s Drink / OK mana advice under your target when that addon is installed, as an icon (water bottle or green tick) or a word, with the cost after it if you want (set in SipCheck's options): under the plate, in SipCheck's own box, or hidden (SipCheck's own settings stay in its options; the Nameplates tab has a **SipCheck options** button) |
 | **Tooltips** | The game tooltip on units, items and spells | Whenever a tooltip shows | Background and border (by class, reaction or item quality), font and scale; at the game's spot, on the cursor or at a fixed spot; unit lines in the order you choose (name with title and raid icon, guild or NPC title, level / race / class, reaction, their target, who in your group targets them, SipCheck's Drink / OK icon, with "~420 (8 kills)" if you want, quest and other addons' lines, NPC ID); health and power bars; item level, item ID and icon; spell IDs; hide in combat |
 | **Totem timers** | Your four totems (shaman) | While a totem is down | Totem icons with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the movable bar to cancel it |
+| **Scrolling combat text** | Damage, heals and misses on you and on your target; buffs and debuffs gained and lost, entering and leaving combat, experience, loot | As it happens (off by default) | Texts that scroll and fade in three movable areas (incoming, outgoing, status), coloured by damage school, with bigger critical hits |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
 Every class comes with a default set (see `NatesToolkit/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
@@ -35,6 +36,7 @@ Forever runs on the modern client, which hides buff data and enemy health from a
 - **Execute alerts:** the client fades them using a health curve (`UnitHealthPercent` with a curve, fed straight into `SetAlpha`).
 - **Reactive alerts:** these use `C_Spell.IsSpellUsable`, which the client still answers in combat.
 - **Buff reminders in combat:** each reminder draws its red "missing" icon underneath, and the native aura display paints the live buff, with its timer and charges, on top. When the buff drops (say, Lightning Shield's last charge), the client removes the native icon and the red reminder shows through. Out of combat, buffs are readable, so "only show missing buffs", expiry warnings, sounds and button glows all work there. A buff that ran out during a fight sounds its alert as soon as the fight ends.
+- **Scrolling combat text:** the client hides every amount and buff name, but formats and draws them for the addon. So they can be shown, not added up, compared or filtered by size. It doesn't say who hit your target either: *Outgoing* shows every hit on it, including your group's (there's a switch to leave it out in groups).
 - **New spell IDs:** Forever's reworked procs have spell IDs that aren't published yet. Nate's Toolkit matches your buffs by name **out of combat** and remembers any new ID it finds. After you've seen a new proc once outside a fight, it alerts in combat too.
 
 Type `/ntk status` in the game to see what your client supports and which alerts are still waiting to learn their ID.
@@ -70,14 +72,16 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 - **Nameplates:** the look (on or off, the level and whether it's coloured by difficulty, give way to another nameplate addon, open the editor), your debuffs, buffs you can dispel, player titles and guilds, the SipCheck line, execute and interrupt markers, **your target's extras** (combo points, DoT marker and kill skull, range mark), totem timers, and the offset on the plate. Each has its own switch.
 - **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Give way to another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
 - **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
+- **Combat Text:** scrolling combat text on or off (off by default), and for each area (incoming, outgoing, status) what it shows, scroll direction, alignment, text size, scroll distance and time on screen; the font, school colours, short numbers and the size of critical hits; and a switch for the game's own numbers over enemies.
 
 | Command | Effect |
 |---|---|
 | `/ntk` | Open the options |
-| `/ntk test` | Preview alerts, button glows, buff reminders and the attack indicator |
+| `/ntk test` | Preview alerts, button glows, buff reminders, the attack indicator and combat text (if it's on) |
 | `/ntk frames` | Unit frame editor |
 | `/ntk tips` | Tooltip editor |
 | `/ntk plates` | Nameplate editor (bar, colours, name, level, health text, cast bar, friendly NPCs and friendly players: name with surname or not, title and guild above or under the bar) |
+| `/ntk sct [on \| off \| test]` | Scrolling combat text: its options, on or off, or a preview |
 | `/ntk lock` / `unlock` | Lock everything you can drag, or show the blue boxes to move it |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom "usable now" alert |
@@ -86,7 +90,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 | `/ntk remove <name or number>` | Remove an alert you added (or use its Remove button on the Alerts tab) |
 | `/ntk buffs` | List your buffs with their IDs (out of combat) |
 | `/ntk status` | Diagnostics |
-| `/ntk sctprobe [seconds]` | Groundwork for scrolling combat text: for 60 seconds (or the time you give) it notes which combat events this client sends addons and which numbers it hides, then prints a summary. Fight something while it runs, then `/reload` to save the full results in `NatesToolkitDB.combatProbe`. It keeps the last 5 runs and never saves names or chat text. `stop`, `report` and `clear` also work |
+| `/ntk sctprobe [seconds]` | A diagnostic for scrolling combat text: for 60 seconds (or the time you give) it notes which combat events this client sends addons and which numbers it hides, then prints a summary. Fight something while it runs, then `/reload` to save the full results in `NatesToolkitDB.combatProbe`. It keeps the last 5 runs and never saves names or chat text. `stop`, `report` and `clear` also work |
 | `/ntk reset` | Put everything back in its default place |
 | `/aa` | Attack indicator options (`/aa test` previews it; `/aa lock`, `unlock`, `reset` are the same as `/ntk`'s) |
 
@@ -110,6 +114,7 @@ NatesToolkit/
   Tooltips.lua, TooltipEditor.lua tooltips and their editor
   Nameplates.lua, PlateStyle.lua, PlateEditor.lua  nameplates, their look and its editor
   TargetInfo.lua DoT marker, kill skull and range mark
+  CombatText.lua scrolling combat text
   CombatProbe.lua /ntk sctprobe: what this client tells addons in a fight
   Options.lua   options window
 build.ps1       creates dist\NatesToolkit-<version>.zip

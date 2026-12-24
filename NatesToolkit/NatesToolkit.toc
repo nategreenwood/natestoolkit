@@ -30,5 +30,6 @@ Nameplates.lua
 PlateStyle.lua
 PlateEditor.lua
 TargetInfo.lua
+CombatText.lua
 CombatProbe.lua
 Options.lua

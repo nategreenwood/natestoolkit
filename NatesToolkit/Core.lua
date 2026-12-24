@@ -49,6 +49,9 @@ ns.ANCHOR_DEFAULTS = {
     art       = { "CENTER", "UIParent", "CENTER", 0, 30 },
     reminders = { "CENTER", "UIParent", "CENTER", 0, -240 },
     totems    = { "CENTER", "UIParent", "CENTER", -300, -260 },
+    sctIncoming = { "CENTER", "UIParent", "CENTER", -230, 0 },
+    sctOutgoing = { "CENTER", "UIParent", "CENTER", 230, 0 },
+    sctStatus   = { "CENTER", "UIParent", "CENTER", 0, 270 },
 }
 
 local DB_VERSION = 4
@@ -173,7 +176,7 @@ function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
     for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates, ns.TargetInfo,
-        ns.Attack, ns.Tooltip }) do
+        ns.Attack, ns.Tooltip, ns.CombatText }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok then ns.Report("reload", err) end
@@ -182,8 +185,8 @@ function ns.Reload()
     if ns.RefreshOptions then ns.RefreshOptions() end
 end
 
--- One lock for everything that can be dragged: the alert, overlay-art, buff-reminder and totem boxes and the
--- attack indicator. (Unit frames move with Alt + drag or in their editor.)
+-- One lock for everything that can be dragged: the alert, overlay-art, buff-reminder, totem and combat text boxes
+-- and the attack indicator. (Unit frames move with Alt + drag or in their editor.)
 function ns.SetLocked(locked)
     ns.db.general.locked = locked and true or false
     ns.Reload()
@@ -289,6 +292,7 @@ ns.On("ADDON_LOADED", function(_, name)
     if ns.Nameplates and ns.Nameplates.Init then ns.Nameplates.Init() end
     if ns.TargetInfo and ns.TargetInfo.Init then ns.TargetInfo.Init() end
     if ns.Tooltip and ns.Tooltip.Init then ns.Tooltip.Init() end
+    if ns.CombatText and ns.CombatText.Init then ns.CombatText.Init() end
     if db.version < 3 then
         ns.MigrateV3(db)
         db.version = 3
@@ -338,6 +342,7 @@ function ns.Test(seconds)
     if ns.Glow and ns.Glow.ShowTest then ns.Glow.ShowTest(seconds or 6) end
     if ns.Reminders and ns.Reminders.ShowTest then ns.Reminders.ShowTest(seconds or 6) end
     if ns.Attack and ns.Attack.StartTest then ns.Attack.StartTest(seconds or 6) end
+    if ns.CombatText and ns.db.combattext.enabled then ns.CombatText.ShowTest(seconds or 6) end
 end
 
 function ns.Status()
@@ -386,10 +391,11 @@ end
 local function Help()
     ns.Print("Commands:")
     ns.Print("  /ntk - options")
-    ns.Print("  /ntk test - preview alerts, button glows, buff reminders and the attack indicator")
+    ns.Print("  /ntk test - preview alerts, button glows, buff reminders, the attack indicator and combat text")
     ns.Print("  /ntk frames - unit frame editor")
     ns.Print("  /ntk tips - tooltip editor")
     ns.Print("  /ntk plates - nameplate editor")
+    ns.Print("  /ntk sct [on | off | test] - scrolling combat text: options, switch, preview")
     ns.Print("  /ntk lock | unlock - lock or move everything you can drag")
     ns.Print("  /ntk reset - put everything back in its default place")
     ns.Print("  /ntk add <spell name or ID> - add a proc alert")
@@ -462,6 +468,17 @@ SlashCmdList.NATESTOOLKIT = function(input)
         ns.Status()
     elseif cmd == "dots" or cmd == "range" then
         if ns.TargetInfo then ns.TargetInfo.Status() end
+    elseif cmd == "sct" then
+        local what = arg:lower()
+        if what == "on" or what == "off" then
+            ns.db.combattext.enabled = what == "on"
+            ns.Reload()
+            ns.Print("Scrolling combat text " .. what .. ".")
+        elseif what == "test" then
+            ns.CombatText.ShowTest(6)
+        else
+            ns.OpenOptions("combattext")
+        end
     elseif cmd == "sctprobe" then
         if ns.CombatProbe then ns.CombatProbe.Command(arg) end
     elseif cmd == "reset" then

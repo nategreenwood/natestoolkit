@@ -6,6 +6,21 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- **Scrolling combat text** in three areas you can move: *Incoming* (damage, heals and misses on you), *Outgoing* (on your
+  target) and *Status* (buffs and debuffs gained and lost, entering and leaving combat, experience and, if you want,
+  looted items). Each area has its own switch, text size, scroll direction, distance, speed and alignment. Damage is
+  coloured by school and critical hits are bigger. It's **off by default**: turn it on from the General tab, the new
+  *Combat Text* tab or with `/ntk sct on`. `/ntk sct test` previews it.
+- WoW Forever hides the amounts from addons, so they can be shown but not added up or filtered by size. It also doesn't
+  say who hit your target: in a group, *Outgoing* shows everyone's hits on it, or you can switch it off there.
+
+### Fixed
+- Tooltips: a line another addon fills in a moment later (such as Leatrix Plus's item level and talent spec on players)
+  gets its value. It could stay at "iLvl:" and "...", because the line had been moved.
+- Nameplates: the cast bar fills up as an enemy casts (and runs empty for a channel). It used to appear full and stay
+  that way.
+
 ## [2.10.0] - 2026-12-23
 
 ### Added
