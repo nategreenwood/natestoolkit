@@ -6,6 +6,11 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Nameplates: a friendly player's **title** can be written with their name ("Sergeant Tamsin Ashdown", "Tamsin Ashdown the
+  Patient") instead of on its own line. Pick *With the name*, *Own line* or *Off* in the nameplate editor, under
+  *Friendly players*. It stays on its own line unless you change it.
+
 ## [2.11.0] - 2026-12-23
 
 ### Added

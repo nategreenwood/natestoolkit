@@ -48,8 +48,10 @@ PS.DEFAULTS = {
     -- ("target": only on your target, "always" or "never")
     friendlyNpc = { enabled = true, size = 11, title = true, titleSize = 9, bar = "target", barHeight = 4, width = 90 },
     -- friendly players (players you can't attack): a centred name, their title and <guild> above the bar ("above")
-    -- or under it ("below"), and a bar shown "never", on your "target" or "always"
-    friendlyPlayer = { enabled = true, size = 11, nameColor = "class", title = true, guild = true, infoSize = 9,
+    -- or under it ("below"), and a bar shown "never", on your "target" or "always".
+    -- titlePlace: "line" gives the title its own line, "name" writes it with the name ("Sergeant Tamsin")
+    friendlyPlayer = { enabled = true, size = 11, nameColor = "class", title = true, titlePlace = "line", guild = true,
+        infoSize = 9,
         info = "above", bar = "always", barColor = "reaction", barHeight = 10, width = 110, texts = true },
 }
 
@@ -369,7 +371,7 @@ function PS.LayoutFriendlyPlayer(s, cfg, bs)
     s.sub:Hide()
     SetFont(s.name, cfg, f.size)
     s.name:SetJustifyH("CENTER")
-    s.name:SetWidth(f.width + 60)
+    s.name:SetWidth(f.width + (PS.TitleInName(s) and 200 or 60)) -- cut off with "..." beyond this
     s.name:Show()
     s.name:ClearAllPoints()
     s.name:SetPoint("BOTTOM", s, "TOP", 0, 2)
@@ -648,6 +650,20 @@ function PS.UpdateNameColor(s)
     s.name:SetTextColor(r, g, b)
 end
 
+-- Whether this plate writes the player's title with the name rather than on its own line.
+function PS.TitleInName(s)
+    local f = Cfg().friendlyPlayer
+    return s.kind == "friendlyPlayer" and f.title and f.titlePlace == "name" or false
+end
+
+-- "Sergeant" + "Tamsin", "Tamsin" + "the Patient", "Tamsin" + ", Champion of the Naaru": a title goes where the game
+-- puts it.
+local function WithTitle(name, before, after)
+    if before ~= "" then name = before .. " " .. name end
+    if after ~= "" then name = name .. (after:sub(1, 1) == "," and "" or " ") .. after end
+    return name
+end
+
 -- On WoW Forever UnitName's second value is a player's surname. With "both" names it follows the first name;
 -- hidden (secret) values can't be tested, only joined by the game's string.format and handed to the font string.
 function PS.UpdateName(s)
@@ -656,12 +672,22 @@ function PS.UpdateName(s)
     local text = name
     if Cfg().name.names ~= "first" and C.Ask(UnitIsPlayer, s.unit) == true then
         if C.IsSecret(surname) or C.IsSecret(name) then
-            if surname ~= nil then
+            if C.IsSecret(surname) or surname ~= nil then
                 local okF, joined = pcall(string.format, "%s %s", name, surname)
                 if okF then text = joined end
             end
         elseif type(surname) == "string" and surname ~= "" then
             text = name .. " " .. surname
+        end
+    end
+    if PS.TitleInName(s) then
+        local okP, full = pcall(UnitPVPName, s.unit)
+        if okP and C.IsSecret(full) then
+            -- hidden: it can't be taken apart, but it is the title, first name and surname, ready to show
+            if Cfg().name.names ~= "first" then text = full end
+        elseif not C.IsSecret(text) then
+            local title, before, after = ns.Nameplates.TitleOf(s.unit)
+            if title then text = WithTitle(text, before, after) end
         end
     end
     pcall(s.name.SetText, s.name, text)
@@ -708,7 +734,7 @@ function PS.UpdateHealth(s)
     s.hp:SetTextColor(0.95, 0.95, 0.95)
     if mode == "percent" then
         local pct = HealthPercent(unit)
-        if pct == nil or not SetFormatted(s.hp, "%.0f%%", pct) then s.hp:SetText("") end
+        if (not C.IsSecret(pct) and pct == nil) or not SetFormatted(s.hp, "%.0f%%", pct) then s.hp:SetText("") end
     elseif mode == "value" then
         local okH, h = pcall(UnitHealth, unit)
         if not okH then s.hp:SetText("")
@@ -1012,7 +1038,7 @@ local function FillSampleInfo(s, data)
     title:SetFont(font, size, "OUTLINE")
     title:SetTextColor(1, 0.82, 0)
     title:SetText(data.title or "")
-    title:SetShown((p.title and data.title) and true or false)
+    title:SetShown((p.title and data.title and not PS.TitleInName(s)) and true or false)
     guild:SetFont(font, size, "OUTLINE")
     guild:SetTextColor(0.55, 0.95, 0.55)
     guild:SetText(data.guild and ("<" .. data.guild .. ">") or "")
@@ -1050,6 +1076,7 @@ function PS.FillSample(s, data)
     PS.UpdateNameColor(s)
     local name = data.name
     if data.surname and cfg.name.names ~= "first" then name = name .. " " .. data.surname end
+    if data.title and PS.TitleInName(s) then name = WithTitle(name, data.title, "") end
     s.name:SetText(name)
     s.health:SetMinMaxValues(0, 100)
     s.health:SetValue(data.pct)

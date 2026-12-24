@@ -501,32 +501,48 @@ local function PlaceInfo(d)
     end
 end
 
+-- Where a name stands in the full name as words of its own (not the "Champ" in "Champion Champ").
+local function FindName(full, name)
+    local from = 1
+    while true do
+        local first, last = full:find(name, from, true)
+        if not first then return nil end
+        if (first == 1 or full:find("^[%s,]", first - 1)) and (last == #full or full:find("^[%s,]", last + 1)) then
+            return first, last
+        end
+        from = first + 1
+    end
+end
+
 -- The title part of a player's full name ("Sergeant Bob" -> "Sergeant", "Bob the Patient" -> "the Patient").
 -- On WoW Forever UnitName's second value is the surname, and UnitPVPName includes it ("Kimi Todoke"): the surname
 -- is part of the name the plate already shows, not a title, so it is taken out too.
+-- Also returns its parts as they stand before and after the name ("", ", Champion of the Naaru").
 local function TitleOf(unit)
     local okP, full = pcall(UnitPVPName, unit)
     local okN, name, extra = pcall(UnitName, unit)
     if not okP or not okN or C.IsSecret(full) or C.IsSecret(name) then return nil end
     if type(full) ~= "string" or type(name) ~= "string" or name == "" or full == name then return nil end
-    local first, last = full:find(name, 1, true)
+    if C.IsSecret(extra) then return nil end
+    local first, last
+    if type(extra) == "string" and extra ~= "" then first, last = FindName(full, name .. " " .. extra) end
+    if not first then first, last = FindName(full, name) end
     if not first then return nil end
-    local rest = full:sub(1, first - 1) .. full:sub(last + 1)
-    if not C.IsSecret(extra) and type(extra) == "string" and extra ~= "" then
-        local a, b = rest:find(extra, 1, true)
-        if a then rest = rest:sub(1, a - 1) .. rest:sub(b + 1) end
-    end
-    local title = rest:gsub("^[%s,]+", ""):gsub("[%s,]+$", ""):gsub("%s%s+", " ")
+    local before = full:sub(1, first - 1):gsub("^%s+", ""):gsub("%s+$", "")
+    local after = full:sub(last + 1):gsub("^%s+", ""):gsub("%s+$", "")
+    local title = (before .. " " .. after):gsub("^[%s,]+", ""):gsub("[%s,]+$", ""):gsub("%s%s+", " ")
     if title == "" then return nil end
-    return title
+    return title, before, after
 end
+NP.TitleOf = TitleOf
 
 local function UpdateInfo(d)
     local s = Cfg().players
     -- friendly players with their own look use its title, guild and text size
     if d.styled and d.style and d.style.kind == "friendlyPlayer" then
         local f = Cfg().style.friendlyPlayer
-        s = { title = f.title, guild = f.guild, size = f.infoSize }
+        -- with "name" the title is part of the name (PS.UpdateName), not a line of its own
+        s = { title = f.title and f.titlePlace ~= "name", guild = f.guild, size = f.infoSize }
     end
     d.title:Hide(); d.guild:Hide()
     if not (s.title or s.guild) or C.Ask(UnitIsPlayer, d.unit) ~= true then PlaceInfo(d) return end

@@ -203,7 +203,15 @@ local function Schema(key)
             add(K.Slider(p, "Name size", get(f, "size"), set(f, "size"), 6, 20, 1))
             add(K.Choice(p, "Name colour", get(f, "nameColor"), set(f, "nameColor"),
                 { { "white", "White" }, { "reaction", "Friendly" }, { "class", "Class" } }))
-            add(K.Check(p, "Show their title", get(f, "title"), set(f, "title")))
+            add(K.Choice(p, "Title (Sergeant, the Patient, ...)", function()
+                local v = Cfg().friendlyPlayer
+                return v.title and v.titlePlace or "off"
+            end, function(place)
+                local v = Cfg().friendlyPlayer
+                v.title = place ~= "off"
+                if v.title then v.titlePlace = place end
+                Changed()
+            end, { { "off", "Off" }, { "name", "With the name" }, { "line", "Own line" } }))
             add(K.Check(p, "Show their <guild>", get(f, "guild"), set(f, "guild")))
             add(K.Slider(p, "Title and guild size", get(f, "infoSize"), set(f, "infoSize"), 6, 16, 1))
             add(K.Choice(p, "Health bar", get(f, "bar"), set(f, "bar"),
@@ -450,7 +458,7 @@ local HINT = "Click a part of a sample plate to edit it. Drag the name, level or
 
 local function Build()
     if panel then return end
-    local f = Th.Window("NatesToolkitPlateEditor", 980, 690, "Nameplate Editor", "")
+    local f = Th.Window("NatesToolkitPlateEditor", 980, 720, "Nameplate Editor", "")
     panel = f
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 30)
     f:SetFrameLevel(200)

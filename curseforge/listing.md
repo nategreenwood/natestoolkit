@@ -42,6 +42,10 @@ Everything Nate's Toolkit draws shares one clean style: dark flat panels, thin b
 
 Close an editor and you're back on the page you came from.
 
+![The General page of the options](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/options-general.jpg)
+
+*The General page (`/ntk`): a card for each editor, quick actions, every feature's switch, one font and the main sizes.*
+
 ### Proc alerts
 Clearcasting, Shadow Trance, Hot Streak, Fingers of Frost, Maelstrom Weapon, Eclipse, Nature's Grace and more. Each alert shows:
 - the spell icon with its timer and stacks
@@ -88,13 +92,13 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 
 ![The unit frame editor](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/unit-frame-editor.jpg)
 
-*The unit frame editor (`/ntk frames`): every part of the frame is outlined; click one to change it.*
+*The unit frame editor (`/ntk frames`): every part of the frame is outlined; click one to change it. On the right, the target frame's preview.*
 
 ### Nameplates
 - **A look of its own:** a flat, bordered bar with the name above it, the level and health % inside, a cast bar and a soft glow on your target. Set it up in a **click-to-edit editor** (`/ntk plates`).
 - **Level colours:** the level shows how tough an enemy is for you: grey, green, yellow, orange or red, and red ?? for bosses. Prefer plain white, or no level at all? One tick each.
 - **Friendly NPCs** get simpler plates in the same style: their name with their `<title>` under it (Innkeeper, Trade Supplies).
-- **Friendly players** get a plate of their own: a centred name in class colours, their title and `<guild>`, and a health bar that shows always, only on your target, or never. Put the title and guild **above the bar** or under it, and choose the bar's colour, size and texts.
+- **Friendly players** get a plate of their own: a centred name in class colours, their title and `<guild>`, and a health bar that shows always, only on your target, or never. Show the title **with the name** ("Sergeant Tamsin Ashdown") or on its own line, put the title and guild **above the bar** or under it, and choose the bar's colour, size and texts.
 - **First name and surname:** players' plates show both of their WoW Forever names, or only the first name if you prefer.
 - **Buffs on friendly plates** (players and NPCs) with timers that keep running in combat: all of them, or only the ones you cast.
 - While another nameplate addon is loaded (EUI Nameplates, Plater, KuiNameplates, ...), it keeps the look and Nate's Toolkit only adds the extras below.
@@ -127,6 +131,21 @@ The game tooltip your way, set up in a **click-to-edit editor** with a live samp
 
 *The tooltip editor (`/ntk tips`) with its mob sample, including SipCheck's mana line.*
 
+### Scrolling combat text
+Damage, heals and messages that scroll past in **three areas you drag into place**. It's off until you turn it on: tick it on the General tab, or type `/ntk sct on`.
+- **Incoming:** damage, heals, dodges, parries and misses on you.
+- **Outgoing:** damage, dodges, parries and misses on your target, and heals when your target is friendly.
+- **Status:** buffs and debuffs gained and lost, entering and leaving combat, experience and, if you want, the items you loot.
+- Each area has its own switch, text size, scroll direction, distance, speed and alignment, and you pick what it shows.
+- **Critical hits are bigger**, and damage is coloured by school (fire orange, frost blue, nature green, ...).
+- Short numbers (1.2K), its own font if you like, and a switch for the game's own numbers over enemies, so you don't see every hit twice.
+
+WoW Forever doesn't tell addons who hit your target, so in a group *Outgoing* shows everyone's hits on it. One tick leaves that area out while you're in a group.
+
+![The Combat Text tab of the options](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/combat-text-options.jpg)
+
+*The Combat Text tab (`/ntk sct`): each area has its own settings, greyed out here until you tick **Show scrolling combat text**.*
+
 ### Totem timers (shaman)
 Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.
 
@@ -153,6 +172,7 @@ WoW Forever hides buff data and enemy health from addons during a fight. Nate's 
 - **Procs and buff reminders:** the game draws them itself through its native aura display, and Nate's Toolkit adds its decoration on top.
 - **Execute alerts:** the game fades them using a health curve.
 - **Unit frames and the DoT marker:** the game's own status bars fill from the hidden health, so the frames, the marker and the kill skull never need to read it.
+- **Scrolling combat text:** the game hides the amounts, but still draws them for the addon. So they can be shown, but not added up or filtered by size.
 
 Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit learns them by name the first time it sees each proc **out of combat**. Type `/ntk status` to see what your client supports and why any alert or reminder isn't showing.
 
@@ -161,8 +181,8 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | Command | |
 |---|---|
 | `/ntk` | Options |
-| `/ntk test` | Preview alerts, glows, reminders and the attack sword |
-| `/ntk lock` / `unlock` | Move anything: alerts, overlay art, reminders, totem bar, attack sword |
+| `/ntk test` | Preview alerts, glows, reminders, the attack sword and combat text (if it's on) |
+| `/ntk lock` / `unlock` | Move anything: alerts, overlay art, reminders, totem bar, combat text, attack sword |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom reactive alert |
 | `/ntk addreminder <spell>` | Add a custom buff reminder |
@@ -171,6 +191,7 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | `/ntk frames` | Unit frame editor |
 | `/ntk tips` | Tooltip editor |
 | `/ntk plates` | Nameplate editor |
+| `/ntk sct` | Scrolling combat text options; add `on`, `off` or `test` to switch it or preview it |
 | `/ntk dots` | What the DoT marker tracks, and which spell measures range |
 | `/ntk reset` | Put everything back in its default place |
 | `/ntk status` | Diagnostics |
