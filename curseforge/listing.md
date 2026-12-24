@@ -36,7 +36,7 @@ Everything Nate's Toolkit draws shares one clean style: dark flat panels, thin b
 `/ntk` opens a **General** page with what you change most:
 - a card for each **click-to-edit editor** (unit frames, nameplates, tooltips), showing whether that part is on
 - an on/off switch for every feature, with a button to the rest of its settings
-- the Modern or Classic look, and **one font** for the unit frames, nameplates and tooltips
+- the Modern or Classic look, and **one font** for all of the addon's text in the game
 - the main sizes: alert and reminder icons, unit frames, tooltips and the attack sword
 - **Preview everything**, and one button that unlocks every movable box so you can drag it into place
 

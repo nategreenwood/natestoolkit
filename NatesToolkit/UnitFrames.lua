@@ -1004,6 +1004,7 @@ local function AuraInit(size)
             end
             if btn.SetApplicationCount then
                 local count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+                ns.Refont(count, ns.FontFile(Cfg().font))
                 count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 0, 1)
                 pcall(btn.SetApplicationCount, btn, count, {})
             end
@@ -1017,7 +1018,7 @@ function UF.BuildAuras(fr)
     local want = Cfg().enabled and fr.cfg.enabled and s.enabled
     if fr.auras then pcall(fr.auras.SetShown, fr.auras, want) end
     if not want then return end
-    local sig = table.concat({ s.filter, s.size, s.max, fr.unit }, ":")
+    local sig = table.concat({ s.filter, s.size, s.max, fr.unit, Cfg().font or "default" }, ":")
     if fr.auras and fr.auraSig == sig then return end
     if ns.InCombat() then pendingApply = true return end
     if not (ns.Auras and ns.Auras.Probe() == true) then return end

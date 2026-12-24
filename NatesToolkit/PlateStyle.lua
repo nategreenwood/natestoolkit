@@ -1008,7 +1008,7 @@ local function FillSampleInfo(s, data)
     local enemy = s.kind ~= "friendlyPlayer"
     local p = enemy and ns.db.nameplates.players or Cfg().friendlyPlayer
     local size = enemy and p.size or p.infoSize
-    local font = (GameFontNormalSmall:GetFont())
+    local font = Font(Cfg())
     title:SetFont(font, size, "OUTLINE")
     title:SetTextColor(1, 0.82, 0)
     title:SetText(data.title or "")

@@ -341,3 +341,40 @@ function ns.SipMoveOldLook()
     plate.format, plate.words, plate.look, plate.details = nil, nil, nil, nil
     if type(tip) == "table" then tip.format, tip.words, tip.look, tip.details = nil, nil, nil, nil end
 end
+
+---------------------------------------------------------------------------
+-- Fonts
+---------------------------------------------------------------------------
+
+-- The file of a font setting ("arial", "friz", ...), or nil for "default".
+function ns.FontFile(key)
+    local list = ns.UF and ns.UF.FONTS
+    return list and key and list[key] or nil
+end
+
+-- The font picked on the General tab, for text without a font setting of its own (alerts, reminders, totem timers,
+-- and combat text set to "General"). fallback: what to use while that is "Default".
+function ns.SharedFont(fallback)
+    return ns.db and ns.db.general and ns.FontFile(ns.db.general.font) or fallback
+end
+
+-- Puts a font on text that keeps its own size and outline (stack counts). path nil: back to how it was made.
+function ns.Refont(fs, path)
+    pcall(function()
+        if not fs.ntkFont then
+            if not path then return end
+            fs.ntkFont = { fs:GetFont() }
+        end
+        local was = fs.ntkFont
+        if was[1] then fs:SetFont(path or was[1], was[2], was[3] or "") end
+    end)
+end
+
+-- The same for the countdown numbers the game draws on a cooldown.
+function ns.RefontCooldown(cd, path)
+    pcall(function()
+        for _, region in ipairs({ cd:GetRegions() }) do
+            if region:IsObjectType("FontString") then ns.Refont(region, path) end
+        end
+    end)
+end

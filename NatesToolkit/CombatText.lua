@@ -21,7 +21,7 @@ ns.CombatText = CT
 
 CT.DEFAULTS = {
     enabled = false,
-    font = "default",      -- a key of UF.FONTS
+    font = "default",      -- a key of UF.FONTS; default: the General tab's font
     short = true,          -- 1.2K rather than 1,240
     schools = true,        -- colour damage by its school (fire, frost, ...)
     critScale = 1.5,
@@ -65,7 +65,7 @@ local testing, testToken = false, 0
 
 local function FontPath()
     local path = ns.UF and ns.UF.FONTS and ns.UF.FONTS[Cfg().font]
-    return path or (GameFontNormal:GetFont())
+    return path or ns.SharedFont((GameFontNormal:GetFont()))
 end
 
 local function Release(area, i)

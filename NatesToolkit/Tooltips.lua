@@ -808,7 +808,8 @@ function TT.LayoutBars(b, cfg, showHealth, showPower)
         bar:SetPoint("TOPRIGHT", b, "TOPRIGHT", -inset, -y)
         bar:SetHeight(height)
         bar:SetStatusBarTexture(Texture(tex))
-        local font = (GameFontHighlightSmall and GameFontHighlightSmall:GetFont()) or "Fonts\\FRIZQT__.TTF"
+        local font = cfg.skin and ns.FontFile(cfg.font) -- the font belongs to the "Look" part, like the lines'
+            or (GameFontHighlightSmall and GameFontHighlightSmall:GetFont()) or "Fonts\\FRIZQT__.TTF"
         bar.text:SetFont(font, math.max(8, math.min(12, height + 3)), "OUTLINE")
         y = y + height + 2
     end

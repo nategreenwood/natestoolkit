@@ -217,7 +217,9 @@ local function StyleSlot(f)
     local size = rd.size
     f:SetSize(size, size)
     f.track:SetSize(size, size)
-    local font = ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont()
+    local font = ns.SharedFont(ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont())
+    ns.Refont(f.count, ns.SharedFont())
+    ns.RefontCooldown(f.cd, ns.SharedFont())
     f.missing:SetFont(font, math.max(7, math.floor(size * 0.2)), "OUTLINE")
     f.track.look.missing:SetFont(font, math.max(7, math.floor(size * 0.2)), "OUTLINE")
     f.label:SetFont(font, math.max(8, math.floor(size * 0.24)), "OUTLINE")
@@ -355,10 +357,12 @@ local function CoverInit(size, key)
                 cd:SetAllPoints(icon)
                 cd:SetReverse(true)
                 cd:SetDrawEdge(false)
+                ns.RefontCooldown(cd, ns.SharedFont())
                 btn:SetDurationCooldown(cd)
             end
             if btn.SetApplicationCount then
                 local count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormal")
+                ns.Refont(count, ns.SharedFont())
                 count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
                 pcall(btn.SetApplicationCount, btn, count, {})
             end
@@ -401,7 +405,7 @@ local function BuildCover(f)
     local ids = {}
     for id in pairs(set) do ids[#ids + 1] = id end
     table.sort(ids)
-    local sig = size .. ":" .. table.concat(ids, ",")
+    local sig = size .. ":" .. (ns.db.general.font or "default") .. ":" .. table.concat(ids, ",")
     if f.cover and f.coverSig == sig then
         f.coverable = true
         f.cover:ClearAllPoints()

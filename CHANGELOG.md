@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-23
+
 ### Added
 - **Scrolling combat text** in three areas you can move: *Incoming* (damage, heals and misses on you), *Outgoing* (on your
   target) and *Status* (buffs and debuffs gained and lost, entering and leaving combat, experience and, if you want,
@@ -15,7 +17,15 @@ becomes the release notes on GitHub and CurseForge.
 - WoW Forever hides the amounts from addons, so they can be shown but not added up or filtered by size. It also doesn't
   say who hit your target: in a group, *Outgoing* shows everyone's hits on it, or you can switch it off there.
 
+### Changed
+- The **font** on the General tab now covers all of the addon's text in the game: also the alerts, buff reminders, totem
+  timers and combat text. If your unit frames, nameplates and tooltips already shared a font, the rest now uses it too.
+  The settings windows keep their own font.
+
 ### Fixed
+- Nameplates: a player's **title and `<guild>`**, who an enemy is targeting, SipCheck's line, and the timers and stack
+  counts on buffs and debuffs use the font you picked. They were always in the game's standard font. The same goes for
+  the stack counts on the unit frames and the numbers on the tooltip's health and power bars.
 - Tooltips: a line another addon fills in a moment later (such as Leatrix Plus's item level and talent spec on players)
   gets its value. It could stay at "iLvl:" and "...", because the line had been moved.
 - Nameplates: the cast bar fills up as an enemy casts (and runs empty for a channel). It used to appear full and stay

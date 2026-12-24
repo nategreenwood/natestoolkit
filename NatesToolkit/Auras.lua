@@ -97,11 +97,13 @@ local function MakeInit(alert)
                 cd:SetReverse(true)
                 cd:SetDrawEdge(false)
                 if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(not showTimer) end
+                ns.RefontCooldown(cd, ns.SharedFont())
                 btn:SetDurationCooldown(cd)
                 extra[#extra + 1] = cd
             end
             if btn.SetApplicationCount then
                 local count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalLarge")
+                ns.Refont(count, ns.SharedFont())
                 count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", -2, 2)
                 pcall(btn.SetApplicationCount, btn, count, {})
                 extra[#extra + 1] = count
@@ -154,7 +156,7 @@ function A.Rebuild()
     local list = WantedAlerts()
     local g0 = G()
     local parts = { g0.size, g0.spacing, g0.grow, tostring(g0.showName), tostring(g0.showTimer),
-        tostring(g0.glow), g0.glowStyle }
+        tostring(g0.glow), g0.glowStyle, g0.font or "default" }
     for _, entry in ipairs(list) do
         local ids = {}
         for id in pairs(entry.set) do ids[#ids + 1] = id end

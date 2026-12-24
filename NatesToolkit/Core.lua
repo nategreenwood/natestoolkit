@@ -26,6 +26,7 @@ ns.GENERAL_DEFAULTS = {
     combatOnly = false,
     executePct = 20,
     look       = "modern",   -- modern (flat, thin borders) | classic (Blizzard-style ring and bars); Theme.lua
+    -- font: the General tab's font, a key of UF.FONTS. Not here, so ns.InitFont can tell it was never set.
 }
 
 ns.REMINDER_DEFAULTS = {
@@ -302,7 +303,37 @@ ns.On("ADDON_LOADED", function(_, name)
         if ns.Theme then pcall(ns.Theme.WriteLook, "modern") end
         db.version = 4
     end
+    ns.InitFont(db)
 end)
+
+-- Up to 2.10.0 the General tab's font covered the unit frames, nameplates and tooltips only, each with its own
+-- setting. If those agree on a font, that's the one picked, so the rest of the text now follows it.
+function ns.InitFont(db)
+    if db.general.font ~= nil then return end
+    local font = db.unitframes.font or "default"
+    local same = font == (db.nameplates.style.font or "default") and font == (db.tooltip.font or "default")
+    db.general.font = same and font or "default"
+end
+
+-- One font for all the addon's text on the game screen (the General tab). The editors can still change one part.
+function ns.SetSharedFont(font)
+    local db = ns.db
+    db.general.font = font
+    db.unitframes.font, db.nameplates.style.font, db.tooltip.font = font, font, font
+    db.combattext.font = "default" -- follows general.font
+end
+
+-- The font everything uses, or nil while the parts differ.
+function ns.GetSharedFont()
+    local db = ns.db
+    local font = db.general.font or "default"
+    local ct = db.combattext.font or "default"
+    for _, home in ipairs({ db.unitframes, db.nameplates.style, db.tooltip }) do
+        if (home.font or "default") ~= font then return nil end
+    end
+    if ct ~= "default" and ct ~= font then return nil end
+    return font
+end
 
 -- 2.4 (DB version 3) put each setting in one place. Older settings carry over:
 --   * the attack indicator's own lock (attack.locked) joins the one lock (general.locked); if either was

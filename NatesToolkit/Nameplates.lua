@@ -70,6 +70,12 @@ local function DebuffIds()
     return set, any
 end
 
+-- The nameplate font (Nameplate Editor > Font), for everything drawn around a plate.
+local function FontKey() return Cfg().style and Cfg().style.font or "default" end
+local function PlateFont()
+    return ns.FontFile(FontKey()) or STANDARD_TEXT_FONT or (GameFontNormalSmall:GetFont())
+end
+
 local function DebuffInit(size, edge)
     return function(btn)
         pcall(function()
@@ -90,10 +96,12 @@ local function DebuffInit(size, edge)
                 cd:SetAllPoints(icon)
                 cd:SetReverse(true)
                 cd:SetDrawEdge(false)
+                ns.RefontCooldown(cd, ns.FontFile(FontKey()))
                 btn:SetDurationCooldown(cd)
             end
             if btn.SetApplicationCount then
                 local count = btn:CreateFontString(nil, "OVERLAY", "NumberFontNormalSmall")
+                ns.Refont(count, ns.FontFile(FontKey()))
                 count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, 0)
                 pcall(btn.SetApplicationCount, btn, count, {})
             end
@@ -109,7 +117,7 @@ local function DebuffSignature()
         for id in pairs((DebuffIds())) do ids[#ids + 1] = id end
         table.sort(ids)
     end
-    return table.concat({ s.mode, s.size, s.max, table.concat(ids, ",") }, ":")
+    return table.concat({ s.mode, s.size, s.max, FontKey(), table.concat(ids, ",") }, ":")
 end
 
 local function BuildDebuffs(d)
@@ -162,7 +170,7 @@ local BUFF_EDGE = { 0.25, 0.65, 1 } -- a blue edge, like the game's magic color
 
 local function BuffSignature()
     local s = Cfg().buffs
-    return table.concat({ s.size, s.max, tostring(DISPELLABLE) }, ":")
+    return table.concat({ s.size, s.max, FontKey(), tostring(DISPELLABLE) }, ":")
 end
 
 local function BuildBuffs(d)
@@ -208,7 +216,7 @@ end
 -- friendly NPC's simpler plate). A native container too, so timers keep running in combat.
 local function FriendBuffSignature()
     local s = Cfg().friendBuffs
-    return table.concat({ s.mode, s.size, s.max }, ":")
+    return table.concat({ s.mode, s.size, s.max, FontKey() }, ":")
 end
 
 local function BuildFriendBuffs(d)
@@ -522,7 +530,7 @@ local function UpdateInfo(d)
     end
     d.title:Hide(); d.guild:Hide()
     if not (s.title or s.guild) or C.Ask(UnitIsPlayer, d.unit) ~= true then PlaceInfo(d) return end
-    local font = (GameFontNormalSmall:GetFont())
+    local font = PlateFont()
     if s.title then
         local title = TitleOf(d.unit)
         if title then
@@ -578,7 +586,7 @@ local function UpdateTargetTarget(d)
                 end
             end
             if text then
-                d.tt:SetFont((GameFontNormalSmall:GetFont()), s.size, "OUTLINE")
+                d.tt:SetFont(PlateFont(), s.size, "OUTLINE")
                 d.tt:SetTextColor(r, g, b)
                 if pcall(d.tt.SetText, d.tt, text) then d.tt:Show() end
             end
@@ -590,7 +598,7 @@ end
 local function UpdateDebuffs(d)
     local s = Cfg().debuffs
     local want = s.enabled and d.hostile
-    if want and not d.debuffs then BuildDebuffs(d) end
+    if want then BuildDebuffs(d) end -- keeps the one it has unless the settings changed (a reused plate)
     if d.debuffs then
         pcall(d.debuffs.SetShown, d.debuffs, want)
         if want then
@@ -603,7 +611,7 @@ end
 local function UpdateBuffs(d)
     local s = Cfg().buffs
     local want = s.enabled and d.hostile and (not s.targetOnly or d.isTarget) and true or false
-    if want and not d.buffs then BuildBuffs(d) end
+    if want then BuildBuffs(d) end
     if d.buffs then
         pcall(d.buffs.SetShown, d.buffs, want)
         if want then
@@ -617,7 +625,7 @@ local function UpdateFriendBuffs(d)
     local s = Cfg().friendBuffs
     -- not your own plate (the personal resource display), nor a unit the game won't say is friendly or hostile
     local want = s.enabled and not d.hostile and C.Ask(UnitIsUnit, d.unit, "player") ~= true and true or false
-    if want and not d.fbuffs then BuildFriendBuffs(d) end
+    if want then BuildFriendBuffs(d) end
     if d.fbuffs then
         pcall(d.fbuffs.SetShown, d.fbuffs, want)
         if want then
@@ -733,7 +741,7 @@ local function ShowSipCheck(advice)
     local s = Cfg().sipcheck
     local look, details = ns.SipStyle()
     local text = details and ns.SipDetails(advice) or ""
-    local font, size = (GameFontNormalSmall:GetFont()), s.size
+    local font, size = PlateFont(), s.size
     d.sip:SetFont(font, size, "OUTLINE")
     d.sip:SetTextColor(0.85, 0.85, 0.85)
     local game = advice.kind == "CHECK" and type(SipCheck.ApplyVerdict) == "function"
@@ -945,12 +953,15 @@ function NP.UpdateTotems()
         totemBar:SetPoint("BOTTOM", parent, "TOP", 0, 4 + up)
     end
     local shown = 0
+    -- over the target's plate they use the plate's font, on their own bar the General one
+    local font = ns.SharedFont(ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont())
+    if parent ~= totemAnchor then font = ns.FontFile(FontKey()) or font end
     for _, slot in ipairs(TOTEM_ORDER) do
         local f = totemBar.slots[slot]
         local ok, have, name, start, duration, icon = pcall(GetTotemInfo, slot)
         f:SetSize(size, size)
         f.slot = slot
-        f.time:SetFont(ns.Theme.Modern() and ns.Theme.FONT or GameFontNormal:GetFont(), math.max(9, math.floor(size * 0.4)), "OUTLINE")
+        f.time:SetFont(font, math.max(9, math.floor(size * 0.4)), "OUTLINE")
         f.time:SetShown(s.timer ~= false)
         -- The client keeps reporting a slot as "have totem" after the totem expires or is destroyed,
         -- with no name, icon or duration, so check those too (like Blizzard's own totem frame does).

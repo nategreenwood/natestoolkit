@@ -215,7 +215,7 @@ function V.StyleDeco(deco)
     end
     if modern and deco.icon then pcall(deco.icon.SetTexCoord, deco.icon, 0.08, 0.92, 0.08, 0.92) end
 
-    local font = modern and ns.Theme.FONT or GameFontNormal:GetFont()
+    local font = ns.SharedFont(modern and ns.Theme.FONT or GameFontNormal:GetFont())
     deco.label:SetFont(font, math.max(9, math.floor(size * 0.2)), "OUTLINE")
     deco.label:SetWidth(size + g.spacing - 2)
     deco.label:SetShown(g.showName)
@@ -269,6 +269,11 @@ end
 V.row = CreateFrame("Frame", "NatesToolkitRow", V.anchor)
 V.row:SetSize(1, 1)
 
+local function FontBeacon(b)
+    ns.Refont(b.count, ns.SharedFont())
+    ns.RefontCooldown(b.cd, ns.SharedFont())
+end
+
 local function NewBeacon(alert)
     local b = CreateFrame("Frame", nil, V.row)
     b:Hide()
@@ -286,6 +291,7 @@ local function NewBeacon(alert)
 
     b.deco = V.Decorate(b, alert, b.icon)
     b.deco.fadeExtra = { b.cd, b.count }
+    FontBeacon(b)
     b.alert = alert
     return b
 end
@@ -434,6 +440,7 @@ function V.Reload()
         else
             b.alert, b.deco.alert = alert, alert
         end
+        FontBeacon(b)
     end
     for _, deco in ipairs(V.decos) do V.StyleDeco(deco) end
     V.Layout()

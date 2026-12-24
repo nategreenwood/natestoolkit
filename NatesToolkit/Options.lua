@@ -562,31 +562,21 @@ do
     L:Note("Modern: flat bars and thin black borders. Classic: Blizzard-style bars, the golden proc ring and " ..
         "round portraits. Switching sets the unit frame and tooltip look; your sizes and positions are kept.")
 
-    -- One font for the unit frames, nameplates and tooltips. Each keeps its own setting (its editor can still
-    -- change just that one); this proxy reads "the" font (nil while they differ) and writes all three.
+    -- One font for everything on the game screen. The unit frames, nameplates, tooltips and combat text keep their own
+    -- settings too (each editor can change just that part): this reads nil while they differ, and writes them all.
     R:Header("Font")
-    local FONT_HOMES = { uf, sty, tt }
     local fonts = setmetatable({}, {
-        __index = function()
-            local first
-            for i, home in ipairs(FONT_HOMES) do
-                local font = home().font or "default"
-                if i == 1 then first = font elseif font ~= first then return nil end
-            end
-            return first
-        end,
-        __newindex = function(_, _, v)
-            for _, home in ipairs(FONT_HOMES) do home().font = v end
-        end,
+        __index = function() return ns.GetSharedFont() end,
+        __newindex = function(_, _, v) ns.SetSharedFont(v) end,
     })
-    R:Choice{ label = "Unit frames, nameplates and tooltips", t = function() return fonts end, key = "font", step = 70,
+    R:Choice{ label = "All of the addon's text in the game", t = function() return fonts end, key = "font", step = 70,
         choices = { { "Default", "default" }, { "Friz", "friz" }, { "Arial", "arial" }, { "Morpheus", "morpheus" } },
         onChange = function() if ns.UF then ns.UF.Apply() end; Changed(true) end }
     local fontNote = R:Note("", 2)
     Register(page, { Refresh = function()
         fontNote:SetText(fonts.font == nil
-            and "|cffffd200Mixed:|r each has its own font (set in its editor). Pick one to use it for all three."
-            or "Default is the game's own font. Text sizes and outlines are in each editor.")
+            and "|cffffd200Mixed:|r some parts have their own font (set in their editors). Pick one to use it everywhere."
+            or "Default: the game's own font (Arial for alerts in the Modern look). Sizes and outlines are in each editor.")
     end })
 
     -- The main sizes. The unit frame one sets both frames (the editor sizes each on its own).
@@ -727,15 +717,15 @@ do
         { "Preview", 110, function() ns.Test(6) end,
             "Shows your alerts, button glows, buff reminders and the attack indicator for 6 seconds (/ntk test)." },
         { "Restore defaults", 130, function()
-            -- the look and the lock live on the General tab: keep them
+            -- the look, the font and the lock live on the General tab: keep them
             local g = ns.db.general
-            local look, locked = g.look, g.locked
+            local look, font, locked = g.look, g.font, g.locked
             wipe(g)
             ns.CopyDefaults(ns.GENERAL_DEFAULTS, g)
-            g.look, g.locked = look, locked
+            g.look, g.font, g.locked = look, font, locked
             Changed(true)
             RefreshPage("style")
-        end, "Resets this tab. Your alert choices, positions, look and lock are kept." },
+        end, "Resets this tab. Your alert choices, positions, look, font and lock are kept." },
     })
     LockCheck(B)
     Finish(page, B.y)
@@ -1462,7 +1452,7 @@ do
 
     R:Header("Text")
     R:Choice{ label = "Font", t = ct, key = "font", step = 70, enabledIf = on,
-        choices = { { "Default", "default" }, { "Friz", "friz" }, { "Arial", "arial" }, { "Skurri", "skurri" } } }
+        choices = { { "General", "default" }, { "Friz", "friz" }, { "Arial", "arial" }, { "Skurri", "skurri" } } }
     R:Check{ label = "Colour damage by school", t = ct, key = "schools", enabledIf = on,
         tip = "Fire orange, frost blue, nature green, shadow purple, arcane pink, holy pale yellow. Off: every spell " ..
             "is yellow. Physical damage is red on you and white on your target." }
