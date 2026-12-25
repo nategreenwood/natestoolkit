@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-24
+
 **Restart WoW completely** after this update: `/reload` doesn't load the new files.
 
 ### Added
