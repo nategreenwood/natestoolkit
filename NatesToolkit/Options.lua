@@ -334,6 +334,7 @@ local TAB_LIST = {
     { key = "tooltips",   label = "Tooltips",    width = 62, scroll = true },
     { key = "attack",     label = "Attack",      width = 54, scroll = true },
     { key = "combattext", label = "Combat Text", width = 82, scroll = true },
+    { key = "bags",       label = "Bags",        width = 42, scroll = true },
 }
 
 -- The open tab gets the accent line under it; the others stay clickable.
@@ -551,6 +552,8 @@ do
     Feature{ label = "Scrolling combat text", t = function() return ns.db.combattext end, key = "enabled",
         tab = "combattext", tabName = "Combat Text",
         tip = "Damage, heals and misses on you and on your target, and status messages, in three areas you can move." }
+    Feature{ label = "Bags", t = function() return ns.db.bags end, key = "enabled", tab = "bags", tabName = "Bags",
+        tip = "All your bags in one window, in groups you can move." }
     Feature{ label = "Overlay art", t = gen, key = "art", tab = "style", tabName = "Alert Style" }
     Feature{ label = "Button glow", t = gen, key = "glow", tab = "style", tabName = "Alert Style" }
     Feature{ label = "Alert sound", t = gen, key = "sound", tab = "style", tabName = "Alert Style" }
@@ -626,6 +629,7 @@ do
         "/ntk lock | unlock  move things          /ntk reset  default positions",
         "/ntk add | addreactive | addreminder <spell>          /ntk custom          /ntk remove <name>",
         "/ntk buffs          /ntk status          /ntk dots          /aa  attack indicator          /ntk sct  combat text",
+        "/ntk bags  your bags",
     }, "\n"))
     B:Header("How it works in combat")
     Para("WoW Forever hides buff and health data from addons during a fight. Nate's Toolkit never reads those values: " ..
@@ -1479,6 +1483,78 @@ do
     local B = Column(page, 16, Below(L, R) - 8, 610)
     B:Note("WoW Forever hides the amounts from addons: they can be shown, but not added up, compared or filtered by " ..
         "size. It also doesn't say who hit your target, so outgoing shows every hit on it.")
+    Finish(page, B.y)
+end
+
+---------------------------------------------------------------------------
+-- Bags
+---------------------------------------------------------------------------
+
+do
+    local page = pages.bags
+    local function bags() return ns.db.bags end
+    local function on() return ns.db.bags.enabled end
+
+    local T = Column(page, 16, -6, 610)
+    T:Note("All your bags in one window, sorted into groups you can pin where you like: drag a group's name. " ..
+        "Replaces the game's bags; the bank window stays the game's own.")
+    T:Check{ label = "Use Nate's Toolkit bags", t = bags, key = "enabled",
+        tip = "Off: the game's own bags (or your bag addon's) come back." }
+    T:Check{ label = "Give way to another bag addon while it's loaded", t = bags, key = "giveWay", indent = 20,
+        enabledIf = on, tip = "While Baganator, Bagnon or another bag addon is loaded, it keeps the bags." }
+    local away = T:Note("", 1)
+    Register(page, { Refresh = function()
+        local other = ns.Bags.OtherBagAddon()
+        away:SetText(not other and "" or ns.Bags.GivingWayTo()
+            and "|cffffd200" .. other .. " is loaded|r and shows your bags. Turn it off to use this window."
+            or "|cffffd200" .. other .. " is loaded too.|r Two addons replacing the bags fight over them.")
+    end })
+    T:Buttons({
+        { "Open the bags", 130, function()
+            if ns.Bags.Active() then ns.BagWindow.Open() else ns.Print("Nate's Toolkit's bags are off.") end
+        end, "The same as the B key (/ntk bags)." },
+        { "Unpin all groups", 130, function() ns.BagWindow.ResetLayout() end, "Every group goes back to its own place." },
+        { "Restore defaults", 130, function()
+            ns.Bags.RestoreDefaults()
+            RefreshPage("bags")
+        end, "Resets this tab. The on / off switch, your groups, what's in them and the pins are kept." },
+    })
+
+    local L, R = Column(page, 16, T.y - 4, 310), Column(page, 340, T.y - 4, 290)
+    L:Header("Window")
+    L:Slider{ label = "Items per row", t = bags, key = "columns", min = ns.BagWindow.MIN_COLUMNS,
+        max = ns.BagWindow.MAX_COLUMNS, step = 1, enabledIf = on, tip = "Or drag the side of the window." }
+    L:Slider{ label = "Item size", t = bags, key = "size", min = 28, max = 52, step = 1, fmt = Px, enabledIf = on }
+    L:Slider{ label = "Spacing", t = bags, key = "spacing", min = 2, max = 10, step = 1, fmt = Px, enabledIf = on }
+    L:Slider{ label = "Scale", t = bags, key = "scale", min = 0.6, max = 1.5, step = 0.05, fmt = Pct, enabledIf = on }
+    L:Check{ label = "Bag bar", t = bags, key = "bagBar", enabledIf = on,
+        tip = "One icon per bag. Hover one to see its items; click it to empty it into the others." }
+    L:Check{ label = "Show every free slot", t = bags, key = "empty", on = "all", off = "stack", enabledIf = on,
+        tip = "Off: one tile with the number of free slots, and one for each special bag." }
+
+    R:Header("Items")
+    R:Check{ label = "Quality colours", t = bags, key = "quality", enabledIf = on }
+    R:Check{ label = "Item level on equipment", t = bags, key = "ilvl", enabledIf = on }
+    R:Check{ label = "Glow on new items", t = bags, key = "new", enabledIf = on }
+    R:Check{ label = "Sell junk when a vendor opens", t = bags, key = "autoSell", enabledIf = on,
+        tip = "Only grey items, and not the ones you moved to another group. Off: a button in the window sells them." }
+
+    R:Header("Sort the groups by")
+    for _, s in ipairs(ns.Bags.SORTS) do
+        R:Radio{ label = s[2], t = bags, key = "sort", value = s[1], enabledIf = on }
+    end
+    R:Check{ label = "The other way round", t = bags, key = "reverse", enabledIf = on }
+
+    R:Header("Which bag it's in")
+    R:Choice{ label = "Colour every item by its bag", t = bags, key = "byBag", step = 92, enabledIf = on,
+        choices = { { "Off", "off" }, { "Background", "fill" }, { "Outline", "outline" } } }
+
+    local B = Column(page, 16, Below(L, R) - 8, 610)
+    B:Header("Good to know")
+    B:Note("Right-click a group's name to unpin, fold, rename or delete it. Drop an item on a group's name to move it " ..
+        "there, or on the Groups button to choose from a list.")
+    B:Note("Emptying a bag moves its items one by one into the free slots of the others, and tells you if there isn't " ..
+        "enough room. It works out of combat.")
     Finish(page, B.y)
 end
 

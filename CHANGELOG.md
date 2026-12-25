@@ -6,7 +6,20 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+**Restart WoW completely** after this update: `/reload` doesn't load the new files.
+
 ### Added
+- **Bags:** all your bags in one window, with your items in groups (Equipment, Consumables, Quest, Trade Goods,
+  Hearthstones, ...). It's **off by default**: turn it on from the General tab, the new *Bags* tab or with `/ntk bags on`.
+  - **Drag a group's name** to pin the group anywhere in the window, such as the bottom right corner. It stays there when
+    the window changes size, and groups never overlap. Fold groups, make your own, and drop items on a group to move them.
+  - **Search** by name, type, slot, quality, group or item level.
+  - **Sort** each group by quality, name, type, item level or bag, or use the game's own bag sort.
+  - **See which bag an item is in:** a background or an outline in each bag's colour. Point at a bag to see only its items.
+  - **Empty a bag** into the others with one click so you can swap it. It checks first whether there's room.
+  - Quality colours, item levels, a glow on new items, free slots, money, and a button that sells your junk at a vendor.
+- While another bag addon (Baganator, Bagnon, AdiBags, ...) is loaded, it keeps the bags. Turn that addon off to use these.
+- The bank window is still the game's own.
 - Nameplates: **your focus gets what your target gets.** Its plate has a border and glow in its own colour (violet unless
   you change it) and its own size, and shows the extras you have on for your target: buffs you can dispel, who it's
   targeting, combo points, the DoT marker and kill skull, the range mark (when it's beside the nameplate) and SipCheck's

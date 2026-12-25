@@ -177,7 +177,7 @@ function ns.Reload()
     if not ns.db then return end
     ns.BuildAlerts()
     for _, mod in ipairs({ ns.Visuals, ns.Glow, ns.Auras, ns.Reactive, ns.Reminders, ns.Nameplates, ns.TargetInfo,
-        ns.Attack, ns.Tooltip, ns.CombatText }) do
+        ns.Attack, ns.Tooltip, ns.CombatText, ns.Bags }) do
         if mod and mod.Reload then
             local ok, err = pcall(mod.Reload)
             if not ok then ns.Report("reload", err) end
@@ -198,6 +198,7 @@ end
 function ns.ResetPositions()
     for k, v in pairs(ns.ANCHOR_DEFAULTS) do ns.db.anchors[k] = CopyDefaults(v, {}) end
     if ns.Attack and ns.Attack.ResetPosition then ns.Attack.ResetPosition() end
+    if ns.BagWindow then ns.BagWindow.ResetPosition() end
     ns.Reload()
 end
 
@@ -294,6 +295,7 @@ ns.On("ADDON_LOADED", function(_, name)
     if ns.TargetInfo and ns.TargetInfo.Init then ns.TargetInfo.Init() end
     if ns.Tooltip and ns.Tooltip.Init then ns.Tooltip.Init() end
     if ns.CombatText and ns.CombatText.Init then ns.CombatText.Init() end
+    if ns.Bags then ns.Bags.Init() end
     if db.version < 3 then
         ns.MigrateV3(db)
         db.version = 3
@@ -427,6 +429,7 @@ local function Help()
     ns.Print("  /ntk tips - tooltip editor")
     ns.Print("  /ntk plates - nameplate editor")
     ns.Print("  /ntk sct [on | off | test] - scrolling combat text: options, switch, preview")
+    ns.Print("  /ntk bags [on | off | sort | reset | options] - your bags in one window")
     ns.Print("  /ntk lock | unlock - lock or move everything you can drag")
     ns.Print("  /ntk reset - put everything back in its default place")
     ns.Print("  /ntk add <spell name or ID> - add a proc alert")
@@ -510,6 +513,8 @@ SlashCmdList.NATESTOOLKIT = function(input)
         else
             ns.OpenOptions("combattext")
         end
+    elseif cmd == "bags" or cmd == "bag" then
+        if ns.Bags then ns.Bags.Command(arg) end
     elseif cmd == "sctprobe" then
         if ns.CombatProbe then ns.CombatProbe.Command(arg) end
     elseif cmd == "reset" then

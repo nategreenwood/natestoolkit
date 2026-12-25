@@ -147,6 +147,17 @@ WoW Forever doesn't tell addons who hit your target, so in a group *Outgoing* sh
 
 *The Combat Text tab (`/ntk sct`): each area has its own settings, greyed out here until you tick **Show scrolling combat text**.*
 
+### Bags
+All your bags in **one window, sorted into groups you can move**. It's off until you turn it on: tick it on the General tab, or type `/ntk bags on`.
+- **Groups:** equipment, consumables, quest items, trade goods, hearthstones, junk and more, plus groups you make yourself. Drop an item on a group's name to move it there.
+- **Pin a group anywhere:** drag Hearthstones to the bottom right corner and it stays there, also when the window grows.
+- **Search** by name, type, slot, quality or item level, and **sort** by quality, name, type, item level or bag.
+- **See which bag an item is in** by a background or outline in each bag's colour.
+- **Swap a bag without the chore:** one click moves everything in it to your other bags. It checks first whether there's room.
+- Item levels, quality colours, a glow on new items, and one click to sell your junk at a vendor.
+
+Already using Baganator, Bagnon or another bag addon? It keeps your bags until you turn it off. The bank window stays the game's own.
+
 ### Totem timers (shaman)
 Your four totems with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the bar to cancel it.
 
@@ -193,6 +204,7 @@ Spell IDs for Forever's reworked procs aren't published yet. Nate's Toolkit lear
 | `/ntk tips` | Tooltip editor |
 | `/ntk plates` | Nameplate editor |
 | `/ntk sct` | Scrolling combat text options; add `on`, `off` or `test` to switch it or preview it |
+| `/ntk bags` | Open or close the bag window; add `on`, `off`, `sort`, `reset` or `options` |
 | `/ntk dots` | What the DoT marker tracks, and which spell measures range |
 | `/ntk reset` | Put everything back in its default place |
 | `/ntk status` | Diagnostics |

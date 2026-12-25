@@ -8,6 +8,7 @@ A combat HUD toolkit for **WoW Forever** (and the Classic clients). It includes:
 - tooltips styled and laid out your way in a click-to-edit editor, with health and power bars, item levels and
   [SipCheck](https://github.com/nategreenwood/sipcheck)'s mana advice on mobs
 - a silver/red auto-attack sword
+- one bag window with item groups you can drag into place
 
 Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
 
@@ -24,6 +25,7 @@ Formerly **SpellBeacon**, which in turn replaced the AttackAlert addon.
 | **Tooltips** | The game tooltip on units, items and spells | Whenever a tooltip shows | Background and border (by class, reaction or item quality), font and scale; at the game's spot, on the cursor or at a fixed spot; unit lines in the order you choose (name with title and raid icon, guild or NPC title, level / race / class, reaction, their target, who in your group targets them, SipCheck's Drink / OK icon, with "~420 (8 kills)" if you want, quest and other addons' lines, NPC ID); health and power bars; item level, item ID and icon; spell IDs; hide in combat |
 | **Totem timers** | Your four totems (shaman) | While a totem is down | Totem icons with countdowns, in a movable bar or above your target's nameplate. Right-click a totem in the movable bar to cancel it |
 | **Scrolling combat text** | Damage, heals and misses on you and on your target; buffs and debuffs gained and lost, entering and leaving combat, experience, loot | As it happens (off by default) | Texts that scroll and fade in three movable areas (incoming, outgoing, status), coloured by damage school, with bigger critical hits |
+| **Bags** | Everything you carry, in one window | When you open your bags (off by default) | Items in groups (Equipment, Consumables, Hearthstones, ...) you can pin anywhere in the window, search, sorting, a colour per bag, and emptying a bag so you can swap it |
 | **Attack Indicator** | Melee auto-attack, Auto Shot, wand | While auto-attacking | Sword turns from silver to red |
 
 Every class comes with a default set (see `NatesToolkit/Data.lua`), including the abilities Forever reworked. Informational buffs (Flurry, Spirit Tap and so on) are included but off by default. You can add your own alerts, such as trinket or enchant procs, by spell name or ID.
@@ -73,6 +75,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 - **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Give way to another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
 - **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
 - **Combat Text:** scrolling combat text on or off (off by default), and for each area (incoming, outgoing, status) what it shows, scroll direction, alignment, text size, scroll distance and time on screen; the font (*General* follows the General tab), school colours, short numbers and the size of critical hits; and a switch for the game's own numbers over enemies.
+- **Bags:** the bag window on or off (off by default), giving way to another bag addon, items per row, item size, spacing and scale, the bag bar, free slots, quality colours, item level, the glow on new items, selling junk, the order in the groups, and colouring items by their bag.
 
 | Command | Effect |
 |---|---|
@@ -82,6 +85,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 | `/ntk tips` | Tooltip editor |
 | `/ntk plates` | Nameplate editor (bar, colours, border, glow and size of your target and focus, name, level, health text, cast bar, friendly NPCs and friendly players: name with surname or not, title with the name or on its own line, title and guild above or under the bar) |
 | `/ntk sct [on \| off \| test]` | Scrolling combat text: its options, on or off, or a preview |
+| `/ntk bags [on \| off \| sort \| reset \| options]` | Open or close the bag window (its options, while it's off); switch it on or off; the game's bag sort; unpin every group and put the window back; its options |
 | `/ntk lock` / `unlock` | Lock everything you can drag, or show the blue boxes to move it |
 | `/ntk add <spell>` | Add a custom proc alert |
 | `/ntk addreactive <spell>` | Add a custom "usable now" alert |
@@ -116,7 +120,10 @@ NatesToolkit/
   TargetInfo.lua DoT marker, kill skull and range mark
   CombatText.lua scrolling combat text
   CombatProbe.lua /ntk sctprobe: what this client tells addons in a fight
+  Bags.lua, BagLayout.lua, BagMover.lua, BagButtons.lua, BagWindow.lua, BagHooks.lua  the bags: groups and search,
+                where groups go, emptying a bag, item buttons, the window, taking over from the game's bags
   Options.lua   options window
+tests/          behaviour tests for the bags, with a stand-in for the game (not part of the addon)
 build.ps1       creates dist\NatesToolkit-<version>.zip
 install.ps1     copies the addon into WoW
 ```
@@ -185,6 +192,41 @@ Each part can be left to the game. **Give way to another tooltip addon** (on by 
 addon is loaded, it keeps the look, position, layout and bars, and Nate's Toolkit only adds its own lines
 (reaction, target, targeted by, SipCheck, NPC ID). Turn that addon off and your tooltip setup is used again. Unit names, health and power that WoW Forever hides from addons are handed straight to the game to show;
 the tooltip never reads them.
+
+## Bags
+
+Off by default. Turn them on from the General tab, the **Bags** tab or with `/ntk bags on`. One window then replaces the
+game's bags wherever they open: the B key, the bag buttons, vendors, mail, the bank and auctions. Turn it off and
+the game's own bags are back. **Give way to another bag addon** (on by default): while Baganator, Bagnon, AdiBags or
+another bag addon is loaded, it keeps the bags.
+
+- **Groups:** Equipment, Consumables, Quest, Trade Goods, Reagents, Recipes, Ammo and Shards, Tools, Mounts and Pets,
+  Keys, Bags, Other, Junk, Hearthstones and Free Space. Drop an item on a group's name to move it (and every other one like
+  it) there, or click **Groups** with the item on your cursor to choose from a list or make a group of your own.
+- **Pinning:** drag a group's name anywhere in the window. It stays there, measured from the nearest corner, so a group at
+  the bottom right stays at the bottom right when the window grows or shrinks. Two pinned groups never overlap: the
+  last one you placed keeps its spot. Click a name to fold the group; right-click it to unpin, rename or delete it.
+- **Search:** what doesn't match is dimmed. Type a name, type, slot, quality or group (`rare sword`), or `ilvl>30`,
+  `ilvl<30`, `bound`, `unbound`.
+- **Sorting:** the **View** button sorts the items in each group by quality, name, type, item level or bag. **Sort** runs the
+  game's own bag sort, which joins stacks.
+- **Which bag is it in:** a background or an outline in each bag's colour, with the bag bar as the key. Point at a bag to
+  see only its items.
+- **Emptying a bag:** click a bag on the bar and pick *Empty it into the other bags*, then swap it. It checks first
+  whether everything fits, and says how many items don't. Items move one at a time into free slots; herb bags and other
+  special bags only get what they take. It stops if a fight starts, you pick something up, a spell is waiting for an item or the window closes.
+- **Junk:** at a vendor, one click sells your grey items (or by itself, if you tick it). Items you moved out of the Junk
+  group are never sold.
+
+The bank window is still the game's own. While the mouse is over the bag window everything keeps its place: a used item
+leaves a hole, so a second click can't land on another item.
+
+The tests in `tests/` run this code against a stand-in for the game:
+
+```powershell
+npm install --no-save fengari@0.1.5
+node tests/run.js
+```
 
 ## Releasing (automated)
 

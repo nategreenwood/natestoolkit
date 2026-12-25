@@ -32,4 +32,10 @@ PlateEditor.lua
 TargetInfo.lua
 CombatText.lua
 CombatProbe.lua
+Bags.lua
+BagLayout.lua
+BagMover.lua
+BagButtons.lua
+BagWindow.lua
+BagHooks.lua
 Options.lua
