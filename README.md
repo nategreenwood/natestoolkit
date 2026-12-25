@@ -234,6 +234,7 @@ GitHub Actions does the checking and publishing (see `.github/workflows/`):
 
 - **CI** (`ci.yml`) runs on every push to `master` and on every pull request. It:
   - checks every Lua file for syntax errors
+  - runs the behaviour tests in `tests/`
   - checks the TOC lists every Lua file
   - makes a test build, which you can download from the run's **Artifacts**
 
