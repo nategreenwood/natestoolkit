@@ -2,7 +2,8 @@
 --
 --   * Name above the bar (left or centred, cut short with "..." at the bar's width), a flat health bar with the
 --     level inside on the left and the health % on the right, a thin dark border.
---   * Your target gets a light border with a soft glow; the plate under the mouse a dimmer one.
+--   * Your target gets a light border with a soft glow, your focus the same in its own colour; the plate under the
+--     mouse a dimmer one.
 --   * A cast bar under the health bar, with the spell's icon and name, grey when it can't be interrupted.
 --   * Raid target icon on the left.
 -- Every part is set in the nameplate editor (/ntk plates), which draws sample plates with this same code.
@@ -36,6 +37,7 @@ PS.DEFAULTS = {
     tapped = { r = 0.50, g = 0.50, b = 0.50 },
     classColors = true, -- enemy players in their class colour
     target = { border = { r = 1, g = 1, b = 1 }, glow = true, scale = 1, hover = true },
+    focus = { border = { r = 0.72, g = 0.45, b = 1 }, glow = true, scale = 1 }, -- on/off: nameplates.focus
     -- names: "both" shows a WoW Forever player's first name and surname, "first" only the first name
     name = { enabled = true, size = 11, x = 0, y = 3, align = "LEFT", color = "white", names = "both" },
     -- color: "difficulty" (grey, green, yellow, orange or red, by the level's distance from yours) or "white"
@@ -45,10 +47,10 @@ PS.DEFAULTS = {
         color = { r = 1, g = 0.7, b = 0.1 }, shield = { r = 0.55, g = 0.55, b = 0.6 } },
     raid = { enabled = true, size = 18 },
     -- friendly NPCs: a simpler plate in the same style, the name with the NPC's <title> under it and a slim bar
-    -- ("target": only on your target, "always" or "never")
+    -- ("target": only on your target and focus, "always" or "never")
     friendlyNpc = { enabled = true, size = 11, title = true, titleSize = 9, bar = "target", barHeight = 4, width = 90 },
     -- friendly players (players you can't attack): a centred name, their title and <guild> above the bar ("above")
-    -- or under it ("below"), and a bar shown "never", on your "target" or "always".
+    -- or under it ("below"), and a bar shown "never", on your "target" (and focus) or "always".
     -- titlePlace: "line" gives the title its own line, "name" writes it with the name ("Sergeant Tamsin")
     friendlyPlayer = { enabled = true, size = 11, nameColor = "class", title = true, titlePlace = "line", guild = true,
         infoSize = 9,
@@ -69,6 +71,7 @@ end
 function PS.RestoreDefaults()
     local keep = ns.db.nameplates.style or {}
     ns.db.nameplates.style = ns.UF.DeepDefaults(PS.DEFAULTS, { toldGiveWay = keep.toldGiveWay })
+    if ns.db.nameplates.focus then ns.db.nameplates.focus.enabled = true end -- its switch is in the editor too
     if ns.Nameplates and ns.Nameplates.Reload then ns.Nameplates.Reload() end
     if PS.Editor and PS.Editor.Refresh then PS.Editor.Refresh() end
 end
@@ -224,13 +227,19 @@ function PS.New(parent)
     return s
 end
 
+-- A plate that is your target and your focus looks like the target.
+local function ScaleOf(s)
+    local cfg = Cfg()
+    return s.isTarget and cfg.target.scale or s.isFocus and cfg.focus.scale or 1
+end
+
 -- Size, fonts and places from the settings. Cheap enough to run on every change of target.
 function PS.Layout(s)
     local cfg = Cfg()
     local bs = math.max(0, cfg.borderSize or 1)
     local w, h = cfg.width, cfg.height
     s:SetSize(w, h)
-    s:SetScale(s.isTarget and (cfg.target.scale or 1) or 1)
+    s:SetScale(ScaleOf(s))
     s.bg:SetColorTexture(cfg.bg.r, cfg.bg.g, cfg.bg.b, cfg.bg.a)
     local tex = Texture(cfg)
     s.health:SetStatusBarTexture(tex)
@@ -316,7 +325,7 @@ end
 -- A friendly NPC: name and <title> centred over a slim bar, which shows only where the settings say.
 function PS.LayoutFriendly(s, cfg, bs)
     local f = cfg.friendlyNpc
-    local showBar = f.bar == "always" or (f.bar == "target" and s.isTarget) or false
+    local showBar = f.bar == "always" or (f.bar == "target" and (s.isTarget or s.isFocus)) or false
     s.friendlyBar = showBar
     s:SetSize(f.width, showBar and math.max(f.barHeight, 2 * bs + 1) or 1)
     s.bg:SetShown(showBar)
@@ -354,7 +363,7 @@ end
 -- belong to Nameplates.lua (or the editor's sample); PS.PlaceInfo stacks them above or under the bar.
 function PS.LayoutFriendlyPlayer(s, cfg, bs)
     local f = cfg.friendlyPlayer
-    local showBar = f.bar == "always" or (f.bar == "target" and s.isTarget) or false
+    local showBar = f.bar == "always" or (f.bar == "target" and (s.isTarget or s.isFocus)) or false
     s.friendlyBar = showBar
     s:SetSize(f.width, showBar and math.max(f.barHeight, 2 * bs + 1) or 1)
     s.bg:SetShown(showBar)
@@ -432,18 +441,19 @@ function PS.NpcTitle(unit)
     return text
 end
 
--- The target's light border and glow, the dimmer one under the mouse.
+-- The target's light border and glow, the focus's in its own colour, the dimmer one under the mouse.
 function PS.Highlight(s)
     local cfg = Cfg()
     local t = cfg.target
+    local m = s.isTarget and t or s.isFocus and cfg.focus or nil
     local bs = math.max(0, cfg.borderSize or 1)
     if (s.kind == "friendlyNpc" or s.kind == "friendlyPlayer") and not s.friendlyBar then
         -- name only: nothing to put a border round
         HideEdges(s.ring)
         HideEdges(s.glow)
-    elseif s.isTarget then
-        PlaceEdges(s.ring, s, 1, 1, t.border.r, t.border.g, t.border.b, 0.95)
-        if t.glow then PlaceEdges(s.glow, s, 3, 4, t.border.r, t.border.g, t.border.b, 0.22) else HideEdges(s.glow) end
+    elseif m then
+        PlaceEdges(s.ring, s, 1, 1, m.border.r, m.border.g, m.border.b, 0.95)
+        if m.glow then PlaceEdges(s.glow, s, 3, 4, m.border.r, m.border.g, m.border.b, 0.22) else HideEdges(s.glow) end
     elseif s.isHover and t.hover then
         PlaceEdges(s.ring, s, 1, 1, t.border.r, t.border.g, t.border.b, 0.45)
         HideEdges(s.glow)
@@ -755,12 +765,15 @@ function PS.UpdateRaid(s)
     if SetRaidTargetIconTexture and pcall(SetRaidTargetIconTexture, s.raid, idx) then s.raid:Show() else s.raid:Hide() end
 end
 
+-- Your target or your focus changed: is it this plate?
 function PS.UpdateTarget(s)
-    local was = s.isTarget
+    local was = s.isTarget or s.isFocus or false
     s.isTarget = s.unit and C.Ask(UnitIsUnit, s.unit, "target") == true or false
-    s:SetScale(s.isTarget and (Cfg().target.scale or 1) or 1)
-    if (s.kind == "friendlyNpc" or s.kind == "friendlyPlayer") and was ~= s.isTarget then
-        PS.Layout(s) -- the slim bar may come or go with the target
+    local NP = ns.Nameplates
+    s.isFocus = s.unit and NP and NP.IsFocus(s.unit) or false
+    s:SetScale(ScaleOf(s))
+    if (s.kind == "friendlyNpc" or s.kind == "friendlyPlayer") and was ~= (s.isTarget or s.isFocus) then
+        PS.Layout(s) -- the slim bar may come or go with the target or focus
     else
         PS.Highlight(s)
     end
@@ -947,7 +960,7 @@ end
 function PS.Detach(d)
     local s = d.style
     if not s then return end
-    s.unit, s.isTarget, s.isHover = nil, false, false
+    s.unit, s.isTarget, s.isFocus, s.isHover = nil, false, false, false
     s:Hide()
     s.castBox:Hide()
     s.castBox:SetScript("OnUpdate", nil)
@@ -1057,6 +1070,7 @@ function PS.FillSample(s, data)
     local cfg = Cfg()
     s.unit, s.plate = nil, nil
     s.isTarget, s.isHover = data.target and true or false, data.hover and true or false
+    s.isFocus = data.focus and ns.Nameplates and ns.Nameplates.FocusOn() or false
     s.kind = nil
     if data.friendlyNpc and cfg.friendlyNpc.enabled then s.kind = "friendlyNpc"
     elseif data.friendlyPlayer and cfg.friendlyPlayer.enabled then s.kind = "friendlyPlayer" end

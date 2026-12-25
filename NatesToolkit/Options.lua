@@ -1038,7 +1038,7 @@ do
         "or edited out of combat.")
     T:Note("Health and power numbers are formatted by the game itself, so they keep working in combat even though " ..
         "WoW Forever hides those values from addons.")
-    T:Note("The DoT marker, kill skull and range mark are on the Nameplates tab, under Your target.")
+    T:Note("The DoT marker, kill skull and range mark are on the Nameplates tab, under Your target and focus.")
     Finish(page, T.y)
 end
 
@@ -1067,7 +1067,7 @@ do
         "also work alongside other nameplate addons.")
     T:Header("Look")
     T:Check{ label = "Use Nate's Toolkit nameplates", t = sty, key = "enabled",
-        tip = "A flat bar with the name above, level and health % inside, a light border on your target and a cast " ..
+        tip = "A flat bar with the name above, level and health % inside, a border on your target and focus and a cast " ..
             "bar. Off: the game (or your nameplate addon) draws the plates." }
     local function lvl() return ns.db.nameplates.style.level end
     T:Check{ label = "Show the level", t = lvl, key = "enabled", indent = 20,
@@ -1118,7 +1118,7 @@ do
     L:Header("Buffs you can dispel")
     L:Check{ label = "Show buffs you can dispel or purge", t = buf, key = "enabled",
         tip = "Magic buffs and enrages, with a blue edge, above the right end of the plate." }
-    L:Check{ label = "Only on your target", t = buf, key = "targetOnly", indent = 20,
+    L:Check{ label = "Only on your target and focus", t = buf, key = "targetOnly", indent = 20,
         enabledIf = function() return buf().enabled end }
 
     local function fbuf() return ns.db.nameplates.friendBuffs end
@@ -1142,7 +1142,7 @@ do
     L:Header("Who they're targeting")
     L:Check{ label = "Show who an enemy is targeting", t = tgt, key = "enabled",
         tip = "\194\187 Name under the plate, in class colours for players, or a red \194\187 YOU when it's you." }
-    L:Check{ label = "Only on your target", t = tgt, key = "targetOnly", indent = 20,
+    L:Check{ label = "Only on your target and focus", t = tgt, key = "targetOnly", indent = 20,
         enabledIf = function() return tgt().enabled end }
 
     L:Header("SipCheck")
@@ -1154,7 +1154,8 @@ do
     L:Choice{ label = "Your target's mana advice", t = sip, key = "mode", step = 96, onChange = sipChanged,
         choices = { { "Under plate", "plate" }, { "Own box", "box" }, { "Hidden", "hide" } } }
     L:Note("Needs the SipCheck addon. Own box: SipCheck's box beside the target frame (also when the target has no " ..
-        "plate on screen). Hidden: shown nowhere; SipCheck still learns.")
+        "plate on screen). Hidden: shown nowhere; SipCheck still learns. Your focus only has it under its plate, " ..
+        "with SipCheck 2.4 or later.")
     L:Note("How it reads (a water bottle or green tick, the word, and the cost after it) is set in SipCheck's " ..
         "options, for everywhere it shows.", nil, 0)
     L:Slider{ label = "Icon size", t = sip, key = "iconSize", min = 10, max = 32, step = 1, fmt = Px,
@@ -1180,7 +1181,11 @@ do
     R:Slider{ label = "Marker size", t = function() return np().badges end, key = "size", min = 10, max = 36, step = 1,
         fmt = Px, enabledIf = markersOn }
 
-    R:Header("Your target")
+    R:Header("Your target and focus")
+    R:Check{ label = "Your focus gets what your target gets", t = function() return np().focus end, key = "enabled",
+        tip = "On its nameplate: a border in its own colour, the settings below, the extras that only show on your " ..
+            "target, and SipCheck's advice. The nameplate editor has the colour and size. Your totems stay with " ..
+            "your target." }
     R:Check{ label = "Combo points under the plate", t = function() return np().combo end, key = "enabled",
         tip = "Rogues and druids." }
     R:Check{ label = "Damage your DoTs will still do", t = dots, key = "enabled",
@@ -1194,7 +1199,7 @@ do
         tip = "Measured with your class's main attack (Lightning Bolt for shamans). /ntk dots shows which spell." }
     R:Check{ label = "Green check when in range", t = rng, key = "showIn", indent = 20, enabledIf = rngOn }
     R:Radio{ label = "Beside the nameplate", t = rng, key = "where", value = "plate", indent = 20, enabledIf = rngOn,
-        tip = "Beside the target frame while the target has no nameplate on screen." }
+        tip = "Beside the target frame while the target has no nameplate on screen. Your focus only has one here." }
     R:Radio{ label = "Beside the target frame", t = rng, key = "where", value = "frame", indent = 20, enabledIf = rngOn }
 
     R:Header("Totem timers (shaman)")

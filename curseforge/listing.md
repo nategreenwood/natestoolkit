@@ -95,10 +95,10 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 *The unit frame editor (`/ntk frames`): every part of the frame is outlined; click one to change it. On the right, the target frame's preview.*
 
 ### Nameplates
-- **A look of its own:** a flat, bordered bar with the name above it, the level and health % inside, a cast bar and a soft glow on your target. Set it up in a **click-to-edit editor** (`/ntk plates`).
+- **A look of its own:** a flat, bordered bar with the name above it, the level and health % inside, a cast bar and a soft glow on your target and focus. Set it up in a **click-to-edit editor** (`/ntk plates`).
 - **Level colours:** the level shows how tough an enemy is for you: grey, green, yellow, orange or red, and red ?? for bosses. Prefer plain white, or no level at all? One tick each.
 - **Friendly NPCs** get simpler plates in the same style: their name with their `<title>` under it (Innkeeper, Trade Supplies).
-- **Friendly players** get a plate of their own: a centred name in class colours, their title and `<guild>`, and a health bar that shows always, only on your target, or never. Show the title **with the name** ("Sergeant Tamsin Ashdown") or on its own line, put the title and guild **above the bar** or under it, and choose the bar's colour, size and texts.
+- **Friendly players** get a plate of their own: a centred name in class colours, their title and `<guild>`, and a health bar that shows always, only on your target and focus, or never. Show the title **with the name** ("Sergeant Tamsin Ashdown") or on its own line, put the title and guild **above the bar** or under it, and choose the bar's colour, size and texts.
 - **First name and surname:** players' plates show both of their WoW Forever names, or only the first name if you prefer.
 - **Buffs on friendly plates** (players and NPCs) with timers that keep running in combat: all of them, or only the ones you cast.
 - While another nameplate addon is loaded (EUI Nameplates, Plater, KuiNameplates, ...), it keeps the look and Nate's Toolkit only adds the extras below.
@@ -108,6 +108,7 @@ Modern player and target frames, laid out in a **click-and-drag editor**: click 
 - A **red skull in execute range**, the cast icon when you can **interrupt**, and combo points under your target.
 - Players' **title** and **&lt;guild&gt;** under their plate.
 - With **[SipCheck](https://github.com/nategreenwood/sipcheck)** installed, its Drink / OK mana advice under your target's plate: a water bottle or a green tick, with the cost after it if you want.
+- **Your focus's plate** gets what your target's gets, except the totem bar, with a border in its own colour (violet by default). One switch turns it off.
 
 ![A nameplate and the target frame in combat](https://raw.githubusercontent.com/nategreenwood/natestoolkit/master/curseforge/screenshots/nameplates-in-combat.jpg)
 

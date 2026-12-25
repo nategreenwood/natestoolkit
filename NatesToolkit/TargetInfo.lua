@@ -5,6 +5,7 @@
 --   * Kill skull: beside the target frame (on the portrait when there is one) while your DoTs will kill it.
 --   * Range mark: a green check while the target is in range of your main attack, a red X while it is not,
 --     beside the target's nameplate (or the target frame when there is no nameplate).
+--   * Your focus gets the same three on its nameplate, while it isn't your target too.
 --
 -- WoW Forever hides target health and auras from addons in combat (secret values), and the combat log is off
 -- limits. What stays readable: your own casts (UNIT_SPELLCAST_SUCCEEDED), spell descriptions, and the damage
@@ -71,9 +72,11 @@ local MISS_WINDOW = 0.6   -- a miss/resist this soon after the cast took the DoT
 
 local active = {}         -- mob key -> { [spell name] = dot }
 local descCache = {}      -- spell ID -> { total, secs } (false when unreadable)
-local targetSerial = 0
-local combatReadable      -- nil unknown, true/false: whether UNIT_COMBAT amounts can be read
-local lastCast            -- { key, name, at } of the latest DoT cast, for misses
+local serial = 0
+local hiddenKey = { target = "mob#0", focus = "mob#0f" } -- names for mobs whose GUID is hidden
+local combatReadable = {} -- unit -> nil unknown, true/false: whether its UNIT_COMBAT amounts can be read
+local lastCast            -- { key, unit, name, at } of the latest DoT cast, for misses
+local sent = {}           -- { guid, name } of the latest casts you started (one may be queued): who each was sent at
 
 local function CharKey()
     local name = Plain(UnitName("player")) or "?"
@@ -109,10 +112,36 @@ local function Describe(id)
     return descCache[id]
 end
 
-local function TargetKey()
-    local guid = Plain(UnitGUID("target"))
+local function FocusIsTarget() return C.Ask(UnitIsUnit, "focus", "target") == true end
+
+local function FocusOn() return ns.Nameplates and ns.Nameplates.FocusOn and ns.Nameplates.FocusOn() or false end
+
+-- unit: "target" or "focus"
+local function KeyOf(unit)
+    local ok, guid = pcall(UnitGUID, unit)
+    guid = ok and Plain(guid) or nil
     if type(guid) == "string" and guid ~= "" then return guid end
-    return "target#" .. targetSerial
+    return hiddenKey[unit]
+end
+
+-- Another target or focus: a new name for it, or the other one's when both are the same mob.
+local function NewKey(unit)
+    serial = serial + 1
+    hiddenKey[unit] = FocusIsTarget() and hiddenKey[unit == "focus" and "target" or "focus"] or "mob#" .. serial
+end
+
+-- Who a cast went to: your target, unless it was sent at your focus (an @focus macro). Only names tell, so with
+-- hidden names, or a focus called the same as the target, it counts as the target.
+local function CastUnit(castGUID)
+    castGUID = Plain(castGUID)
+    local name
+    for _, cast in ipairs(sent) do
+        if castGUID and cast.guid == castGUID then name = cast.name end
+    end
+    if not name or C.Ask(UnitExists, "focus") ~= true or FocusIsTarget() then return "target" end
+    local target, focus = (UnitName("target")), (UnitName("focus"))
+    if C.IsSecret(target) or C.IsSecret(focus) then return "target" end
+    return name == focus and name ~= target and "focus" or "target"
 end
 
 local function PerTick(dot)
@@ -126,37 +155,42 @@ local function DropDot(key, name)
     if not next(list) then active[key] = nil end
 end
 
-local function OnCast(spellID)
+local function OnCast(spellID, castGUID)
     local name = C.SpellName(spellID)
     local def = name and DOTS[name]
     if not def then return end
-    if C.Ask(UnitExists, "target") ~= true or C.Ask(UnitCanAttack, "player", "target") == false then return end
+    local unit = CastUnit(castGUID)
+    if C.Ask(UnitExists, unit) ~= true or C.Ask(UnitCanAttack, "player", unit) == false then return end
     local info = Describe(spellID)
     local secs = info and info.secs
     if not secs or secs <= 0 then return end
     local now = GetTime()
     local ticks = math.max(1, math.floor(secs / def.every + 0.5))
-    local key = TargetKey()
+    local key = KeyOf(unit)
     active[key] = active[key] or {}
     active[key][name] = {
         name = name, school = def.school, every = def.every, travel = def.travel,
         start = now, nextTick = now + def.every, left = ticks, ticks = ticks,
         base = info.total and info.total / ticks or nil, missed = 0, matched = 0,
     }
-    lastCast = { key = key, name = name, at = now }
+    lastCast = { key = key, unit = unit, name = name, at = now }
 end
 
 -- Time moves on: ticks whose moment has passed are counted off, finished DoTs dropped.
 local function Housekeep(now)
-    local targetKey = C.Ask(UnitExists, "target") == true and TargetKey() or nil
+    local watched = {} -- mobs whose damage numbers the game reports readably
+    for unit, readable in pairs(combatReadable) do
+        -- a focus that is your target too is only read as the target
+        if readable and C.Ask(UnitExists, unit) == true and not (unit == "focus" and FocusIsTarget()) then watched[KeyOf(unit)] = true end
+    end
     for key, list in pairs(active) do
         for name, dot in pairs(list) do
             local grace = TICK_WINDOW + ((dot.travel and dot.matched == 0) and TRAVEL_EXTRA or 0)
             while dot.left > 0 and now > dot.nextTick + grace do
                 dot.left = dot.left - 1
                 dot.nextTick = dot.nextTick + dot.every
-                -- a tick that should have shown on the target and didn't: resisted, immune or dispelled
-                if key == targetKey and combatReadable then dot.missed = dot.missed + 1 end
+                -- a tick that should have shown on the mob and didn't: resisted, immune or dispelled
+                if watched[key] then dot.missed = dot.missed + 1 end
                 grace = TICK_WINDOW
             end
             if dot.left <= 0 or (dot.matched == 0 and dot.missed >= 2) then
@@ -169,22 +203,25 @@ end
 
 local MISSES = { MISS = true, RESIST = true, IMMUNE = true, DODGE = true, PARRY = true, EVADE = true, ABSORB = false }
 
--- UNIT_COMBAT on the target: match damage to an expected tick, learn its real size.
-local function OnTargetCombat(action, flags, amount, school)
+-- UNIT_COMBAT on the target or focus: match damage to an expected tick, learn its real size.
+local function OnCombat(unit, action, flags, amount, school)
     if C.IsSecret(action) then return end
+    if unit == "focus" and FocusIsTarget() then return end -- the same hit, already reported for the target
     local now = GetTime()
     if MISSES[action] then
-        if lastCast and now - lastCast.at <= MISS_WINDOW then
+        -- the same unit, or the same mob after your target or focus changed
+        if lastCast and now - lastCast.at <= MISS_WINDOW
+            and (lastCast.unit == unit or lastCast.key == KeyOf(unit)) then
             DropDot(lastCast.key, lastCast.name)
             lastCast = nil
         end
         return
     end
     if action ~= "WOUND" then return end
-    if C.IsSecret(amount) or C.IsSecret(school) then combatReadable = false return end
+    if C.IsSecret(amount) or C.IsSecret(school) then combatReadable[unit] = false return end
     if type(amount) ~= "number" or type(school) ~= "number" then return end
-    combatReadable = true
-    local list = active[TargetKey()]
+    combatReadable[unit] = true
+    local list = active[KeyOf(unit)]
     if not list then return end
     local best, bestGap
     for _, dot in pairs(list) do
@@ -216,12 +253,13 @@ local function OnTargetCombat(action, flags, amount, school)
     best.missed = 0
     best.left = best.left - 1
     best.nextTick = now + best.every
-    if best.left <= 0 then DropDot(TargetKey(), best.name) end
+    if best.left <= 0 then DropDot(KeyOf(unit), best.name) end
 end
 
--- Damage your DoTs will still do to the target, and how many are counted.
-function TI.TargetDamage()
-    local list = active[TargetKey()]
+-- Damage your DoTs will still do to your "target" or "focus", and how many are counted.
+function TI.DamageLeft(unit)
+    if C.Ask(UnitExists, unit) ~= true or C.Ask(UnitIsDead, unit) == true then return 0, 0 end
+    local list = active[KeyOf(unit)]
     if not list then return 0, 0 end
     local sum, count = 0, 0
     for _, dot in pairs(list) do
@@ -338,13 +376,13 @@ local function LayoutDots(fr, w)
     SizeSkull(w, size)
 end
 
--- Feed the remaining damage to a set of widgets; false if the client refused.
-local function FillWidgets(w, damage)
+-- Feed the remaining damage on a unit to a set of widgets; false if the client refused.
+local function FillWidgets(w, unit, damage)
     local s = Cfg().dots
     local ok, err = pcall(function()
-        w.bar:SetMinMaxValues(0, UnitHealthMax("target"))
+        w.bar:SetMinMaxValues(0, UnitHealthMax(unit))
         w.bar:SetValue(damage)
-        w.skullBar:SetMinMaxValues(0, UnitHealth("target"))
+        w.skullBar:SetMinMaxValues(0, UnitHealth(unit))
         w.skullBar:SetValue(damage)
     end)
     if not ok then
@@ -379,32 +417,37 @@ local function PlateHealthBar(plate)
     end
 end
 
-local plateWidgets -- the widgets currently drawn on a nameplate
+local plateWidgets = {} -- the widgets currently drawn on nameplates (your target's, your focus's)
 
-local function HidePlate()
-    HideWidgets(plateWidgets)
-    plateWidgets = nil
+local function HidePlates(keep)
+    for w in pairs(plateWidgets) do
+        if not (keep and keep[w]) then HideWidgets(w) end
+    end
+    plateWidgets = keep or {}
 end
 
-local function UpdatePlateDots(damage)
+local function TargetPlate()
     local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
-    if not ok or not plate or (plate.IsForbidden and plate:IsForbidden()) then return HidePlate() end
+    return ok and plate or nil
+end
+
+-- Marker and skull on a unit's plate; the widgets drawn are added to `drawn`.
+local function DrawPlateDots(plate, unit, damage, drawn)
+    if not plate or (plate.IsForbidden and plate:IsForbidden()) then return end
     local bar = PlateHealthBar(plate)
-    if not bar then return HidePlate() end
+    if not bar then return end
     local w = plate.ntkDotW
     if not w or w.healthBar ~= bar then
         HideWidgets(w)
         w = NewWidgets(bar, plate, plate)
         plate.ntkDotW = w
     end
-    if plateWidgets and plateWidgets ~= w then HideWidgets(plateWidgets) end
-    plateWidgets = w
     LayoutMarker(w, bar)
     -- skull: in the middle of the plate's health bar
     w.window:ClearAllPoints()
     w.window:SetPoint("CENTER", bar, "CENTER")
     SizeSkull(w, math.max(14, math.min(24, math.floor(bar:GetHeight() * 1.8))))
-    if not FillWidgets(w, damage) then plateWidgets = nil end
+    if FillWidgets(w, unit, damage) then drawn[w] = true end
 end
 
 local function UpdateDots()
@@ -412,22 +455,29 @@ local function UpdateDots()
     local uf = ns.UF and ns.UF.frames
     local fr = uf and uf.target
     local damage, count = 0, 0
-    if s.enabled and C.Ask(UnitExists, "target") == true and C.Ask(UnitIsDead, "target") ~= true then
-        damage, count = TI.TargetDamage()
-    end
+    if s.enabled then damage, count = TI.DamageLeft("target") end
     local any = count > 0 and damage > 0
     -- the Nate's Toolkit target frame
     if fr and fr.health then
         if any and fr:IsVisible() then
             local w = Widgets(fr)
             LayoutDots(fr, w)
-            FillWidgets(w, damage)
+            FillWidgets(w, "target", damage)
         else
             HideDots(fr)
         end
     end
-    -- the target's nameplate
-    if any and s.plate then UpdatePlateDots(damage) else HidePlate() end
+    -- the nameplates
+    local drawn = {}
+    if s.enabled and s.plate then
+        if any then DrawPlateDots(TargetPlate(), "target", damage, drawn) end
+        local plate = FocusOn() and ns.Nameplates.FocusPlate()
+        if plate then
+            damage, count = TI.DamageLeft("focus")
+            if count > 0 and damage > 0 then DrawPlateDots(plate, "focus", damage, drawn) end
+        end
+    end
+    HidePlates(drawn)
 end
 
 ---------------------------------------------------------------------------
@@ -448,11 +498,17 @@ local RANGE_SPELLS = {
 }
 local DRUID_MELEE = { "Claw", "Maul", "Rake", "Mangle" }
 
-local range = CreateFrame("Frame", "NatesToolkitRangeMark", UIParent)
-range:SetSize(22, 22)
-range.tex = range:CreateTexture(nil, "OVERLAY")
-range.tex:SetAllPoints()
-range:Hide()
+local function NewRangeMark(name)
+    local mark = CreateFrame("Frame", name, UIParent)
+    mark:SetSize(22, 22)
+    mark.tex = mark:CreateTexture(nil, "OVERLAY")
+    mark.tex:SetAllPoints()
+    mark:Hide()
+    return mark
+end
+
+local range = NewRangeMark("NatesToolkitRangeMark")
+local focusRange = NewRangeMark("NatesToolkitFocusRangeMark") -- only ever on the focus's nameplate
 
 local function RangeSpell()
     local _, class = UnitClass("player")
@@ -468,41 +524,40 @@ local function RangeSpell()
 end
 
 -- true / false, or nil when the game won't say.
-local function InRange(name)
+local function InRange(name, unit)
     if C_Spell and C_Spell.IsSpellInRange then
-        local ok, v = pcall(C_Spell.IsSpellInRange, name, "target")
+        local ok, v = pcall(C_Spell.IsSpellInRange, name, unit)
         if ok and not C.IsSecret(v) and v ~= nil then return v and true or false end
     end
     if type(IsSpellInRange) == "function" then
-        local ok, v = pcall(IsSpellInRange, name, "target")
+        local ok, v = pcall(IsSpellInRange, name, unit)
         if ok and not C.IsSecret(v) and v ~= nil then return v == 1 or v == true end
     end
     return nil
 end
 
-local function PlaceRange(s)
-    local cfgNP = ns.db.nameplates or {}
-    if s.where == "plate" then
-        local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
-        if ok and plate and not (plate.IsForbidden and plate:IsForbidden()) and plate:IsVisible() then
-            local parented = range.host == plate
-            if not parented and pcall(range.SetParent, range, plate) then
-                range.host, parented = plate, true
-            end
-            if parented then
-                range:ClearAllPoints()
-                local box = ns.PlateStyle and ns.PlateStyle.Box(plate.ntkDecor)
-                if box then
-                    -- beside Nate's Toolkit's own bar (left of the raid icon when there is one)
-                    if box.raid:IsShown() then range:SetPoint("RIGHT", box.raid, "LEFT", -2, 0)
-                    else range:SetPoint("RIGHT", box, "LEFT", -4, 0) end
-                else
-                    range:SetPoint("RIGHT", plate, "LEFT", (cfgNP.offsetX or 0) - 2, cfgNP.offsetY or 0)
-                end
-                return true
-            end
-        end
+-- Put a mark beside a nameplate; false when it can't be.
+local function PlaceOnPlate(mark, plate)
+    if not plate or (plate.IsForbidden and plate:IsForbidden()) or not plate:IsVisible() then return false end
+    if mark.host ~= plate then
+        if not pcall(mark.SetParent, mark, plate) then return false end
+        mark.host = plate
     end
+    mark:ClearAllPoints()
+    local box = ns.PlateStyle and ns.PlateStyle.Box(plate.ntkDecor)
+    if box then
+        -- beside Nate's Toolkit's own bar (left of the raid icon when there is one)
+        if box.raid:IsShown() then mark:SetPoint("RIGHT", box.raid, "LEFT", -2, 0)
+        else mark:SetPoint("RIGHT", box, "LEFT", -4, 0) end
+    else
+        local cfgNP = ns.db.nameplates or {}
+        mark:SetPoint("RIGHT", plate, "LEFT", (cfgNP.offsetX or 0) - 2, cfgNP.offsetY or 0)
+    end
+    return true
+end
+
+local function PlaceRange(s)
+    if s.where == "plate" and PlaceOnPlate(range, TargetPlate()) then return true end
     local uf = ns.UF and ns.UF.frames
     local fr = uf and uf.target
     if not (fr and fr:IsVisible()) then fr = TargetFrame end
@@ -513,22 +568,32 @@ local function PlaceRange(s)
     return true
 end
 
-local function UpdateRange()
-    local s = Cfg().range
-    if not s.enabled or C.Ask(UnitExists, "target") ~= true or C.Ask(UnitIsDead, "target") == true
-        or C.Ask(UnitCanAttack, "player", "target") ~= true then
-        range:Hide(); return
+-- place(s) puts the mark where it belongs and says whether it could.
+local function UpdateMark(mark, unit, s, place)
+    if C.Ask(UnitExists, unit) ~= true or C.Ask(UnitIsDead, unit) == true
+        or C.Ask(UnitCanAttack, "player", unit) ~= true then
+        mark:Hide(); return
     end
     local spell = RangeSpell()
-    local inRange = spell and InRange(spell)
-    TI.rangeSpell, TI.rangeState = spell, inRange
-    if inRange == nil or (inRange and not s.showIn) then range:Hide(); return end
-    if not PlaceRange(s) then range:Hide(); return end
-    range:SetSize(s.size, s.size)
-    range:SetScale(1)
-    range.tex:SetTexture(inRange and CHECK or CROSS)
-    range:SetFrameStrata("HIGH")
-    range:Show()
+    local inRange = spell and InRange(spell, unit)
+    if unit == "target" then TI.rangeSpell, TI.rangeState = spell, inRange end
+    if inRange == nil or (inRange and not s.showIn) or not place(s) then mark:Hide(); return end
+    mark:SetSize(s.size, s.size)
+    mark:SetScale(1)
+    mark.tex:SetTexture(inRange and CHECK or CROSS)
+    mark:SetFrameStrata("HIGH")
+    mark:Show()
+end
+
+local function UpdateRange()
+    local s = Cfg().range
+    if s.enabled then UpdateMark(range, "target", s, PlaceRange) else range:Hide() end
+    local plate = s.enabled and s.where == "plate" and FocusOn() and ns.Nameplates.FocusPlate()
+    if plate then
+        UpdateMark(focusRange, "focus", s, function() return PlaceOnPlate(focusRange, plate) end)
+    else
+        focusRange:Hide()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -552,19 +617,28 @@ end)
 
 local ev = CreateFrame("Frame")
 pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SUCCEEDED", "player")
-pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "target")
+pcall(ev.RegisterUnitEvent, ev, "UNIT_SPELLCAST_SENT", "player")
+if not pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "target", "focus") then
+    pcall(ev.RegisterUnitEvent, ev, "UNIT_COMBAT", "target") -- a client without a focus
+end
 ev:RegisterEvent("PLAYER_TARGET_CHANGED")
+pcall(ev.RegisterEvent, ev, "PLAYER_FOCUS_CHANGED")
 ev:RegisterEvent("PLAYER_DEAD")
 ev:SetScript("OnEvent", function(_, event, unit, a, b, c, d)
     if not ns.db or not ns.db.targetinfo then return end
     local ok, err = pcall(function()
         if event == "UNIT_SPELLCAST_SUCCEEDED" then
             local spellID = Plain(b)
-            if type(spellID) == "number" then OnCast(spellID) end
+            if type(spellID) == "number" then OnCast(spellID, a) end
+        elseif event == "UNIT_SPELLCAST_SENT" then
+            sent[#sent + 1] = { guid = Plain(b), name = Plain(a) }
+            if #sent > 10 then table.remove(sent, 1) end
         elseif event == "UNIT_COMBAT" then
-            OnTargetCombat(a, b, c, d)
+            OnCombat(unit, a, b, c, d)
         elseif event == "PLAYER_TARGET_CHANGED" then
-            targetSerial = targetSerial + 1
+            NewKey("target")
+        elseif event == "PLAYER_FOCUS_CHANGED" then
+            NewKey("focus")
         elseif event == "PLAYER_DEAD" then
             wipe(active)
         end
@@ -580,15 +654,14 @@ end
 function TI.Reload()
     local uf = ns.UF and ns.UF.frames
     if uf and uf.target and not Cfg().dots.enabled then HideDots(uf.target) end
-    if not (Cfg().dots.enabled and Cfg().dots.plate) then HidePlate() end
-    if not Cfg().range.enabled then range:Hide() end
+    if not (Cfg().dots.enabled and Cfg().dots.plate) then HidePlates() end
+    if not Cfg().range.enabled then range:Hide(); focusRange:Hide() end
 end
 
--- /ntk dots: what is tracked on the target right now.
-function TI.Status()
+local function PrintDots(unit)
     local p = ns.Print
-    p("DoTs on your target:")
-    local list = active[TargetKey()]
+    p("DoTs on your " .. unit .. ":")
+    local list = active[KeyOf(unit)]
     local any = false
     for _, dot in pairs(list or {}) do
         any = true
@@ -598,7 +671,15 @@ function TI.Status()
             dot.matched, dot.tick and "this cast" or Learned()[dot.name] and "learned" or dot.base and "description" or "nothing yet"))
     end
     if not any then p("  none tracked") end
-    p("  target damage numbers readable: " .. (combatReadable == nil and "not seen yet" or combatReadable and "yes" or
+end
+
+-- /ntk dots: what is tracked on the target (and focus) right now.
+function TI.Status()
+    local p = ns.Print
+    PrintDots("target")
+    if FocusOn() and C.Ask(UnitExists, "focus") == true and not FocusIsTarget() then PrintDots("focus") end
+    local readable = combatReadable.target
+    p("  target damage numbers readable: " .. (readable == nil and "not seen yet" or readable and "yes" or
         "no (hidden - estimates come from spell descriptions only)"))
     local learned = {}
     for name, v in pairs(Learned()) do learned[#learned + 1] = name .. " " .. string.format("%.0f", v) end
@@ -607,7 +688,7 @@ function TI.Status()
     if not (ns.db.unitframes and ns.db.unitframes.enabled and uf and uf.target) then
         p("  on the target frame, the marker and skull need Nate's Toolkit unit frames (Unit Frames tab)")
     end
-    if not (Cfg().dots.enabled and Cfg().dots.plate) then p("  on the nameplate: off (Nameplates tab, Your target)") end
+    if not (Cfg().dots.enabled and Cfg().dots.plate) then p("  on the nameplate: off (Nameplates tab, Your target and focus)") end
     p(string.format("Range mark: %s, measured with %s: %s", Cfg().range.enabled and "on" or "off",
         tostring(TI.rangeSpell or "no known spell"),
         TI.rangeState == nil and "unknown" or TI.rangeState and "in range" or "out of range"))

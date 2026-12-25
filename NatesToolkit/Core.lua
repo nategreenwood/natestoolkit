@@ -436,7 +436,7 @@ local function Help()
     ns.Print("  /ntk remove <name or number> - remove one of them")
     ns.Print("  /ntk buffs - your buffs and their spell IDs")
     ns.Print("  /ntk status - what Nate's Toolkit can see on this client")
-    ns.Print("  /ntk dots - DoTs tracked on your target, and the range mark")
+    ns.Print("  /ntk dots - DoTs tracked on your target and focus, and the range mark")
     ns.Print("  /ntk sctprobe [seconds] - test what this client tells addons in a fight (for combat text)")
     ns.Print("  /aa - attack indicator options")
 end

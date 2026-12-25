@@ -6,6 +6,18 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Nameplates: **your focus gets what your target gets.** Its plate has a border and glow in its own colour (violet unless
+  you change it) and its own size, and shows the extras you have on for your target: buffs you can dispel, who it's
+  targeting, combo points, the DoT marker and kill skull, the range mark (when it's beside the nameplate) and SipCheck's
+  mana advice (needs SipCheck 2.4 or later). The slim health bar on friendly plates shows on your focus too when it's set
+  to show on your target. A plate that is both looks like your target's, and the totem bar stays with your target.
+- It's on by default, also for existing settings. The switch is *Your focus gets what your target gets*, on the Nameplates
+  tab under *Your target and focus* and in the nameplate editor under *Target, focus, mouse*, where you also set the
+  focus's border colour, glow and size.
+- `/ntk dots` lists the DoTs on your focus too. A DoT you cast with an `@focus` macro counts for your focus only when the
+  game lets addons read both names and they differ; otherwise it counts for your target.
+
 ## [2.12.0] - 2026-12-23
 
 ### Added

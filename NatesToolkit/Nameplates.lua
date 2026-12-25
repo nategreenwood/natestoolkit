@@ -8,6 +8,7 @@
 --   * Interrupt marker: beside plates that are casting something you can interrupt. Whether a cast can be
 --     interrupted may be hidden too; SetAlphaFromBoolean lets the client decide visibility.
 --   * Combo points under your target's plate (rogues, druids).
+--   * Your focus: its plate gets what your target's gets (everything but the totem bar, which there is one of).
 --   * Totem timers: your four totems with countdowns, in a movable bar or above your target's plate.
 --     Right-click a totem in the movable bar to cancel it (secure "destroytotem" buttons).
 --   * SipCheck (a separate addon): its Drink / OK mana advice under your target's plate, out of combat. Its
@@ -33,6 +34,7 @@ NP.DEFAULTS = {
     execute = { enabled = true },
     interrupt = { enabled = true },
     combo = { enabled = true },
+    focus = { enabled = true }, -- your focus's plate gets everything your target's does
     players = { title = true, guild = true, size = 9 }, -- title and <guild> under player plates
     targettarget = { enabled = true, targetOnly = true, size = 10 }, -- "» who they're targeting" under enemy plates
     -- SipCheck's advice under the target's plate. mode (set on first use, from the old on/off): "plate", "box"
@@ -44,6 +46,27 @@ NP.DEFAULTS = {
 local plates = {}      -- unit token -> decor
 local function Cfg() return ns.db.nameplates end
 local function Report(where, err) if ns.Report then ns.Report(where, err) end end
+
+function NP.FocusOn()
+    local f = ns.db and Cfg() and Cfg().focus
+    return f and f.enabled and true or false
+end
+
+-- Whether a unit is your focus, while focus plates are on.
+function NP.IsFocus(unit) return NP.FocusOn() and C.Ask(UnitIsUnit, unit, "focus") == true end
+
+local function SetMarks(d)
+    d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
+    d.isFocus = NP.IsFocus(d.unit)
+end
+
+-- The focus's plate and our part of it; nil when it has none on screen or is your target too (that plate already
+-- has everything).
+function NP.FocusPlate()
+    for _, d in pairs(plates) do
+        if d.isFocus and not d.isTarget and d.unit and d:IsShown() then return d.plate, d end
+    end
+end
 
 local function KnowsAny(names)
     for _, name in ipairs(names or {}) do
@@ -450,9 +473,9 @@ end
 local function UpdateCombo(d)
     local s = Cfg().combo
     local class = PlayerClass()
-    if not (s.enabled and d.isTarget and (class == "ROGUE" or class == "DRUID")) then d.combo:Hide() return end
+    if not (s.enabled and (d.isTarget or d.isFocus) and (class == "ROGUE" or class == "DRUID")) then d.combo:Hide() return end
     local n
-    local ok, v = pcall(GetComboPoints, "player", "target")
+    local ok, v = pcall(GetComboPoints, "player", d.isTarget and "target" or "focus")
     if ok and not C.IsSecret(v) then n = v end
     if type(n) ~= "number" or n == 0 then d.combo:Hide() return end
     for i, p in ipairs(d.combo.pips) do
@@ -580,7 +603,7 @@ end
 local function UpdateTargetTarget(d)
     local s = Cfg().targettarget
     d.tt:Hide()
-    if s.enabled and d.hostile and (not s.targetOnly or d.isTarget) then
+    if s.enabled and d.hostile and (not s.targetOnly or d.isTarget or d.isFocus) then
         local tu = d.unit .. "target"
         if C.Ask(UnitExists, tu) ~= false then
             local text, r, g, b
@@ -626,7 +649,7 @@ end
 
 local function UpdateBuffs(d)
     local s = Cfg().buffs
-    local want = s.enabled and d.hostile and (not s.targetOnly or d.isTarget) and true or false
+    local want = s.enabled and d.hostile and (not s.targetOnly or d.isTarget or d.isFocus) and true or false
     if want then BuildBuffs(d) end
     if d.buffs then
         pcall(d.buffs.SetShown, d.buffs, want)
@@ -654,7 +677,7 @@ end
 local function UpdatePlate(d)
     if not d or not d.unit then return end
     d.hostile = Hostile(d.unit)
-    d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
+    SetMarks(d)
     UpdateDebuffs(d)
     UpdateBuffs(d)
     UpdateFriendBuffs(d)
@@ -674,7 +697,7 @@ local function Attach(unit)
         d = NewDecor(plate)
         plate.ntkDecor = d
     end
-    d.unit = unit
+    d.unit, d.plate = unit, plate
     if ns.PlateStyle then ns.PlateStyle.Attach(plate, d, unit) end
     LayoutDecor(d, plate)
     d:Show()
@@ -689,7 +712,7 @@ local function Detach(unit)
     if not d then return end
     plates[unit] = nil
     if NP.targetDecor == d then NP.targetDecor = nil end
-    d.unit = nil
+    d.unit, d.isTarget, d.isFocus = nil, false, false
     if ns.PlateStyle then ns.PlateStyle.Detach(d) end
     d:Hide()
     d.execute:Hide(); d.interrupt:Hide(); d.combo:Hide(); d.title:Hide(); d.guild:Hide(); d.tt:Hide(); d.sip:Hide()
@@ -744,16 +767,10 @@ local function HideSip(d)
     d.sip:Hide(); d.sipDrink:Hide(); d.sipOK:Hide(); d.sipDrinkIcon:Hide(); d.sipOKIcon:Hide(); d.sipIcon:Hide()
 end
 
--- One line, centred under the target's plate: the Drink / OK mark (an icon or a word), then the details if they're
--- on. Kind "CHECK" (WoW Forever hides your mana): SipCheck.ApplyVerdict has the game pick which of the two marks
--- shows. Other kinds carry their verdict in advice.kind / advice.title.
-local function ShowSipCheck(advice)
-    for _, d in pairs(plates) do HideSip(d); PlaceInfo(d) end
-    if not ns.db or not Cfg().enabled then return false end
-    if NP.SipMode() == "hide" then return advice ~= nil end -- taken, and shown nowhere: SipCheck's box stays hidden
-    if not (advice and SipShown()) then return false end
-    local d = TargetDecor()
-    if not d then return false end
+-- One line, centred under a plate: the Drink / OK mark (an icon or a word), then the details if they're on. Kind
+-- "CHECK" (WoW Forever hides your mana): SipCheck.ApplyVerdict has the game pick which of the two marks shows.
+-- Other kinds carry their verdict in advice.kind / advice.title.
+local function DrawSip(d, advice)
     local s = Cfg().sipcheck
     local look, details = ns.SipStyle()
     local text = details and ns.SipDetails(advice) or ""
@@ -806,7 +823,40 @@ local function ShowSipCheck(advice)
     d.sip:Show()
     for _, m in ipairs(marks) do m:Show() end
     PlaceInfo(d)
+end
+
+-- The target's advice, as SipCheck hands it over. Returns whether we took it (else SipCheck shows its own box).
+local function ShowTargetSip(advice)
+    for _, d in pairs(plates) do HideSip(d); PlaceInfo(d) end
+    if not ns.db or not Cfg().enabled then return false end
+    if NP.SipMode() == "hide" then return advice ~= nil end -- taken, and shown nowhere: SipCheck's box stays hidden
+    if not (advice and SipShown()) then return false end
+    local d = TargetDecor()
+    if not d then return false end
+    DrawSip(d, advice)
     return true
+end
+
+-- The same line under your focus's plate. SipCheck only hands over the target's advice, so the focus's is asked for
+-- here (SipCheck.GetAdviceFor, 2.4 or later) whenever it may have changed, also on each mana tick.
+local function ShowFocusSip(hideOnly)
+    if not ns.db or not next(plates) then return end
+    local target = TargetDecor()
+    for _, d in pairs(plates) do
+        if d ~= target and d.sip:IsShown() then HideSip(d); PlaceInfo(d) end
+    end
+    if hideOnly or not SipShown() or InCombatLockdown() then return end
+    if type(SipCheck) ~= "table" or type(SipCheck.GetAdviceFor) ~= "function" then return end
+    local _, d = NP.FocusPlate()
+    local advice = d and SipCheck.GetAdviceFor("focus")
+    if advice then DrawSip(d, advice) end
+end
+
+local function ShowSipCheck(advice)
+    local taken = ShowTargetSip(advice)
+    local ok, err = pcall(ShowFocusSip)
+    if not ok then Report("SipCheck on your focus", err) end
+    return taken
 end
 
 local function RegisterWithSipCheck(again)
@@ -1115,7 +1165,8 @@ function NP.Reload()
 end
 
 local ev = CreateFrame("Frame")
-for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED", "UNIT_HEALTH",
+for _, e in ipairs({ "NAME_PLATE_UNIT_ADDED", "NAME_PLATE_UNIT_REMOVED", "PLAYER_TARGET_CHANGED",
+    "PLAYER_FOCUS_CHANGED", "UNIT_HEALTH",
     "UNIT_MAXHEALTH", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_CHANNEL_STOP",
     "UNIT_SPELLCAST_INTERRUPTIBLE", "UNIT_SPELLCAST_NOT_INTERRUPTIBLE", "UNIT_POWER_FREQUENT",
@@ -1155,7 +1206,7 @@ local function StyleEvent(event, unit)
         if s then PS.UpdateHealth(s) end
     elseif event:find("^UNIT_SPELLCAST") then
         if s then PS.UpdateCast(s) end
-    elseif event == "PLAYER_TARGET_CHANGED" then
+    elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
         for _, pd in pairs(plates) do if pd.styled and pd.style then PS.UpdateTarget(pd.style) end end
     elseif event == "UNIT_FACTION" then
         -- may turn a friendly NPC hostile (or back): its kind of plate changes with it
@@ -1193,13 +1244,14 @@ ev:SetScript("OnEvent", function(_, event, unit)
             Detach(unit)
             if Cfg().totems.where == "plate" then NP.UpdateTotems() end
             NP.RefreshSipCheck()
-        elseif event == "PLAYER_TARGET_CHANGED" then
+        elseif event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" then
             for _, d in pairs(plates) do
-                d.isTarget = C.Ask(UnitIsUnit, d.unit, "target") == true
+                SetMarks(d)
                 UpdateCombo(d)
                 UpdateBuffs(d)
                 UpdateTargetTarget(d)
             end
+            if event == "PLAYER_FOCUS_CHANGED" then ShowFocusSip() return end
             -- remember the target's decor for the "above my target's plate" totem bar
             local okT, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
             NP.targetDecor = okT and plate and plate.ntkDecor or nil
@@ -1213,7 +1265,10 @@ ev:SetScript("OnEvent", function(_, event, unit)
             if d then UpdateInterrupt(d) end
         elseif event == "UNIT_POWER_FREQUENT" then
             if unit == "player" then
-                for _, d in pairs(plates) do if d.isTarget then UpdateCombo(d); PlaceInfo(d) end end
+                for _, d in pairs(plates) do
+                    if d.isTarget or d.isFocus then UpdateCombo(d); PlaceInfo(d) end
+                end
+                ShowFocusSip()
             end
         elseif event == "UNIT_NAME_UPDATE" then
             local d = plates[unit]
@@ -1226,8 +1281,10 @@ ev:SetScript("OnEvent", function(_, event, unit)
         elseif event == "PLAYER_REGEN_DISABLED" then
             -- the last moment secure buttons can change: open every slot for the fight
             PlaceClicks(true)
+            ShowFocusSip(true)
         elseif event == "PLAYER_REGEN_ENABLED" then
             PlaceClicks()
+            ShowFocusSip()
         elseif event == "UNIT_FACTION" then
             local d = plates[unit]
             if d then UpdatePlate(d) end

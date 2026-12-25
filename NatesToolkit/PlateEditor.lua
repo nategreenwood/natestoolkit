@@ -1,6 +1,6 @@
 -- Nate's Toolkit nameplate editor (WYSIWYG), in the style of the tooltip and unit frame editors.
 --
--- Three sample plates (your target casting a spell, another enemy under the mouse, a friendly NPC) are drawn with
+-- Sample plates (your target casting a spell, your focus, an enemy under the mouse, friendly ones) are drawn with
 -- the same code as the real ones and redrawn on every change. Click a part of a sample to edit it: the bar, the
 -- name, the level, the health text, the cast bar or the target's border. Drag the name, level or health text to
 -- move it. The list on the left has every part; real plates on screen change along with the samples.
@@ -37,7 +37,7 @@ local ELEMENTS = {
     { key = "general", label = "Basics" },
     { key = "bar",     label = "Health bar" },
     { key = "colors",  label = "Bar colours" },
-    { key = "target",  label = "Target and mouseover" },
+    { key = "target",  label = "Target, focus, mouse" },
     { key = "name",    label = "Name" },
     { key = "level",   label = "Level" },
     { key = "hp",      label = "Health text" },
@@ -126,9 +126,16 @@ local function Schema(key)
             add(K.Check(p, "Enemy players in class colours", get(cfg, "classColors"), set(cfg, "classColors")))
         elseif key == "target" then
             local tg = t("target")
-            add(K.Color(p, "Border colour", get(tg, "border"), setColor(tg, "border")))
+            local fo = t("focus")
+            local function np() return ns.db.nameplates.focus end
+            local function focusOn() return np().enabled end
+            add(K.Color(p, "Target's border colour", get(tg, "border"), setColor(tg, "border")))
             add(K.Check(p, "Soft glow around your target", get(tg, "glow"), set(tg, "glow")))
             add(K.Slider(p, "Your target's size", get(tg, "scale"), set(tg, "scale"), 0.8, 1.6, 0.05, Pct))
+            add(K.Check(p, "Your focus gets what your target gets", get(np, "enabled"), set(np, "enabled")))
+            add(K.Color(p, "Focus's border colour", get(fo, "border"), setColor(fo, "border")), focusOn)
+            add(K.Check(p, "Soft glow around your focus", get(fo, "glow"), set(fo, "glow")), focusOn)
+            add(K.Slider(p, "Your focus's size", get(fo, "scale"), set(fo, "scale"), 0.8, 1.6, 0.05, Pct), focusOn)
             add(K.Check(p, "Dimmer border on the plate under the mouse", get(tg, "hover"), set(tg, "hover")))
         elseif key == "name" then
             local n = t("name")
@@ -186,7 +193,7 @@ local function Schema(key)
             add(K.Check(p, "Show their title", get(f, "title"), set(f, "title")))
             add(K.Slider(p, "Title size", get(f, "titleSize"), set(f, "titleSize"), 6, 16, 1))
             add(K.Choice(p, "Slim health bar", get(f, "bar"), set(f, "bar"),
-                { { "never", "Never" }, { "target", "Your target" }, { "always", "Always" } }))
+                { { "never", "Never" }, { "target", "Target/focus" }, { "always", "Always" } }))
             add(K.Slider(p, "Bar width", get(f, "width"), set(f, "width"), 40, 200, 1, Px))
             add(K.Slider(p, "Bar height", get(f, "barHeight"), set(f, "barHeight"), 2, 12, 1, Px))
             add(NoteControl(p, "The game may also write NPC names over their heads (Interface options, Names); " ..
@@ -215,7 +222,7 @@ local function Schema(key)
             add(K.Check(p, "Show their <guild>", get(f, "guild"), set(f, "guild")))
             add(K.Slider(p, "Title and guild size", get(f, "infoSize"), set(f, "infoSize"), 6, 16, 1))
             add(K.Choice(p, "Health bar", get(f, "bar"), set(f, "bar"),
-                { { "never", "Never" }, { "target", "Your target" }, { "always", "Always" } }))
+                { { "never", "Never" }, { "target", "Target/focus" }, { "always", "Always" } }))
             add(K.Choice(p, "Title and guild", get(f, "info"), set(f, "info"),
                 { { "above", "Above the bar" }, { "below", "Under the bar" } }), hasBar)
             add(K.Choice(p, "Bar colour", get(f, "barColor"), set(f, "barColor"),
@@ -262,11 +269,14 @@ end
 -- Sample plates
 ---------------------------------------------------------------------------
 
-local SAMPLE_SCALE = 1.7
+local SAMPLE_SCALE = 1.7                       -- smaller when the sizes set don't fit
+local ROOM, LABEL_HEIGHT = 574, 16             -- the sample area above its hint, and a sample's label
 local SAMPLES = {
     { label = "Your target, casting", data = { name = "Bael'dun Excavator", level = 22, levelOffset = 3,
         pct = 39, max = 980, reaction = "hostile", target = true, raid = 8,
         cast = { name = "Shoot", icon = 135489, progress = 0.6 } } },
+    { label = "Your focus", data = { name = "Bael'dun Digger", level = 21, levelOffset = -3,
+        pct = 74, max = 900, reaction = "hostile", focus = true } },
     { label = "Under the mouse", data = { name = "Bael'dun Foreman", level = 23, levelOffset = 0, pct = 100, max = 1100,
         reaction = "hostile", hover = true } },
     { label = "Friendly NPC", data = { name = "Jandia", title = "Trade Supplies", level = 30, levelOffset = 5,
@@ -351,7 +361,7 @@ local function HitArea(sample, region, key, level, dragKey)
                 local cfg = Cfg()[dragKey]
                 cfg.x = math.floor(self.drag.ox + (nx - self.drag.x) + 0.5)
                 cfg.y = math.floor(self.drag.oy + (ny - self.drag.y) + 0.5)
-                E.RenderSamples()
+                E.RenderSamples(true)
             end)
         end)
         b:SetScript("OnDragStop", function(self)
@@ -368,7 +378,6 @@ end
 local function BuildSample(parent, def, index)
     local holder = CreateFrame("Frame", nil, parent)
     holder:SetSize(260, 80)
-    holder:SetScale(SAMPLE_SCALE)
     local label = ns.Theme.Text(parent, 12, ns.Theme.C.muted)
     local plate = PS.New(holder)
     plate:SetPoint("CENTER", holder, "CENTER", 0, 2)
@@ -415,7 +424,7 @@ local function PlaceAreas(sample)
         else
             b:SetAllPoints(r)
         end
-        local shown = r:IsShown() and (b.key ~= "target" or sample.def.data.target)
+        local shown = r:IsShown() and (b.key ~= "target" or sample.def.data.target or sample.def.data.focus)
         b:SetShown(shown and true or false)
     end
 end
@@ -434,13 +443,63 @@ local function PlaceSelection(sample)
     end
 end
 
-function E.RenderSamples()
+-- What a sample takes above and below the middle of its bar, in its own units.
+local function SampleSpace(sample)
+    local s, cfg = sample.plate, Cfg()
+    local half = s:GetHeight() / 2
+    local above = half + PS.NameSpace({ style = s, title = s.sampleTitle, guild = s.sampleGuild })
+    local below = half
+    if s.castBox:IsShown() then below = below + cfg.cast.gap + cfg.cast.height end
+    local friendly = s.kind == "friendlyPlayer"
+    if s.sampleTitle and not (friendly and cfg.friendlyPlayer.info == "above") then
+        local size = friendly and cfg.friendlyPlayer.infoSize or ns.db.nameplates.players.size
+        for _, line in ipairs({ s.sampleTitle, s.sampleGuild }) do
+            if line:IsShown() then below = below + size + 2 end
+        end
+    end
+    return above, below
+end
+
+-- Stack the samples under each other, each with its label above it, whatever sizes are set.
+local rows = {}
+local function LayoutSamples()
+    local units = 0
+    for i, sample in ipairs(samples) do
+        local above, below = SampleSpace(sample)
+        rows[i] = { above = above, below = below }
+        units = units + above + below
+    end
+    local free = ROOM - #samples * LABEL_HEIGHT
+    local scale = math.min(SAMPLE_SCALE, free / units)
+    local gap = (free - units * scale) / #samples
+    local y = 0
+    for i, sample in ipairs(samples) do
+        local r = rows[i]
+        r.top = y + gap / 2
+        local middle = r.top + LABEL_HEIGHT + r.above * scale
+        r.bottom = middle + r.below * scale
+        y = r.bottom + gap / 2
+        sample.label:ClearAllPoints()
+        sample.label:SetPoint("TOPLEFT", panel.area, "TOPLEFT", 10, -r.top)
+        sample.holder:SetScale(scale)
+        sample.holder:ClearAllPoints()
+        sample.holder:SetPoint("TOP", panel.area, "TOP", 0, 38 - middle / scale) -- the bar sits 38 down in the holder
+    end
+end
+function E.SampleRows() return rows end
+
+-- dragging: only redraw, so the samples stay put under the mouse
+function E.RenderSamples(dragging)
     if not panel or not panel:IsShown() then return end
     for _, sample in ipairs(samples) do
         local ok, err = pcall(PS.FillSample, sample.plate, sample.def.data)
         if not ok and ns.Report then ns.Report("nameplate editor", err) end
         PlaceAreas(sample)
         PlaceSelection(sample)
+    end
+    if not dragging then
+        local ok, err = pcall(LayoutSamples)
+        if not ok and ns.Report then ns.Report("nameplate editor samples", err) end
     end
 end
 
@@ -500,12 +559,8 @@ local function Build()
     areaBg:SetAllPoints()
     areaBg:SetColorTexture(0.22, 0.15, 0.1, 0.9) -- a dusty ground, roughly what plates are seen against
     f.area = area
-    local slot = 104
     for i, def in ipairs(SAMPLES) do
-        local sample = BuildSample(area, def, i)
-        sample.holder:SetPoint("TOP", area, "TOP", 0, -((i - 1) * slot + 22) / SAMPLE_SCALE)
-        sample.label:SetPoint("TOPLEFT", area, "TOPLEFT", 10, -((i - 1) * slot + 8))
-        samples[i] = sample
+        samples[i] = BuildSample(area, def, i) -- LayoutSamples places it
     end
     local hint = Th.Text(area, 12, Th.C.muted)
     hint:SetPoint("BOTTOMLEFT", 8, 8)
