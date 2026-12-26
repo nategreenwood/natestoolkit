@@ -155,6 +155,8 @@ All your bags in **one window, sorted into groups you can move**. It's off until
 - **See which bag an item is in** by a background or outline in each bag's colour.
 - **Swap a bag without the chore:** one click moves everything in it to your other bags. It checks first whether there's room.
 - Item levels, quality colours, a glow on new items, and one click to sell your junk at a vendor.
+- **What you can't use is greyed out**, such as a weapon you haven't learned or armour for another class.
+- **Works with Pawn:** if you have that addon, its green arrow marks the items that are an upgrade.
 
 Already using Baganator, Bagnon or another bag addon? It keeps your bags until you turn it off. The bank window stays the game's own.
 

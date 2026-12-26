@@ -637,8 +637,15 @@ local function Create()
         if wait < 0.2 then return end
         wait = 0
         if held and not frame:IsMouseOver() then W.Refresh(true) end
+        if F.unsure then
+            F.unsure = false
+            for _, it in pairs(placed) do F.UpdateAnswers(it.button) end
+        end
     end)
-    frame:SetScript("OnShow", function() W.Refresh(true) end)
+    frame:SetScript("OnShow", function()
+        B.ForgetUsable() -- a reputation or anything else may have changed
+        W.Refresh(true)
+    end)
     frame:SetScript("OnHide", function()
         StopDrag(true)
         W.CloseMenu()

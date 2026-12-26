@@ -28,6 +28,8 @@ B.DEFAULTS = {
     empty = "stack",      -- stack (one tile with the number of free slots) | all (every free slot)
     ilvl = true,          -- item level on equipment
     quality = true,       -- border in the item's quality colour
+    pawn = true,          -- Pawn's arrow on upgrades, with that addon
+    unusable = true,      -- grey out what your character can't use
     new = true,           -- glow on items you just got
     byBag = "off",        -- off | fill | outline: colour every item by the bag it's in
     bagBar = true,
@@ -230,6 +232,96 @@ function B.ReadSlot(bag, slot)
     end
     return it
 end
+
+---------------------------------------------------------------------------
+-- Can your character use an item?
+---------------------------------------------------------------------------
+
+-- The game writes what stops you in red in the item's tooltip: your class or level, a weapon or armour type you haven't
+-- learned, a missing profession. That covers every class without a list of who can wear what.
+local usable = {} -- [link] = true or false
+
+local function IsRed(color)
+    if C.IsSecret(color) or type(color) ~= "table" then return false end
+    local r, g, b = Plain(color.r), Plain(color.g), Plain(color.b)
+    return type(r) == "number" and type(g) == "number" and type(b) == "number" and r > 0.95 and g < 0.2 and b < 0.2
+end
+
+-- Red text that's about the item, the place or the moment, not about you. By the names of the game's own texts, so it
+-- works in every language; of a text with a number in it, the part before the number.
+local NOT_YOU = { "SPELL_FAILED_NOT_HERE", "CANNOT_UNEQUIP_COMBAT", "ITEM_DISENCHANT_NOT_DISENCHANTABLE",
+    "ITEM_SCRAPABLE_NOT", "ITEM_DISENCHANT_MIN_SKILL", "DURABILITY_TEMPLATE" }
+
+local function IsAboutYou(text)
+    if type(text) ~= "string" then return true end
+    for _, name in ipairs(NOT_YOU) do
+        local known = _G[name]
+        if type(known) == "string" then
+            local start = known:match("^[^%%]+")
+            if text == known or (start and start ~= known and text:find(start, 1, true) == 1) then return false end
+        end
+    end
+    return true
+end
+
+-- true, false, or nil while the tooltip hasn't loaded: ask again a bit later.
+local function ReadUsable(it)
+    if not (C_TooltipInfo and C_TooltipInfo.GetBagItem) then return true end
+    local ok, data = pcall(C_TooltipInfo.GetBagItem, it.bag, it.slot)
+    if not ok or C.IsSecret(data) or type(data) ~= "table" then return true end
+    local lines = data.lines
+    if C.IsSecret(lines) or type(lines) ~= "table" then return true end
+    local red = false
+    for _, line in ipairs(lines) do
+        if C.IsSecret(line) or type(line) ~= "table" then return true end
+        local text = Plain(line.leftText)
+        if text and text == RETRIEVING_ITEM_INFO then return nil end
+        -- a lockbox: what it asks for is to open it, and once it's open anyone can use it
+        if text and text == LOCKED then return true end
+        -- under a recipe's "Use:" comes the item it makes, with that item's own red lines
+        if it.classID == B.CLASS.RECIPE and type(text) == "string" and ITEM_SPELL_TRIGGER_ONUSE
+            and text:find(ITEM_SPELL_TRIGGER_ONUSE, 1, true) == 1 then break end
+        if (IsRed(line.leftColor) and IsAboutYou(text)) or IsRed(line.rightColor) then red = true end
+    end
+    return not red
+end
+
+function B.IsUsable(it)
+    if not it.link then return true end
+    local known = usable[it.link]
+    if known == nil then
+        known = ReadUsable(it)
+        usable[it.link] = known
+    end
+    return known
+end
+
+function B.ForgetUsable() wipe(usable) end
+
+---------------------------------------------------------------------------
+-- Pawn: is an item an upgrade?
+---------------------------------------------------------------------------
+
+-- The Pawn addon puts its green arrow only on the game's own bag buttons, so this window asks it about each item.
+-- Pawn's own option for arrows in bags isn't looked at: it's off by default on this client. cfg.pawn is ours.
+local upgrades = {} -- [link] = what Pawn said
+
+-- true or false, or nil while Pawn can't tell yet (it limits how much it works out at a time): ask again a bit later.
+function B.IsUpgrade(link)
+    if not link or type(PawnShouldItemLinkHaveUpgradeArrow) ~= "function" then return false end
+    if PawnIsReady and not PawnIsReady() then return nil end
+    local known = upgrades[link]
+    if known ~= nil then return known end
+    local ok, up = pcall(PawnShouldItemLinkHaveUpgradeArrow, link, true) -- true: not what you're too low level for
+    if not ok then
+        ns.Report("Pawn", up)
+        up = false
+    end
+    if up ~= nil then upgrades[link] = up and true or false end
+    return up
+end
+
+function B.ForgetUpgrades() wipe(upgrades) end
 
 -- Everything in the bags: items, a list; free, [bag] = { slot, ... }; counts, [bag] = { used, size }.
 function B.Scan()

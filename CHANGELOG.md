@@ -6,6 +6,15 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+### Added
+- Bags: items your character **can't use are greyed out**: the wrong class, too low a level, or a weapon, armour type or
+  recipe you haven't the skill for. So are recipes you already know. *Grey out what you can't use* on the Bags tab turns
+  it off.
+
+### Fixed
+- Bags: with the **Pawn** addon, items that are an upgrade have its green arrow again. It follows Pawn's scales, and
+  *Pawn's arrow on upgrades* on the Bags tab turns it off.
+
 ## [2.13.0] - 2026-12-24
 
 **Restart WoW completely** after this update: `/reload` doesn't load the new files.

@@ -205,6 +205,7 @@ function R:GetFont() local f = self._.font or { "Fonts\\FRIZQT__.TTF", 12, "" } 
 function R:SetTexture(t) self._.texture = t end
 function R:GetTexture() return self._.texture end
 function R:SetDesaturated(on) self._.desaturated = on end
+function R:SetVertexColor(...) self._.vertex = { ... } end
 function R:SetColorTexture(r, g, b, a) self._.color = { r, g, b, a } end
 function R:SetFontString(fs) self._.fs = fs end
 function R:GetFontString() return self._.fs end

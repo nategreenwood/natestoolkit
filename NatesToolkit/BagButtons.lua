@@ -91,6 +91,10 @@ local function Style(b)
     Th.Font(look.mark, 16, { 1, 0.82, 0 }, "OUTLINE")
     look.mark:SetPoint("TOPRIGHT", -3, -1)
     look.mark:SetText("!")
+    look.upgrade = b:CreateTexture(nil, "OVERLAY", nil, 5)
+    look.upgrade:SetTexture("Interface\\AddOns\\Pawn\\Textures\\UpgradeArrow")
+    look.upgrade:SetPoint("BOTTOMLEFT", 1, 1)
+    look.upgrade:Hide()
     look.free = Th.Text(b, 13, Th.C.muted, "ARTWORK")
     look.free:SetPoint("CENTER")
     look.dim = b:CreateTexture(nil, "OVERLAY", nil, 7)
@@ -156,6 +160,35 @@ function F.UpdateCooldown(b)
     end
 end
 
+-- Grey and darker for what you can't use. An item on the cursor (locked) is only grey, as in the game's own bags.
+local function UpdateUsable(look)
+    local it = look.it
+    if it.empty then return end
+    local usable = true
+    if B.Cfg().unusable then
+        usable = B.IsUsable(it)
+        if usable == nil then F.unsure, usable = true, true end
+    end
+    local shade = usable and 1 or 0.5
+    look.icon:SetDesaturated(it.locked or not usable)
+    look.icon:SetVertexColor(shade, shade, shade)
+end
+
+-- What other code has to work out about the item: can you use it, and Pawn's arrow. F.unsure: for some item that isn't
+-- known yet, so the window calls this again soon.
+function F.UpdateAnswers(b)
+    local look = looks[b]
+    UpdateUsable(look)
+    local link = not look.it.empty and look.it.link or nil
+    local up = B.Cfg().pawn and B.IsUpgrade(link)
+    if up == nil then
+        F.unsure = true
+        if link == look.upgradeOf then return end -- keep what it said about this item until it knows
+    end
+    look.upgradeOf = link
+    look.upgrade:SetShown(up or false)
+end
+
 -- Puts an item, a free slot or a free-space tile on its button.
 function F.Update(b, it, cfg)
     local look = looks[b]
@@ -163,7 +196,6 @@ function F.Update(b, it, cfg)
     local item = not it.empty
     if item then
         look.icon:SetTexture(it.icon)
-        look.icon:SetDesaturated(it.locked)
         look.icon:Show()
     else
         look.icon:SetTexture(nil)
@@ -185,6 +217,8 @@ function F.Update(b, it, cfg)
         Th.SetBorderColor(look.edges, Th.C.edge)
     end
     look.mark:SetShown(item and it.startsQuest or false)
+    look.upgrade:SetSize(cfg.size * 0.42, cfg.size * 0.42)
+    F.UpdateAnswers(b)
     if look.coin then look.coin:SetShown(item and it.quality == 0 and not it.noValue and ns.BagMover.AtVendor()) end
     -- a free-space tile that stands for several bags has no colour of its own
     local color = F.BagColor(it.bag)

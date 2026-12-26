@@ -78,6 +78,9 @@ function Reset()
     Game.combat, Game.cursor, Game.lost, Game.refuseDrop, Game.refusePickup = false, nil, nil, nil, nil
     Game.latency, Game.addons, Game.combined, Game.context, Game.money = 0.2, nil, false, nil, 12345
     Game.mouse = { 0, 0 }
+    ResetPawn()
+    PawnResetBags()
+    Game.tips, Game.tipsRead = {}, 0
     MerchantFrame:Hide(); MailFrame:Hide(); BankFrame:Hide()
     if W.IsShown() then W.Close() end
     M.run, M.selling, M.message = nil, false, nil
@@ -159,6 +162,60 @@ function CheckWindow()
     local shown = 0
     for _, it in pairs(W.Placed()) do if not it.empty then shown = shown + 1 end end
     eq(shown, n, "items shown")
+end
+
+---------------------------------------------------------------------------
+-- Tooltips, with what stops you from using an item in red
+---------------------------------------------------------------------------
+
+LOCKED, RETRIEVING_ITEM_INFO, ITEM_SPELL_TRIGGER_ONUSE = "Locked", "Retrieving item information", "Use:"
+SPELL_FAILED_NOT_HERE = "You can't use that here"
+ITEM_DISENCHANT_NOT_DISENCHANTABLE, CANNOT_UNEQUIP_COMBAT = "Cannot be disenchanted", "Cannot unequip in combat"
+ITEM_DISENCHANT_MIN_SKILL, DURABILITY_TEMPLATE = "Disenchanting requires %s (%d)", "Durability %d / %d"
+local WHITE, RED = { r = 1, g = 1, b = 1 }, { r = 1, g = 0.125, b = 0.125 }
+-- a line: text on the left and right; "!" in front makes it red
+function Line(left, right)
+    local function Part(s)
+        if not s then return nil end
+        return s:gsub("^!", ""), s:sub(1, 1) == "!" and RED or WHITE
+    end
+    local l, lc = Part(left)
+    local r, rc = Part(right)
+    return { leftText = l, leftColor = lc, rightText = r, rightColor = rc }
+end
+C_TooltipInfo = C_TooltipInfo or {}
+function C_TooltipInfo.GetBagItem(bag, slot)
+    local s = Game.bags[bag] and Game.bags[bag][slot]
+    if not s then return nil end
+    Game.tipsRead = Game.tipsRead + 1
+    local lines = { Line(Game.items[s.id].name) }
+    for _, l in ipairs(Game.tips[s.id] or {}) do lines[#lines + 1] = l end
+    return { lines = lines }
+end
+Game.tips, Game.tipsRead = {}, 0
+
+---------------------------------------------------------------------------
+-- A stand-in for the Pawn addon, which says which items are an upgrade
+---------------------------------------------------------------------------
+
+-- up: [itemID] = true for an upgrade; unsure: [itemID] = true while Pawn can't tell yet; asked: how often it was asked
+function ResetPawn() Game.pawn = { ready = true, on = false, up = {}, unsure = {}, asked = 0 } end
+ResetPawn()
+PawnBags = {}
+function PawnBags:IsEnabled() return Game.pawn.on end -- off by default on this client
+function PawnBags:RefreshAll() end
+function PawnResetBags() PawnBags:RefreshAll() end
+function PawnResetTooltips() end
+function PawnIsReady() return Game.pawn.ready end
+function PawnShouldItemLinkHaveUpgradeArrow(link, checkLevel)
+    local p = Game.pawn
+    if not p.ready then error("Pawn was asked before it was ready") end
+    if not checkLevel then error("the player's level has to count") end
+    p.asked = p.asked + 1
+    if p.broken then error("Pawn broke") end
+    local id = tonumber(link:match("item:(%d+)"))
+    if p.unsure[id] then return nil end
+    return p.up[id] == true
 end
 
 ---------------------------------------------------------------------------

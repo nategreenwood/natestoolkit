@@ -163,6 +163,27 @@ ns.On("PLAYER_LOGIN", function()
     cfg.toldGiveWay = other or nil
 end)
 
+-- Pawn works its answers out again after a change of equipment, scale or settings, and after a level its "too low level"
+-- answers may be wrong. Not PawnRegisterThirdPartyBag, which is made for this: it would also turn off Pawn's arrows on
+-- the game's own bags, which still show the bank and are back when this tool is off.
+local function AskPawnAgain()
+    B.ForgetUpgrades()
+    ns.BagButtons.unsure = true
+end
+ns.On("PLAYER_LOGIN", function()
+    if type(PawnBags) == "table" and PawnBags.RefreshAll then hooksecurefunc(PawnBags, "RefreshAll", AskPawnAgain) end
+    if type(PawnResetTooltips) == "function" then hooksecurefunc("PawnResetTooltips", AskPawnAgain) end
+end)
+ns.On("PLAYER_EQUIPMENT_CHANGED", AskPawnAgain) -- in combat Pawn doesn't notice this itself
+
+-- a level, a weapon skill or a profession changes what you can use
+local function AskUsableAgain()
+    B.ForgetUsable()
+    ns.BagButtons.unsure = true
+end
+ns.On("PLAYER_LEVEL_UP", function() C_Timer.After(1, function() AskPawnAgain(); AskUsableAgain() end) end)
+ns.On("SKILL_LINES_CHANGED", AskUsableAgain)
+
 local function Dirty() W.MarkDirty() end
 for _, event in ipairs({ "BAG_UPDATE_DELAYED", "ITEM_LOCK_CHANGED", "PLAYER_MONEY", "QUEST_ACCEPTED", "MERCHANT_CLOSED",
     "PLAYER_EQUIPMENT_CHANGED" }) do

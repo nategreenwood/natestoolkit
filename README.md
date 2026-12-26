@@ -75,7 +75,7 @@ Open the options with `/ntk`, **Options → AddOns → Nate's Toolkit**, or the 
 - **Tooltips:** turn the tooltips on, open the editor, which parts are used (look, position, unit layout, bars, item lines), **Give way to another tooltip addon**, the SipCheck line, where tooltips show, and hiding them in combat. Every setting is in the editor.
 - **Attack:** the attack indicator: on or off, sword style (7 to choose from), pulse, Auto Shot, sound, size, idle opacity, when to show it.
 - **Combat Text:** scrolling combat text on or off (off by default), and for each area (incoming, outgoing, status) what it shows, scroll direction, alignment, text size, scroll distance and time on screen; the font (*General* follows the General tab), school colours, short numbers and the size of critical hits; and a switch for the game's own numbers over enemies.
-- **Bags:** the bag window on or off (off by default), giving way to another bag addon, items per row, item size, spacing and scale, the bag bar, free slots, quality colours, item level, the glow on new items, selling junk, the order in the groups, and colouring items by their bag.
+- **Bags:** the bag window on or off (off by default), giving way to another bag addon, items per row, item size, spacing and scale, the bag bar, free slots, quality colours, item level, greying out what you can't use, Pawn's arrow on upgrades, the glow on new items, selling junk, the order in the groups, and colouring items by their bag.
 
 | Command | Effect |
 |---|---|
@@ -217,6 +217,10 @@ another bag addon is loaded, it keeps the bags.
   special bags only get what they take. It stops if a fight starts, you pick something up, a spell is waiting for an item or the window closes.
 - **Junk:** at a vendor, one click sells your grey items (or by itself, if you tick it). Items you moved out of the Junk
   group are never sold.
+- **Upgrades:** with the Pawn addon installed, items that are an upgrade have its green arrow at the bottom left. It
+  follows Pawn's scales. It doesn't need Pawn's own option for arrows in bags, which is for the game's bags.
+- **What you can't use** is grey and darker: items for another class or a higher level, and weapons, armour or recipes you
+  haven't the skill for, or recipes you already know. It goes by the red text in the item's tooltip.
 
 The bank window is still the game's own. While the mouse is over the bag window everything keeps its place: a used item
 leaves a hole, so a second click can't land on another item.

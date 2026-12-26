@@ -1535,6 +1535,10 @@ do
     R:Header("Items")
     R:Check{ label = "Quality colours", t = bags, key = "quality", enabledIf = on }
     R:Check{ label = "Item level on equipment", t = bags, key = "ilvl", enabledIf = on }
+    R:Check{ label = "Grey out what you can't use", t = bags, key = "unusable", enabledIf = on,
+        tip = "Items for another class or a higher level, and weapons, armour or recipes you haven't the skill for or already know." }
+    R:Check{ label = "Pawn's arrow on upgrades", t = bags, key = "pawn", enabledIf = on,
+        tip = "Needs the Pawn addon, which works out what's an upgrade for you." }
     R:Check{ label = "Glow on new items", t = bags, key = "new", enabledIf = on }
     R:Check{ label = "Sell junk when a vendor opens", t = bags, key = "autoSell", enabledIf = on,
         tip = "Only grey items, and not the ones you moved to another group. Off: a button in the window sells them." }
