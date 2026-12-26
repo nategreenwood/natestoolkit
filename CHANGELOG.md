@@ -6,6 +6,8 @@ becomes the release notes on GitHub and CurseForge.
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-25
+
 ### Added
 - Bags: items your character **can't use are greyed out**: the wrong class, too low a level, or a weapon, armour type or
   recipe you haven't the skill for. So are recipes you already know. *Grey out what you can't use* on the Bags tab turns
